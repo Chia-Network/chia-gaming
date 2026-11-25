@@ -95,7 +95,7 @@ export function CalpokerLiveMount(props: CalpokerLiveMountProps) {
       terminalOutcome={hand.terminalOutcome}
       frozen={view.frozen}
       error={null}
-      deckPreference={view.cardDeck}
+      deckId={view.cardDeck}
     />
   );
 }
