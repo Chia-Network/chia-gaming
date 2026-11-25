@@ -9,5 +9,9 @@
   },
   "aliasBytes": {
     "max": 128
+  },
+  "fees": {
+    "minMojosPerCost": 5,
+    "openingCostShare": 60000000
   }
 }
