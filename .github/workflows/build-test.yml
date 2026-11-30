@@ -89,7 +89,7 @@ jobs:
       - name: Build hex files
         run: tools/build-rue.sh
       - name: Save Rue puzzle outputs
-        if: steps.rue-outputs.outputs.cache-hit != 'true' # TEMP: saves from PRs for measurement; restrict to main before merge
+        if: github.ref == 'refs/heads/main' && steps.rue-outputs.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: ${{ steps.rue-outputs.outputs.paths }}
@@ -101,7 +101,7 @@ jobs:
           cargo clippy --locked --all --features=sim-tests,sim-server -- -D warnings
           cargo check --locked --features=sim-tests,sim-server --tests
       - name: Save Rust build cache
-        if: steps.rust-cache.outputs.cache-hit != 'true' # TEMP: saves from PRs for measurement; restrict to main before merge
+        if: github.ref == 'refs/heads/main' && steps.rust-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: ${{ steps.rust-cache.outputs.paths }}
@@ -140,7 +140,7 @@ jobs:
           tools/build-rue.sh
 
       - name: Save Rue puzzle outputs
-        if: steps.rue-outputs.outputs.cache-hit != 'true' # TEMP: saves from PRs for measurement; restrict to main before merge
+        if: github.ref == 'refs/heads/main' && steps.rue-outputs.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: ${{ steps.rue-outputs.outputs.paths }}
@@ -154,7 +154,7 @@ jobs:
           cargo test --locked --lib --features sim-tests,sim-server -- --nocapture
 
       - name: Save Rust build cache
-        if: steps.rust-cache.outputs.cache-hit != 'true' # TEMP: saves from PRs for measurement; restrict to main before merge
+        if: github.ref == 'refs/heads/main' && steps.rust-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: ${{ steps.rust-cache.outputs.paths }}
@@ -265,7 +265,7 @@ jobs:
       - name: Build hex files
         run: tools/build-rue.sh
       - name: Save Rue puzzle outputs
-        if: steps.rue-outputs.outputs.cache-hit != 'true' # TEMP: saves from PRs for measurement; restrict to main before merge
+        if: github.ref == 'refs/heads/main' && steps.rue-outputs.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: ${{ steps.rue-outputs.outputs.paths }}
@@ -282,7 +282,7 @@ jobs:
           grcov . --binary-path target -s . --branch --ignore-not-existing --ignore='*/.cargo/*' --ignore='*/tests/*' -o rust_cov.info
           python3 -c 'with open("rust_cov.info") as f: lines = [l for l in f if not (l.startswith("DA:") and int(l.split(",")[1].strip()) >= 2**63)]; open("lcov.info", "w").writelines(lines)'
       - name: Save Rust build cache
-        if: steps.rust-cache.outputs.cache-hit != 'true' # TEMP: saves from PRs for measurement; restrict to main before merge
+        if: github.ref == 'refs/heads/main' && steps.rust-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: ${{ steps.rust-cache.outputs.paths }}

@@ -254,14 +254,14 @@ jobs:
           tools/build-electron.sh "${args[@]}"
 
       - name: Save Rue puzzle outputs
-        if: runner.environment == 'github-hosted' && steps.rue-outputs.outputs.cache-hit != 'true' # TEMP: saves from PRs for measurement; restrict to main before merge
+        if: github.ref == 'refs/heads/main' && runner.environment == 'github-hosted' && steps.rue-outputs.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: ${{ steps.rue-outputs.outputs.paths }}
           key: ${{ steps.rue-outputs.outputs.key }}
 
       - name: Save Rust build cache
-        if: runner.environment == 'github-hosted' && steps.rust-cache.outputs.cache-hit != 'true' # TEMP: saves from PRs for measurement; restrict to main before merge
+        if: github.ref == 'refs/heads/main' && runner.environment == 'github-hosted' && steps.rust-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: ${{ steps.rust-cache.outputs.paths }}
