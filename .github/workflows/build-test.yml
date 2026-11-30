@@ -83,8 +83,17 @@ jobs:
         uses: ./.github/actions/rust-cache-restore
         with:
           name: clippy
+      - name: Restore Rue puzzle outputs
+        id: rue-outputs
+        uses: ./.github/actions/rue-outputs-restore
       - name: Build hex files
         run: tools/build-rue.sh
+      - name: Save Rue puzzle outputs
+        if: steps.rue-outputs.outputs.cache-hit != 'true' # TEMP: saves from PRs for measurement; restrict to main before merge
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ steps.rue-outputs.outputs.paths }}
+          key: ${{ steps.rue-outputs.outputs.key }}
       - name: clippy
         run: |
           set -x
@@ -123,9 +132,20 @@ jobs:
       - name: Test Rue build orchestration
         run: tools/test-build-rue.sh
 
+      - name: Restore Rue puzzle outputs
+        id: rue-outputs
+        uses: ./.github/actions/rue-outputs-restore
+
       - name: Build hex files
         run: |
           tools/build-rue.sh
+
+      - name: Save Rue puzzle outputs
+        if: steps.rue-outputs.outputs.cache-hit != 'true' # TEMP: saves from PRs for measurement; restrict to main before merge
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ steps.rue-outputs.outputs.paths }}
+          key: ${{ steps.rue-outputs.outputs.key }}
 
       - name: Run rust tests and simulator tests
         run: |
@@ -241,8 +261,17 @@ jobs:
           name: coverage
       - name: Install grcov
         run: tools/install-ci-tool.sh grcov
+      - name: Restore Rue puzzle outputs
+        id: rue-outputs
+        uses: ./.github/actions/rue-outputs-restore
       - name: Build hex files
         run: tools/build-rue.sh
+      - name: Save Rue puzzle outputs
+        if: steps.rue-outputs.outputs.cache-hit != 'true' # TEMP: saves from PRs for measurement; restrict to main before merge
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ steps.rue-outputs.outputs.paths }}
+          key: ${{ steps.rue-outputs.outputs.key }}
       - name: Run for coverage
         run: |
           rustup component add llvm-tools-preview

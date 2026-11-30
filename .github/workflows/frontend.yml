@@ -82,8 +82,19 @@ jobs:
 
       # ── Build (mirrors ct.sh + run-local-demo.sh) ──────────────────
 
+      - name: Restore Rue puzzle outputs
+        id: rue-outputs
+        uses: ./.github/actions/rue-outputs-restore
+
       - name: Build Rue puzzles (hex files)
         run: tools/build-rue.sh
+
+      - name: Save Rue puzzle outputs
+        if: steps.rue-outputs.outputs.cache-hit != 'true' # TEMP: saves from PRs for measurement; restrict to main before merge
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ steps.rue-outputs.outputs.paths }}
+          key: ${{ steps.rue-outputs.outputs.key }}
 
       - name: Build WASM (web + nodejs targets)
         run: |

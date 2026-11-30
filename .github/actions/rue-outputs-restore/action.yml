@@ -1,0 +1,60 @@
+name: Restore Rue puzzle outputs
+description: >-
+  Restore the compiled Rue puzzles (hex, CLVM, debug sidecars, prepared
+  factories, package manifest) and tools/build-rue.sh's state file, keyed on
+  every input build.rs compiles them from. Exports RUE_OUTPUTS_RESTORED for
+  later steps, which tools/build-rue.sh reads. Save with actions/cache/save
+  using the key and paths outputs.
+
+outputs:
+  cache-hit:
+    description: Whether the exact key was restored.
+    value: ${{ steps.restore.outputs.cache-hit }}
+  key:
+    description: Cache key; pass to actions/cache/save.
+    value: ${{ steps.key.outputs.key }}
+  paths:
+    description: Cached paths; pass to actions/cache/save.
+    value: ${{ steps.key.outputs.paths }}
+
+runs:
+  using: composite
+  steps:
+    # The key covers what build.rs declares with rerun-if-changed (every .rue,
+    # .json, and .rs under games/ and puzzles/, Rue.toml, the registry,
+    # protocol constants, src/factory_abi.rs), plus build.rs itself, Cargo.*
+    # (the Rue compiler version comes from Cargo.lock), factory_args inputs,
+    # and the build script. Any change misses and rebuilds from scratch.
+    - id: key
+      shell: bash
+      env:
+        INPUTS_HASH: >-
+          ${{ hashFiles(
+            'build.rs', 'Cargo.toml', 'Cargo.lock', 'Rue.toml',
+            'games/registry.json', 'shared/protocol-constants/constants.json',
+            'src/factory_abi.rs', 'tools/build-rue.sh',
+            'games/**/*.rue', 'games/**/*.json', 'games/**/*.rs',
+            'games/**/factory_args.clvm.bin',
+            'puzzles/**/*.rue', 'puzzles/**/*.json', 'puzzles/**/*.rs',
+            '!games/package_manifest.json'
+          ) }}
+      run: |
+        echo "key=rue-outputs-${RUNNER_OS}-${INPUTS_HASH}" >> "$GITHUB_OUTPUT"
+        {
+          echo 'paths<<EOF'
+          printf '%s\n' clsp 'games/*/clsp' games/package_manifest.json .build-rue.state
+          echo EOF
+        } >> "$GITHUB_OUTPUT"
+
+    - id: restore
+      uses: actions/cache/restore@v6
+      with:
+        path: ${{ steps.key.outputs.paths }}
+        key: ${{ steps.key.outputs.key }}
+
+    # build-rue.sh may run deep inside another script (Electron), so export
+    # the result rather than threading it through each caller.
+    - shell: bash
+      env:
+        HIT: ${{ steps.restore.outputs.cache-hit }}
+      run: echo "RUE_OUTPUTS_RESTORED=${HIT:-false}" >> "$GITHUB_ENV"

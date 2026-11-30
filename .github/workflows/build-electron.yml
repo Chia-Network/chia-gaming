@@ -76,6 +76,11 @@ jobs:
             target
             wasm/target
 
+      - name: Restore Rue puzzle outputs
+        id: rue-outputs
+        if: runner.environment == 'github-hosted'
+        uses: ./.github/actions/rue-outputs-restore
+
       - name: Install wasm-pack
         shell: bash
         run: tools/install-ci-tool.sh wasm-pack
@@ -247,6 +252,13 @@ jobs:
             args+=("--release-version=$RELEASE_VERSION")
           fi
           tools/build-electron.sh "${args[@]}"
+
+      - name: Save Rue puzzle outputs
+        if: runner.environment == 'github-hosted' && steps.rue-outputs.outputs.cache-hit != 'true' # TEMP: saves from PRs for measurement; restrict to main before merge
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ steps.rue-outputs.outputs.paths }}
+          key: ${{ steps.rue-outputs.outputs.key }}
 
       - name: Save Rust build cache
         if: runner.environment == 'github-hosted' && steps.rust-cache.outputs.cache-hit != 'true' # TEMP: saves from PRs for measurement; restrict to main before merge
