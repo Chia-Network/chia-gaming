@@ -110,7 +110,6 @@ jobs:
   unit_tests:
     runs-on: ubuntu-22.04
     name: Unit tests - build-test.yml
-    needs: [fmt, clippy]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -243,7 +242,6 @@ jobs:
 
   coverage:
     if: inputs.release_tag == ''
-    needs: [fmt, clippy]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
