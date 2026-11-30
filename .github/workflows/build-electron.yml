@@ -64,6 +64,18 @@ jobs:
           toolchain: ${{ env.RUST_VERSION }}
           targets: wasm32-unknown-unknown
 
+      # GitHub-hosted runners only: the self-hosted macOS runner keeps its own
+      # state between runs, so a cache round-trip would only add time there.
+      - name: Restore Rust build cache
+        id: rust-cache
+        if: runner.environment == 'github-hosted'
+        uses: ./.github/actions/rust-cache-restore
+        with:
+          name: electron-${{ matrix.platform }}
+          targets: |
+            target
+            wasm/target
+
       - name: Install wasm-pack
         shell: bash
         run: tools/install-ci-tool.sh wasm-pack
@@ -235,6 +247,13 @@ jobs:
             args+=("--release-version=$RELEASE_VERSION")
           fi
           tools/build-electron.sh "${args[@]}"
+
+      - name: Save Rust build cache
+        if: runner.environment == 'github-hosted' && steps.rust-cache.outputs.cache-hit != 'true' # TEMP: saves from PRs for measurement; restrict to main before merge
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ steps.rust-cache.outputs.paths }}
+          key: ${{ steps.rust-cache.outputs.key }}
 
       - name: Verify universal macOS package
         if: matrix.platform == 'mac'

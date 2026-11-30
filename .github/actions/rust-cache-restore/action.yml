@@ -42,7 +42,9 @@ runs:
         echo "key=rust-${NAME}-${RUNNER_OS}-${RUNNER_ARCH}-${rustc_version}-${LOCK_HASH}" >> "$GITHUB_OUTPUT"
         {
           echo 'paths<<EOF'
-          printf '%s\n' ~/.cargo/registry/index ~/.cargo/registry/cache ~/.cargo/git/db
+          # Literal ~: actions/cache expands it itself. Git Bash on Windows
+          # would expand it to /c/Users/..., which actions/cache can't resolve.
+          printf '%s\n' '~/.cargo/registry/index' '~/.cargo/registry/cache' '~/.cargo/git/db'
           printf '%s\n' "$TARGETS"
           echo EOF
         } >> "$GITHUB_OUTPUT"
