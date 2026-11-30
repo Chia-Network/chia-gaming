@@ -6,6 +6,11 @@
 # assets, which publish none of their own. When bumping a version, update the
 # checksums with it, and keep wasm-pack in step with tools/check-build-deps.sh.
 #
+# GitHub's release CDN intermittently answers with HTTP 618 ("jwt:expired"), so
+# downloads retry on any error. If they still fail, fall back to `cargo install`
+# so a CDN outage costs time rather than failing the job. A checksum mismatch
+# never falls back: it fails the job.
+#
 # Usage: tools/install-ci-tool.sh <wasm-pack|grcov>
 set -euo pipefail
 
@@ -37,7 +42,9 @@ case "$tool:$platform" in
         exit 1 ;;
 esac
 
+version=$grcov_version
 if [ "$tool" = wasm-pack ]; then
+    version=$wasm_pack_version
     url="https://github.com/rustwasm/wasm-pack/releases/download/v${wasm_pack_version}/wasm-pack-v${wasm_pack_version}-${triple}.tar.gz"
     strip=1
 fi
@@ -51,7 +58,14 @@ install_dir="$temp_dir/ci-tools/$tool"
 archive="$temp_dir/ci-tools/$(basename "$url")"
 mkdir -p "$install_dir"
 
-curl --fail --location --retry 3 --silent --show-error --output "$archive" "$url"
+if ! curl --fail --location --silent --show-error \
+    --retry 5 --retry-all-errors --retry-delay 5 \
+    --output "$archive" "$url"; then
+    echo "::warning::Downloading prebuilt $tool failed; compiling it with cargo install instead"
+    cargo install "$tool" --version "=$version" --locked
+    "$tool" --version
+    exit 0
+fi
 # -c is understood by GNU (Linux, Git Bash) and BSD (macOS) sha256sum alike.
 if command -v sha256sum >/dev/null; then
     echo "$sha256  $archive" | sha256sum -c - >/dev/null
