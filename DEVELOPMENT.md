@@ -99,6 +99,27 @@ ten-minute per-test timeout is a hang guard, not an expected runtime or a
 performance target; avoid adding smaller test-local budgets that become flaky
 under concurrent load.
 
+## Formatting, Linting, and Git Hooks
+
+`pnpm install` installs a husky pre-commit hook that runs lint-staged on staged
+files only (see `.lintstagedrc.mjs`): ESLint `--fix` and Prettier for JS/TS,
+Prettier for JSON/CSS/HTML/YAML, `rustfmt` for Rust, and `rue fmt` for Rue. A
+lint error that can't be auto-fixed blocks the commit. The build compiles Rue
+through Cargo, but `rue fmt` uses the `rue` CLI, which must match the version
+pinned in `Rue.toml` (`cargo install rue-cli --version '=<version>' --locked`);
+the hook checks this. Bypass with
+`git commit --no-verify` when you must; CI runs the same checks.
+
+```bash
+pnpm run format       # Prettier over the repo (scope: .prettierignore)
+pnpm run lint         # ESLint, zero warnings allowed
+pnpm run typecheck    # tsc for every TS project (player app needs ./cb.sh first)
+pnpm run check        # all three, as CI runs them
+```
+
+Typechecking isn't in the hook because the player app depends on built game
+factories and WASM.
+
 
 # Running from tarball or zipfile
 

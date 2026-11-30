@@ -45,11 +45,15 @@ jobs:
         uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_VERSION }}
-          components: "clippy, rustfmt"
+          components: 'clippy, rustfmt'
       - name: fmt
         run: |
           cargo fmt --version
           cargo fmt -- --files-with-diff --check
+          # wasm/ and bencodex/ are separate crates (not workspace members),
+          # so the root `cargo fmt` skips them.
+          cargo fmt --manifest-path wasm/Cargo.toml -- --files-with-diff --check
+          cargo fmt --manifest-path bencodex/Cargo.toml -- --files-with-diff --check
       - name: Read Rue version
         id: rue
         run: echo "version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Rue.toml)" >> "$GITHUB_OUTPUT"
@@ -77,7 +81,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_VERSION }}
-          components: "clippy, rustfmt"
+          components: 'clippy, rustfmt'
       - name: Restore Rust build cache
         id: rust-cache
         uses: ./.github/actions/rust-cache-restore
@@ -120,7 +124,7 @@ jobs:
         uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_VERSION }}
-          components: "clippy, rustfmt"
+          components: 'clippy, rustfmt'
 
       - name: Restore Rust build cache
         id: rust-cache
@@ -251,7 +255,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_VERSION }}
-          components: "clippy, rustfmt"
+          components: 'clippy, rustfmt'
       - name: Restore Rust build cache
         id: rust-cache
         uses: ./.github/actions/rust-cache-restore

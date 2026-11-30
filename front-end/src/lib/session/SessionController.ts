@@ -9,6 +9,7 @@ import {
   type SessionPresentation,
 } from './sessionFrontend';
 import { diagStack, log } from '../../services/log';
+import { DEFAULT_TRANSACTION_FEE_MOJOS } from '../../constants/fees';
 import {
   ReliablePeerTransport,
   type PreparedReliableCommit,
@@ -200,7 +201,8 @@ export function rewriteFeeRateRejection(message: string): string {
     return (
       `The network rejected this transaction because its fee rate is below the node's ` +
       `5 mojos per cost unit minimum while its mempool is full. The required total fee ` +
-      `depends on the complete transaction's cost; 100,000,000 mojos may not be enough. ` +
+      `depends on the complete transaction's cost; ` +
+      `${DEFAULT_TRANSACTION_FEE_MOJOS.toLocaleString('en-US')} mojos may not be enough. ` +
       `Use a higher fee for a new transaction attempt or wait for congestion to ease. ` +
       `A zero fee does not bypass this check. (${message})`
     );
