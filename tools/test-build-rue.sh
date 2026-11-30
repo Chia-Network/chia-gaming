@@ -35,11 +35,11 @@ EOF
 chmod +x "$FAKE_BIN/cargo"
 
 run_build() {
-    (cd "$REPO" && GITHUB_ACTIONS= RUE_OUTPUTS_RESTORED= PATH="$FAKE_BIN:$PATH" FAKE_CARGO_LOG="$LOG" ./tools/build-rue.sh)
+    (cd "$REPO" && GITHUB_ACTIONS='' RUE_OUTPUTS_RESTORED='' PATH="$FAKE_BIN:$PATH" FAKE_CARGO_LOG="$LOG" ./tools/build-rue.sh)
 }
 
 run_github_actions_build() {
-    (cd "$REPO" && GITHUB_ACTIONS=true RUE_OUTPUTS_RESTORED= PATH="$FAKE_BIN:$PATH" FAKE_CARGO_LOG="$LOG" ./tools/build-rue.sh)
+    (cd "$REPO" && GITHUB_ACTIONS=true RUE_OUTPUTS_RESTORED='' PATH="$FAKE_BIN:$PATH" FAKE_CARGO_LOG="$LOG" ./tools/build-rue.sh)
 }
 
 run_github_actions_restored_build() {
