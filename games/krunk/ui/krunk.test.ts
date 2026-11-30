@@ -414,6 +414,12 @@ describe('Krunk live drafts', () => {
     expect(seqs).toEqual([...seqs].sort((x, y) => x - y));
     expect(seqs.at(-1)).toBe(seqs.at(-2));
 
+    // Deleting everything sends a clear, repeated twice in case one is lost, then stops.
+    for (let i = 0; i < 5; i++) type(renderer, '⌫');
+    const cleared = sent.length;
+    act(() => jest.advanceTimersByTime(30_000));
+    expect(sent.slice(cleared - 1)).toEqual(['0::', '0::', '0::']);
+
     act(() => receive(encodeKrunkLiveFrame({ epoch: 1, seq: 1, draft: draft(0, [], 'QZ') })));
     const cells = renderer.root
       .findAll((node) => typeof node.type === 'string' && typeof node.props.children === 'string')

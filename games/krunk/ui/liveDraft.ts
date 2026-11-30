@@ -16,6 +16,12 @@ const RETRY_INTERVAL_MS = 1000;
 /** Repeats letters that are showing, in case the opponent has reloaded. */
 const REPEAT_INTERVAL_MS = 5000;
 /**
+ * Clearing the letters is repeated this many times, so one lost frame cannot
+ * leave deleted letters on the opponent's screen. It then stops, since an
+ * empty draft shows nothing to a reloaded opponent either.
+ */
+const CLEAR_REPEATS = 2;
+/**
  * Skipped sequence numbers and sender restarts a receiver tolerates in one
  * hand. Honest senders skip only when typing outpaces the send interval, when
  * a frame cannot be sent, or when they reload.
@@ -299,6 +305,7 @@ export function useKrunkLiveDraft(
     seq: number;
     sent: KrunkLiveDraft | null;
     at: number;
+    clearsLeft: number;
   } | null>(null);
 
   useEffect(() => {
@@ -323,11 +330,12 @@ export function useKrunkLiveDraft(
   const key = `${draft.row}:${draft.queued.join(',')}:${draft.typing}`;
   useEffect(() => {
     if (!port?.sendEphemeral) return;
-    sender.current ??= { epoch: randomEpoch(), seq: 0, sent: null, at: 0 };
+    sender.current ??= { epoch: randomEpoch(), seq: 0, sent: null, at: 0, clearsLeft: 0 };
     const state = sender.current;
     if (
       isEmptyKrunkLiveDraft(draft) &&
-      (state.sent === null || isEmptyKrunkLiveDraft(state.sent))
+      (state.sent === null || isEmptyKrunkLiveDraft(state.sent)) &&
+      state.clearsLeft === 0
     ) {
       return;
     }
@@ -339,8 +347,14 @@ export function useKrunkLiveDraft(
         timer = setTimeout(send, RETRY_INTERVAL_MS);
         return;
       }
-      Object.assign(state, { seq, sent: draft, at: Date.now() });
-      if (!isEmptyKrunkLiveDraft(draft)) timer = setTimeout(send, REPEAT_INTERVAL_MS);
+      const clearing = isEmptyKrunkLiveDraft(draft);
+      const clearsLeft = !clearing
+        ? CLEAR_REPEATS
+        : state.sent && !isEmptyKrunkLiveDraft(state.sent)
+          ? CLEAR_REPEATS
+          : state.clearsLeft - 1;
+      Object.assign(state, { seq, sent: draft, at: Date.now(), clearsLeft });
+      if (!clearing || clearsLeft > 0) timer = setTimeout(send, REPEAT_INTERVAL_MS);
     };
     const wait = state.at + SEND_INTERVAL_MS - Date.now();
     if (wait <= 0) send();
