@@ -282,6 +282,13 @@ the verified release assets remain public.
 The CI workflow [.github/workflows/frontend.yml](.github/workflows/frontend.yml) is the
 canonical reference for the full build sequence.
 
+CI installs wasm-pack and grcov as pinned prebuilt binaries with
+`tools/install-ci-tool.sh` (checksums live there; bump them with the version),
+and the GitHub-hosted Rust jobs cache compiled dependencies with
+`Swatinem/rust-cache`. Caches are saved from `main`, which pull requests restore
+from, so a PR's Rust builds start warm. Only dependencies are cached:
+`chia_gaming`, the `wasm` crate, and the Rue programs always rebuild.
+
 
 ## Building Locally
 

@@ -8,6 +8,8 @@ concurrency:
 on:
   push:
     branches:
+      # main seeds the Rust caches that pull requests restore from.
+      - main
       - base
       - dev
   pull_request:
@@ -66,8 +68,18 @@ jobs:
           toolchain: ${{ env.RUST_VERSION }}
           targets: wasm32-unknown-unknown
 
+      # Caches compiled dependencies for the root and wasm crates; their own
+      # code (and the Rue programs build.rs compiles) always rebuilds.
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            . -> target
+            wasm -> target
+          save-if: true # TEMP for before/after measurement on the PR; restrict to main before merge
+
       - name: Install wasm-pack
-        run: cargo install wasm-pack --version 0.15.0 --locked
+        run: tools/install-ci-tool.sh wasm-pack
 
       # ── Build (mirrors ct.sh + run-local-demo.sh) ──────────────────
 

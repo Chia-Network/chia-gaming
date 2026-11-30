@@ -65,7 +65,8 @@ jobs:
           targets: wasm32-unknown-unknown
 
       - name: Install wasm-pack
-        run: cargo install wasm-pack --version 0.15.0 --locked
+        shell: bash
+        run: tools/install-ci-tool.sh wasm-pack
 
       - name: Install WASI SDK
         if: runner.os == 'macOS'

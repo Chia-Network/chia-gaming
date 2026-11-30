@@ -6,12 +6,13 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  GRCOV_VERSION: 0.8.1
   RUST_VERSION: 1.97.1
 
 on:
   push:
     branches:
+      # main seeds the Rust caches that pull requests restore from.
+      - main
       - base
       - dev
   pull_request:
@@ -49,10 +50,19 @@ jobs:
         run: |
           cargo fmt --version
           cargo fmt -- --files-with-diff --check
+      - name: Read Rue version
+        id: rue
+        run: echo "version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Rue.toml)" >> "$GITHUB_OUTPUT"
+      # rue-cli publishes no binaries, so cache the one we compile.
+      - name: Cache Rue CLI
+        id: rue-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cargo/bin/rue
+          key: rue-cli-${{ steps.rue.outputs.version }}-${{ runner.os }}-rust-${{ env.RUST_VERSION }}
       - name: Install Rue
-        run: |
-          rue_version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Rue.toml)
-          cargo install rue-cli --version "=${rue_version:?}" --locked
+        if: steps.rue-cache.outputs.cache-hit != 'true'
+        run: cargo install rue-cli --version "=${{ steps.rue.outputs.version }}" --locked
       - name: rue fmt
         run: rue fmt --check
 
@@ -68,6 +78,12 @@ jobs:
         with:
           toolchain: ${{ env.RUST_VERSION }}
           components: "clippy, rustfmt"
+      # Caches compiled dependencies; chia_gaming itself (and the Rue programs
+      # its build.rs compiles) always rebuilds.
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: true # TEMP for before/after measurement on the PR; restrict to main before merge
       - name: Build hex files
         run: tools/build-rue.sh
       - name: clippy
@@ -92,6 +108,13 @@ jobs:
         with:
           toolchain: ${{ env.RUST_VERSION }}
           components: "clippy, rustfmt"
+
+      # Caches compiled dependencies; chia_gaming itself (and the Rue programs
+      # its build.rs compiles) always rebuilds.
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: true # TEMP for before/after measurement on the PR; restrict to main before merge
 
       - name: Test Rue build orchestration
         run: tools/test-build-rue.sh
@@ -124,7 +147,7 @@ jobs:
           targets: wasm32-unknown-unknown
 
       - name: Install wasm-pack
-        run: cargo install wasm-pack --version 0.15.0 --locked
+        run: tools/install-ci-tool.sh wasm-pack
 
       - name: Setup Node
         uses: actions/setup-node@v7
@@ -200,15 +223,24 @@ jobs:
         with:
           toolchain: ${{ env.RUST_VERSION }}
           components: "clippy, rustfmt"
+      # Caches compiled dependencies; chia_gaming itself (and the Rue programs
+      # its build.rs compiles) always rebuilds.
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: true # TEMP for before/after measurement on the PR; restrict to main before merge
+      - name: Install grcov
+        run: tools/install-ci-tool.sh grcov
       - name: Build hex files
         run: tools/build-rue.sh
       - name: Run for coverage
         run: |
           rustup component add llvm-tools-preview
-          cargo install --locked --version "$GRCOV_VERSION" grcov
           export RUSTFLAGS="-Cinstrument-coverage"
           export LLVM_PROFILE_FILE=$(pwd)/target/rust-%p-%m.profraw
           export CARGO_TARGET_DIR=$(pwd)/target
+          # target/ may be restored from cache; never let stale profiles into the report.
+          find target -name '*.profraw' -delete
           cargo test --locked --lib --features sim-tests,sim-server -- --nocapture
           grcov . --binary-path target -s . --branch --ignore-not-existing --ignore='*/.cargo/*' --ignore='*/tests/*' -o rust_cov.info
           python3 -c 'with open("rust_cov.info") as f: lines = [l for l in f if not (l.startswith("DA:") and int(l.split(",")[1].strip()) >= 2**63)]; open("lcov.info", "w").writelines(lines)'
