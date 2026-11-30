@@ -23,7 +23,18 @@ import {
   type KrunkProps,
 } from './Krunk';
 import Krunk from './Krunk';
-import { decodeKrunkLiveDraft, encodeKrunkLiveDraft, krunkLiveRows } from './liveDraft';
+import {
+  INITIAL_KRUNK_LIVE_RECEIVER,
+  MAX_KRUNK_LIVE_GAPS,
+  decodeKrunkLiveFrame,
+  encodeKrunkLiveFrame,
+  isKrunkLiveStep,
+  krunkLiveRows,
+  nextKrunkLiveSeq,
+  receiveKrunkLiveBody,
+  sanitizeKrunkLiveDraft,
+  type KrunkLiveDraft,
+} from './liveDraft';
 import {
   initialKrunkGameState,
   restoreKrunkHand,
@@ -131,23 +142,188 @@ describe('krunkTurn', () => {
 });
 
 describe('Krunk live drafts', () => {
-  it('round-trips and rejects malformed peer bytes', () => {
-    const draft = { row: 2, letters: 'CRANESL' };
-    expect(decodeKrunkLiveDraft(encodeKrunkLiveDraft(draft))).toEqual(draft);
-    const bytes = (text: string) => new TextEncoder().encode(text);
-    for (const text of ['', '1', '6:A', '0:a', '0:A1', '4:ABCDEF', `0:${'A'.repeat(26)}`, '<b>']) {
-      expect(decodeKrunkLiveDraft(bytes(text))).toBeNull();
+  const draft = (row: number, queued: string[], typing: string): KrunkLiveDraft => ({
+    row,
+    queued,
+    typing,
+  });
+  const body = (epoch: number, seq: number, d: KrunkLiveDraft) =>
+    encodeKrunkLiveFrame({ epoch, seq, draft: d });
+  const feed = (bodies: Uint8Array[]) =>
+    bodies.reduce(receiveKrunkLiveBody, INITIAL_KRUNK_LIVE_RECEIVER);
+
+  it('round-trips a frame and rejects malformed peer bytes', () => {
+    const frame = { epoch: 0xfedcba98, seq: 7, draft: draft(1, ['CRANE', 'SLATE'], 'MO') };
+    expect(decodeKrunkLiveFrame(encodeKrunkLiveFrame(frame))).toEqual({ kind: 'frame', frame });
+    const valid = encodeKrunkLiveFrame(frame);
+    const edit = (index: number, value: number) => {
+      const copy = valid.slice();
+      copy[index] = value;
+      return copy;
+    };
+    for (const bad of [
+      new Uint8Array(0),
+      valid.slice(0, 11),
+      valid.slice(0, -1),
+      Uint8Array.from([...valid, 65]),
+      edit(9, 6), // row past the last guess
+      edit(10, 6), // too many queued guesses
+      edit(11, 6), // six letters
+      edit(valid.length - 1, 97), // lower case
+      edit(valid.length - 1, 0x31), // not a letter
+    ]) {
+      expect(decodeKrunkLiveFrame(bad).kind).toBe('invalid');
     }
-    expect(decodeKrunkLiveDraft(Uint8Array.of(0xff, 0xfe))).toBeNull();
+    // More guesses than a hand allows, played and queued together.
+    expect(decodeKrunkLiveFrame(body(1, 1, draft(4, ['CRANE', 'SLATE'], ''))).kind).toBe('invalid');
+    // Typing with no guess left to type into.
+    expect(decodeKrunkLiveFrame(body(1, 1, draft(4, ['CRANE'], 'S'))).kind).toBe('invalid');
+    // A newer format is skipped, not held against the sender.
+    expect(decodeKrunkLiveFrame(edit(0, 2)).kind).toBe('unknown');
   });
 
-  it('lines the letters up with the board when drafts and moves arrive out of step', () => {
+  it.each([
+    ['types a letter', draft(0, [], 'CR'), draft(0, [], 'CRA')],
+    ['deletes the last letter', draft(0, [], 'CRA'), draft(0, [], 'CR')],
+    ['queues the typed guess', draft(0, ['SLATE'], 'CRANE'), draft(0, ['SLATE', 'CRANE'], '')],
+    ['plays the typed guess', draft(1, [], 'CRANE'), draft(2, [], '')],
+    ['plays queued guesses', draft(0, ['SLATE', 'CRANE'], 'M'), draft(2, [], 'M')],
+    ['plays a queued guess while typing', draft(0, ['SLATE'], 'M'), draft(1, [], 'MO')],
+    ['clears the queue after a rejection', draft(1, ['XXXXX', 'SLATE'], ''), draft(1, [], '')],
+    ['clears everything at the end of a hand', draft(2, ['SLATE'], 'CR'), draft(3, [], '')],
+  ])('accepts a single step that %s', (_label, prev, next) => {
+    expect(isKrunkLiveStep(prev, next)).toBe(true);
+  });
+
+  it.each([
+    ['deletes from the start', draft(0, [], 'CRA'), draft(0, [], 'RA')],
+    ['changes an earlier letter', draft(0, [], 'CRA'), draft(0, [], 'CXA')],
+    ['types two letters at once', draft(0, [], 'C'), draft(0, [], 'CRA')],
+    ['queues a guess that was not typed', draft(0, [], 'CRANE'), draft(0, ['SLATE'], '')],
+    ['queues an unfinished guess', draft(0, [], 'CRAN'), draft(0, ['CRAN'], '')],
+    ['keeps typing after queueing', draft(0, [], 'CRANE'), draft(0, ['CRANE'], 'CRANE')],
+    ['rewrites a queued guess', draft(0, ['SLATE'], ''), draft(0, ['SLATS'], '')],
+    ['goes back a row', draft(2, [], 'C'), draft(1, [], 'C')],
+    ['plays a guess it never had', draft(0, [], 'CR'), draft(1, [], 'CR')],
+  ])('rejects a step that %s', (_label, prev, next) => {
+    expect(isKrunkLiveStep(prev, next)).toBe(false);
+  });
+
+  it('follows honest steps and ignores old and repeated frames', () => {
+    const state = feed([
+      body(9, 1, draft(0, [], 'C')),
+      body(9, 2, draft(0, [], 'CR')),
+      body(9, 2, draft(0, [], 'CR')), // repeat
+      body(9, 1, draft(0, [], 'C')), // old
+      body(9, 3, draft(0, [], 'CRA')),
+    ]);
+    expect(state).toEqual({
+      last: { epoch: 9, seq: 3 },
+      draft: draft(0, [], 'CRA'),
+      gaps: 1,
+      ignored: null,
+    });
+  });
+
+  it.each([
+    ['an impossible edit', [body(9, 1, draft(0, [], 'CRA')), body(9, 2, draft(0, [], 'RA'))]],
+    [
+      'a changed draft under the same number',
+      [body(9, 1, draft(0, [], 'CRA')), body(9, 1, draft(0, [], 'CRO'))],
+    ],
+    ['a malformed body', [body(9, 1, draft(0, [], 'CRA')), Uint8Array.of(1, 2, 3)]],
+  ])('stops showing the opponent after %s', (_label, bodies) => {
+    const state = feed(bodies);
+    expect(state.draft).toBeNull();
+    expect(state.ignored).not.toBeNull();
+    // Nothing afterwards is shown, however honest it looks.
+    const after = receiveKrunkLiveBody(state, body(10, 1, draft(0, [], 'S')));
+    expect(after).toBe(state);
+  });
+
+  it('checks skipped frames on their own, up to a limit', () => {
+    // A gap allows any valid draft, such as several letters at once.
+    let state = feed([body(9, 1, draft(0, [], 'C')), body(9, 5, draft(0, [], 'CRANE'))]);
+    expect(state.draft).toEqual(draft(0, [], 'CRANE'));
+    expect(state.gaps).toBe(2);
+    // A restarted sender is a gap too.
+    state = receiveKrunkLiveBody(state, body(10, 1, draft(0, [], 'S')));
+    expect(state.draft).toEqual(draft(0, [], 'S'));
+    while (state.gaps < MAX_KRUNK_LIVE_GAPS) {
+      state = receiveKrunkLiveBody(
+        state,
+        body(state.last!.epoch, state.last!.seq + 2, draft(0, [], 'S')),
+      );
+    }
+    expect(state.ignored).toBeNull();
+    state = receiveKrunkLiveBody(
+      state,
+      body(state.last!.epoch, state.last!.seq + 2, draft(0, [], 'S')),
+    );
+    expect(state.ignored).toBe('too many skipped drafts');
+  });
+
+  it('never flags an honest player, whatever is coalesced or lost', () => {
+    // A small deterministic generator, so a failure always reproduces.
+    let seed = 12345;
+    const random = (n: number) => {
+      seed = (seed * 1103515245 + 12345) % 2 ** 31;
+      return seed % n;
+    };
+    const word = () =>
+      Array.from({ length: 5 }, () => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[random(26)]).join('');
+    for (let game = 0; game < 200; game++) {
+      let local = draft(0, [], '');
+      let sent: KrunkLiveDraft | null = null;
+      let seq = 0;
+      let receiver = INITIAL_KRUNK_LIVE_RECEIVER;
+      const epoch = random(2 ** 31);
+      for (let action = 0; action < 60 && local.row < 5; action++) {
+        const filled = local.row + local.queued.length;
+        const choice = random(10);
+        if (choice < 4 && local.typing.length < 5 && filled < 5) {
+          local = { ...local, typing: local.typing + word()[0] };
+        } else if (choice < 5 && local.typing.length > 0) {
+          local = { ...local, typing: local.typing.slice(0, -1) };
+        } else if (choice < 7 && local.typing.length === 5) {
+          local =
+            local.queued.length === 0 && random(2) === 0
+              ? draft(local.row + 1, [], '')
+              : { ...local, queued: [...local.queued, local.typing], typing: '' };
+        } else if (choice < 9 && local.queued.length > 0) {
+          local = { ...local, row: local.row + 1, queued: local.queued.slice(1) };
+        } else if (local.queued.length > 0) {
+          local = { ...local, queued: [] }; // a queued guess was rejected
+        }
+        local = sanitizeKrunkLiveDraft(local);
+        // The send interval coalesces some states; the hub loses some frames.
+        if (random(3) === 0) continue;
+        seq = nextKrunkLiveSeq(sent, seq, local);
+        sent = local;
+        if (random(10) === 0) continue;
+        receiver = receiveKrunkLiveBody(receiver, body(epoch, seq, local));
+        expect(receiver.ignored).toBeNull();
+        expect(receiver.draft).toEqual(local);
+      }
+    }
+  });
+
+  it('makes local drafts safe to send', () => {
+    expect(sanitizeKrunkLiveDraft(draft(0, ['crane'], 'sl4t'))).toEqual(draft(0, ['CRANE'], 'SLT'));
+    expect(sanitizeKrunkLiveDraft(draft(4, ['CRANE'], 'SL'))).toEqual(draft(4, ['CRANE'], ''));
+    expect(sanitizeKrunkLiveDraft(draft(3, ['CRANE', 'SLATE', 'MOUSE'], ''))).toEqual(
+      draft(3, ['CRANE', 'SLATE'], ''),
+    );
+  });
+
+  it('lines the rows up with the board when drafts and moves arrive out of step', () => {
     expect(krunkLiveRows(null, 0)).toEqual([]);
-    expect(krunkLiveRows({ row: 1, letters: 'CRANESL' }, 1)).toEqual(['CRANE', 'SL']);
+    expect(krunkLiveRows(draft(1, ['CRANE'], 'SL'), 1)).toEqual(['CRANE', 'SL']);
     // The move landed before the draft caught up.
-    expect(krunkLiveRows({ row: 1, letters: 'CRANESL' }, 2)).toEqual(['SL']);
+    expect(krunkLiveRows(draft(1, ['CRANE'], 'SL'), 2)).toEqual(['SL']);
     // The draft is ahead of the move.
-    expect(krunkLiveRows({ row: 2, letters: 'SL' }, 1)).toEqual([]);
+    expect(krunkLiveRows(draft(2, [], 'SL'), 1)).toEqual([]);
+    expect(krunkLiveRows(draft(1, ['CRANE'], ''), 1)).toEqual(['CRANE']);
   });
 
   it('shares guesses but never the secret word, and shows what the opponent types', () => {
@@ -159,6 +335,7 @@ describe('Krunk live drafts', () => {
     });
     const sent: string[] = [];
     const attempts: string[] = [];
+    const seqs: number[] = [];
     let online = true;
     let receive!: (body: Uint8Array) => void;
     const mount = (secretWord: string | null) =>
@@ -170,7 +347,9 @@ describe('Krunk live drafts', () => {
               members: [
                 {
                   ...initialKrunkGameState('alice'),
-                  ...(secretWord ? { secretWord, handler: KrunkHandler.AliceWaiting, myTurn: false } : {}),
+                  ...(secretWord
+                    ? { secretWord, handler: KrunkHandler.AliceWaiting, myTurn: false }
+                    : {}),
                 },
                 initialKrunkGameState('bob'),
               ],
@@ -179,7 +358,11 @@ describe('Krunk live drafts', () => {
               isChannelReady: () => true,
               dispatch: jest.fn(),
               sendEphemeral: (body) => {
-                attempts.push(new TextDecoder().decode(body));
+                const decoded = decodeKrunkLiveFrame(body);
+                if (decoded.kind !== 'frame') throw new Error('sent an invalid frame');
+                const { draft: d, seq } = decoded.frame;
+                seqs.push(seq);
+                attempts.push(`${d.row}:${d.queued.join(',')}:${d.typing}`);
                 if (online) sent.push(attempts.at(-1)!);
                 return online;
               },
@@ -213,22 +396,25 @@ describe('Krunk live drafts', () => {
       renderer = mount('CRANE');
     });
     type(renderer, 'SLAT');
-    expect(sent.at(-1)).toBe('0:SLAT');
+    expect(sent.at(-1)).toBe('0::SLAT');
     // Throttled: one frame right away, then one for the rest.
     expect(sent.length).toBeLessThanOrEqual(2);
 
     // Unsent letters go out once the peer is reachable, and repeat after that.
     online = false;
     type(renderer, 'E');
-    expect(sent.at(-1)).toBe('0:SLAT');
+    expect(sent.at(-1)).toBe('0::SLAT');
     online = true;
     act(() => jest.advanceTimersByTime(1000));
-    expect(sent.at(-1)).toBe('0:SLATE');
+    expect(sent.at(-1)).toBe('0::SLATE');
     const before = sent.length;
     act(() => jest.advanceTimersByTime(5000));
-    expect(sent.slice(before)).toEqual(['0:SLATE']);
+    expect(sent.slice(before)).toEqual(['0::SLATE']);
+    // Sequence numbers never go backwards; a repeat keeps its number.
+    expect(seqs).toEqual([...seqs].sort((x, y) => x - y));
+    expect(seqs.at(-1)).toBe(seqs.at(-2));
 
-    act(() => receive(encodeKrunkLiveDraft({ row: 0, letters: 'QZ' })));
+    act(() => receive(encodeKrunkLiveFrame({ epoch: 1, seq: 1, draft: draft(0, [], 'QZ') })));
     const cells = renderer.root
       .findAll((node) => typeof node.type === 'string' && typeof node.props.children === 'string')
       .filter((node) => String(node.props.className).includes('border-dashed'))

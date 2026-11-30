@@ -608,9 +608,12 @@ const Krunk: React.FC<KrunkProps> = ({
     submitNextQueuedBobGuess,
   ]);
 
+  // Queued guesses and typing are separate, so the opponent can check that
+  // queueing a guess replaces the typing.
   const opponentDraft = useKrunkLiveDraft(view, {
     row: bobHand.gameState.guesses.length,
-    letters: bobInHand ? displayQueue.join('') + guessDraft : '',
+    queued: bobInHand ? displayQueue : [],
+    typing: bobInHand ? guessDraft : '',
   });
   const opponentRows = aliceInHand
     ? krunkLiveRows(opponentDraft, aliceHand.gameState.guesses.length)

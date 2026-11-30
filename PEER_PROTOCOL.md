@@ -492,7 +492,25 @@ An ephemeral frame carries at most 64 bytes for the opponent's screen, such as
 the letters a Krunk player is typing. It is unsigned and is never numbered,
 acknowledged, replayed, or saved, so it must not affect protocol or game state.
 The hub and the opponent can read the body. A game owns its meaning and ignores
-bodies it cannot decode. Senders throttle to stay under the hub's rate limit.
+bodies it cannot decode.
+
+Each host accepts at most a burst of 40 ephemeral frames from a session,
+refilled at 25 a second, and drops the rest. Dropped frames are not peer
+activity. After 200 drops the host accepts no more ephemeral frames for that
+session. Reliable frames are unaffected, so a flood can cost the opponent's
+live display but never play. Senders throttle well below this limit.
+
+Krunk uses ephemeral frames to show the opponent's unplayed guesses: the
+guesses they have queued and the letters they are typing. Each frame carries
+the whole draft with a sender epoch and sequence number, not a keystroke, so a
+lost or repeated frame cannot corrupt the display. Consecutive frames must be
+one honest step apart: a letter typed at the end, the last letter deleted, the
+typed guess queued or played, or queued guesses played or cleared. A frame that
+skips a number is checked on its own. The receiver stops showing the opponent's
+drafts for the rest of the hand after any frame an honest client would not
+send, such as a sixth letter, a deletion from the start of a guess, a
+character outside A-Z, more guesses than the hand allows, or more than 40
+skipped frames.
 
 Older clients ignore tag `0x04` as an unknown tag, so it needs no protocol
 version change.

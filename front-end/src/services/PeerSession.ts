@@ -34,6 +34,15 @@ export const RELIABLE_ACK_HEADER_BYTES = 21;
 export const RELIABLE_KEEPALIVE_BYTES = 17;
 export const EPHEMERAL_HEADER_BYTES = 17;
 export const MAX_EPHEMERAL_BODY_BYTES = 64;
+/**
+ * Inbound ephemeral frames are rate limited per session: a burst of
+ * `EPHEMERAL_BURST`, refilled at `EPHEMERAL_PER_SECOND`. Honest senders stay
+ * well under this. Frames over the limit are dropped, and a session that has
+ * dropped `EPHEMERAL_FLOOD_DROPS` frames gets no more ephemeral delivery.
+ */
+export const EPHEMERAL_BURST = 40;
+export const EPHEMERAL_PER_SECOND = 25;
+export const EPHEMERAL_FLOOD_DROPS = 200;
 
 export type PeerAppMessage =
   | {
@@ -408,6 +417,9 @@ export class PeerSession implements PeerConnectionResult {
   private _lastActivity: number = 0;
   private failureReason: string | null = null;
   private destroyed = false;
+  private ephemeralTokens = EPHEMERAL_BURST;
+  private ephemeralRefilledAt = 0;
+  private ephemeralDrops = 0;
   private livenessListeners = new Set<(liveness: PeerLiveness) => void>();
   get reliableState(): ReliableTransportState {
     return this.reliableTransport.state;
@@ -589,8 +601,32 @@ export class PeerSession implements PeerConnectionResult {
       return true;
     }
     if (frame.tag === 0x04) {
+      // Dropped frames are not peer activity, so a flood cannot keep a
+      // session that has stopped making progress looking alive.
+      if (!this.admitEphemeral()) return false;
       this.notePeerActivity();
       return true;
+    }
+    return false;
+  }
+
+  /** Token bucket for inbound ephemeral frames; see `EPHEMERAL_BURST`. */
+  private admitEphemeral(): boolean {
+    if (this.ephemeralDrops >= EPHEMERAL_FLOOD_DROPS) return false;
+    const now = Date.now();
+    const elapsed = Math.max(0, now - this.ephemeralRefilledAt);
+    this.ephemeralRefilledAt = now;
+    this.ephemeralTokens = Math.min(
+      EPHEMERAL_BURST,
+      this.ephemeralTokens + (elapsed * EPHEMERAL_PER_SECOND) / 1000,
+    );
+    if (this.ephemeralTokens >= 1) {
+      this.ephemeralTokens -= 1;
+      return true;
+    }
+    this.ephemeralDrops += 1;
+    if (this.ephemeralDrops === EPHEMERAL_FLOOD_DROPS) {
+      log(`[PeerSession] ephemeral flood: no more ephemeral frames from peer=${this.peerId}`);
     }
     return false;
   }
