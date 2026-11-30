@@ -49,6 +49,10 @@ jobs:
         run: |
           cargo fmt --version
           cargo fmt -- --files-with-diff --check
+          # wasm/ and bencodex/ are separate crates (not workspace members),
+          # so the root `cargo fmt` skips them.
+          cargo fmt --manifest-path wasm/Cargo.toml -- --files-with-diff --check
+          cargo fmt --manifest-path bencodex/Cargo.toml -- --files-with-diff --check
       - name: Install Rue
         run: |
           rue_version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Rue.toml)

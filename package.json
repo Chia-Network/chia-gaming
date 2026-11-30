@@ -7,14 +7,17 @@
     "build:check": "./cb.sh",
     "check": "pnpm run format:check && pnpm run lint && pnpm run typecheck",
     "dev": "./run-local-demo.sh",
-    "format": "prettier --write 'desktop/src/**/*.ts' 'desktop/scripts/**/*.mjs' 'desktop/packaging/**/*.cjs' 'desktop/renderer/**/*.{html,mjs}' 'desktop/*.{ts,js,mjs,cjs,json}' 'front-end/src/**/*.{ts,tsx,js,jsx,mjs,json,css}' 'front-end/scripts/**/*.{ts,js,mjs}' 'front-end/*.{ts,js,mjs,json}' 'front-end/public/**/*.html' 'hub/*/src/**/*.{ts,tsx,js,jsx,mjs,json}' 'hub/*/*.{ts,js,mjs,json}' '*.{ts,js,mjs,json}'",
-    "format:check": "prettier --check 'desktop/src/**/*.ts' 'desktop/scripts/**/*.mjs' 'desktop/packaging/**/*.cjs' 'desktop/renderer/**/*.{html,mjs}' 'desktop/*.{ts,js,mjs,cjs,json}' 'front-end/src/**/*.{ts,tsx,js,jsx,mjs,json,css}' 'front-end/scripts/**/*.{ts,js,mjs}' 'front-end/*.{ts,js,mjs,json}' 'front-end/public/**/*.html' 'hub/*/src/**/*.{ts,tsx,js,jsx,mjs,json}' 'hub/*/*.{ts,js,mjs,json}' '*.{ts,js,mjs,json}'",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "lint": "eslint . --max-warnings 0",
     "lint:fix": "pnpm run lint --fix",
+    "prepare": "husky",
     "start": "./run-local-demo.sh --skip-build",
     "test": "./ct.sh",
     "test:js": "./tools/local-wasm-tests.sh",
-    "typecheck": "pnpm --filter chia-gaming-fe exec tsc --project tsconfig.json --noEmit && pnpm --filter chia-gaming-hub-frontend exec tsc --project tsconfig.json --noEmit && pnpm --filter chia-gaming-hub-service exec tsc --project tsconfig.json --noEmit"
+    "typecheck": "pnpm run typecheck:apps && pnpm run typecheck:player",
+    "typecheck:apps": "pnpm --filter chia-gaming-hub-frontend --filter chia-gaming-hub-service --filter chia-gaming-desktop exec tsc --project tsconfig.json --noEmit",
+    "typecheck:player": "pnpm --filter chia-gaming-fe exec tsc --project tsconfig.json --noEmit"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
@@ -22,6 +25,8 @@
     "eslint-config-prettier": "10.1.8",
     "eslint-plugin-react-hooks": "7.1.1",
     "globals": "17.14.0",
+    "husky": "9.1.7",
+    "lint-staged": "17.6.3",
     "prettier": "3.10.1",
     "typescript": "npm:@typescript/typescript6@6.0.2",
     "typescript-eslint": "8.73.0"
