@@ -1769,7 +1769,9 @@ defined in `ChiaGaming.ts`. Shell receives setup/status data and sends intents:
   `INVALID_FEE_LOW_FEE` means the rate does not beat the current competing
   transactions. Neither error specifies a fixed total-fee minimum: the required
   amount depends on the complete bundle's cost and congestion. The frontend's
-  `DEFAULT_TRANSACTION_FEE_MOJOS` (100M mojos) is only an initial preference;
+  `DEFAULT_TRANSACTION_FEE_MOJOS` (500M mojos) is only an initial preference,
+  chosen to clear 5 mojos per cost for every transaction measured in the
+  simulator suite;
   fee editors accept any nonnegative amount without promising admission. Error
   messages distinguish the rate floor from the competitive threshold and do not
   recommend zero as a bypass. For ordinary WalletConnect submissions,
