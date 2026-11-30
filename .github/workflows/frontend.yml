@@ -27,9 +27,10 @@ env:
   RUST_VERSION: 1.97.1
 
 jobs:
-  # Fast, Node-only checks. No Rust or WASM build, so this fails in about a
-  # minute. Mirrors `pnpm run check`, minus the player-app typecheck, which
-  # needs built game factories and WASM and runs in frontend_test.
+  # Fast, Node-only checks. No Rust or WASM build, so this reports in about
+  # 30s, in parallel with frontend_test. Mirrors `pnpm run check`, minus the
+  # player-app typecheck, which needs built game factories and WASM and runs
+  # in frontend_test.
   static_checks:
     runs-on: ubuntu-latest
     env:
@@ -63,7 +64,6 @@ jobs:
         run: pnpm run typecheck:apps
 
   frontend_test:
-    needs: static_checks
     runs-on: ubuntu-latest
     env:
       HUSKY: 0
