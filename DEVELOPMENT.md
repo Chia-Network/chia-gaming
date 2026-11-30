@@ -284,9 +284,10 @@ canonical reference for the full build sequence.
 
 CI installs wasm-pack and grcov as pinned prebuilt binaries with
 `tools/install-ci-tool.sh` (checksums live there; bump them with the version),
-and the GitHub-hosted Rust jobs cache compiled dependencies with
-`Swatinem/rust-cache`. Caches are saved from `main`, which pull requests restore
-from, so a PR's Rust builds start warm. Only dependencies are cached:
+and the GitHub-hosted Rust jobs cache cargo's registry and target directories
+with `.github/actions/rust-cache-restore`, a small wrapper around GitHub's
+first-party `actions/cache` (no third-party caching action). Caches are saved
+from `main`, which pull requests restore from, so a PR's Rust builds start warm.
 `chia_gaming`, the `wasm` crate, and the Rue programs always rebuild.
 
 

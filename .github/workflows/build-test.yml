@@ -78,12 +78,11 @@ jobs:
         with:
           toolchain: ${{ env.RUST_VERSION }}
           components: "clippy, rustfmt"
-      # Caches compiled dependencies; chia_gaming itself (and the Rue programs
-      # its build.rs compiles) always rebuilds.
-      - name: Cache Rust dependencies
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Restore Rust build cache
+        id: rust-cache
+        uses: ./.github/actions/rust-cache-restore
         with:
-          save-if: true # TEMP for before/after measurement on the PR; restrict to main before merge
+          name: clippy
       - name: Build hex files
         run: tools/build-rue.sh
       - name: clippy
@@ -92,6 +91,12 @@ jobs:
           cargo clippy --version
           cargo clippy --locked --all --features=sim-tests,sim-server -- -D warnings
           cargo check --locked --features=sim-tests,sim-server --tests
+      - name: Save Rust build cache
+        if: steps.rust-cache.outputs.cache-hit != 'true' # TEMP: saves from PRs for measurement; restrict to main before merge
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ steps.rust-cache.outputs.paths }}
+          key: ${{ steps.rust-cache.outputs.key }}
 
   unit_tests:
     runs-on: ubuntu-22.04
@@ -109,12 +114,11 @@ jobs:
           toolchain: ${{ env.RUST_VERSION }}
           components: "clippy, rustfmt"
 
-      # Caches compiled dependencies; chia_gaming itself (and the Rue programs
-      # its build.rs compiles) always rebuilds.
-      - name: Cache Rust dependencies
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Restore Rust build cache
+        id: rust-cache
+        uses: ./.github/actions/rust-cache-restore
         with:
-          save-if: true # TEMP for before/after measurement on the PR; restrict to main before merge
+          name: unit_tests
 
       - name: Test Rue build orchestration
         run: tools/test-build-rue.sh
@@ -129,6 +133,13 @@ jobs:
           cargo test --locked --no-run
           # Run simulator tests (matches local ct.sh)
           cargo test --locked --lib --features sim-tests,sim-server -- --nocapture
+
+      - name: Save Rust build cache
+        if: steps.rust-cache.outputs.cache-hit != 'true' # TEMP: saves from PRs for measurement; restrict to main before merge
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ steps.rust-cache.outputs.paths }}
+          key: ${{ steps.rust-cache.outputs.key }}
 
   archives:
     runs-on: ubuntu-22.04
@@ -223,12 +234,11 @@ jobs:
         with:
           toolchain: ${{ env.RUST_VERSION }}
           components: "clippy, rustfmt"
-      # Caches compiled dependencies; chia_gaming itself (and the Rue programs
-      # its build.rs compiles) always rebuilds.
-      - name: Cache Rust dependencies
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Restore Rust build cache
+        id: rust-cache
+        uses: ./.github/actions/rust-cache-restore
         with:
-          save-if: true # TEMP for before/after measurement on the PR; restrict to main before merge
+          name: coverage
       - name: Install grcov
         run: tools/install-ci-tool.sh grcov
       - name: Build hex files
@@ -244,6 +254,12 @@ jobs:
           cargo test --locked --lib --features sim-tests,sim-server -- --nocapture
           grcov . --binary-path target -s . --branch --ignore-not-existing --ignore='*/.cargo/*' --ignore='*/tests/*' -o rust_cov.info
           python3 -c 'with open("rust_cov.info") as f: lines = [l for l in f if not (l.startswith("DA:") and int(l.split(",")[1].strip()) >= 2**63)]; open("lcov.info", "w").writelines(lines)'
+      - name: Save Rust build cache
+        if: steps.rust-cache.outputs.cache-hit != 'true' # TEMP: saves from PRs for measurement; restrict to main before merge
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ steps.rust-cache.outputs.paths }}
+          key: ${{ steps.rust-cache.outputs.key }}
       - name: Upload to Coveralls
         uses: coverallsapp/github-action@v2
         env:
