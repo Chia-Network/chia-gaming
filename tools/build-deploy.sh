@@ -42,6 +42,7 @@ fi
 
 if ! command -v node &>/dev/null; then
     if [ -f ~/.nvm/nvm.sh ]; then
+        # shellcheck source=/dev/null # user's nvm install, outside the repo
         source ~/.nvm/nvm.sh
         nvm install 24
         nvm use 24

@@ -103,7 +103,9 @@ under concurrent load.
 
 `pnpm install` installs a husky pre-commit hook that runs lint-staged on staged
 files only (see `.lintstagedrc.mjs`): ESLint `--fix` and Prettier for JS/TS,
-Prettier for JSON/CSS/HTML/YAML, `rustfmt` for Rust, and `rue fmt` for Rue. A
+Prettier for JSON/CSS/HTML/YAML, `rustfmt` for Rust, `rue fmt` for Rue, and
+ShellCheck for `*.sh` (skipped with a note if `shellcheck` isn't installed;
+CI checks every script either way). A
 lint error that can't be auto-fixed blocks the commit. The build compiles Rue
 through Cargo, but `rue fmt` uses the `rue` CLI, which must match the version
 pinned in `Rue.toml` (`cargo install rue-cli --version '=<version>' --locked`);
@@ -113,8 +115,9 @@ the hook checks this. Bypass with
 ```bash
 pnpm run format       # Prettier over the repo (scope: .prettierignore)
 pnpm run lint         # ESLint, zero warnings allowed
+pnpm run lint:sh      # ShellCheck on every tracked shell script
 pnpm run typecheck    # tsc for every TS project (player app needs ./cb.sh first)
-pnpm run check        # all three, as CI runs them
+pnpm run check        # all of the above, as CI runs them
 ```
 
 Typechecking isn't in the hook because the player app depends on built game

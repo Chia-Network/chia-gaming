@@ -138,6 +138,7 @@ cp "$FE_DIR/public/index.html" "$GAME_SERVE/index.html"
 # by exporting CHIA_GAMING_CLOUD_WALLET_{API_URL,UI_URL,CLIENT_ID}.
 if [ -n "${CHIA_GAMING_CLOUD_WALLET_API_URL:-}${CHIA_GAMING_CLOUD_WALLET_UI_URL:-}${CHIA_GAMING_CLOUD_WALLET_CLIENT_ID:-}" ]; then
     echo "=== Injecting Cloud Wallet override ==="
+    # shellcheck disable=SC2016 # JavaScript source for node, not shell
     node -e '
       const fs = require("node:fs");
       const file = process.argv[1];
@@ -209,10 +210,10 @@ done
 echo "=== Stopping previous services ==="
 PREVIOUS_PIDS=()
 for p in $GAME_PORT $HUB_PORT $SIM_PORT; do
-    pids=$(lsof -ti:"$p" -sTCP:LISTEN 2>/dev/null || true)
-    if [ -n "$pids" ]; then
-        PREVIOUS_PIDS+=($pids)
-    fi
+    # One PID per line; a read loop keeps this working on macOS's bash 3.2.
+    while IFS= read -r pid; do
+        [ -n "$pid" ] && PREVIOUS_PIDS+=("$pid")
+    done < <(lsof -ti:"$p" -sTCP:LISTEN 2>/dev/null || true)
 done
 stop_processes "previous services" "${PREVIOUS_PIDS[@]}"
 
@@ -222,7 +223,7 @@ RUST_LOG=debug "$SIM_BIN" &
 PIDS+=($!)
 
 echo "=== Waiting for simulator ==="
-for i in $(seq 1 5); do
+for _ in $(seq 1 5); do
     if curl -s -X POST "http://localhost:$SIM_PORT/health" >/dev/null 2>&1; then
         echo "Simulator ready"
         break
@@ -244,7 +245,7 @@ echo "=== Starting hub (hub-service + hub-frontend on port $HUB_PORT) ==="
 PIDS+=($!)
 
 echo "=== Waiting for services ==="
-for i in $(seq 1 10); do
+for _ in $(seq 1 10); do
     if curl -s "http://localhost:$GAME_PORT/" >/dev/null 2>&1 && \
        curl -s "http://localhost:$HUB_PORT/" >/dev/null 2>&1; then
         echo "All servers ready"

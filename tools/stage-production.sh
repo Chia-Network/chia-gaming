@@ -29,11 +29,14 @@ cd "$ROOT_DIR"
 
 echo "=== Extracting player app ==="
 mkdir -p "$PLAYER_STAGE"
+# ls -t picks the newest generated archive; find can't sort by mtime portably.
+# shellcheck disable=SC2012
 PLAYER_TGZ=$(ls -t "$ROOT_DIR/deploy_player_app"/chia-gaming-*.tgz | head -1)
 tar -xzf "$PLAYER_TGZ" -C "$PLAYER_STAGE"
 
 echo "=== Extracting hub ==="
 mkdir -p "$HUB_STAGE"
+# shellcheck disable=SC2012
 HUB_TGZ=$(ls -t "$ROOT_DIR/deploy_hub"/chia-gaming-hub-*.tgz | head -1)
 tar -xzf "$HUB_TGZ" -C "$HUB_STAGE"
 
