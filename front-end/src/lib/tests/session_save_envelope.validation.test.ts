@@ -318,6 +318,25 @@ describe('DurableApplicationState strict validation', () => {
     expectWholeRootRejection(mutate);
   });
 
+  it('keeps saved card decks, including ones the app no longer ships', () => {
+    const source = completeAggregate();
+    expect(source.preferences).not.toHaveProperty('cardDecks');
+    expect(decodeDurableApplicationState(source).save.preferences.cardDecks).toBeUndefined();
+    const state: any = structuredClone(source);
+    state.preferences.cardDecks = { calpoker: 'removed-deck' };
+    expect(decodeDurableApplicationState(state).save.preferences.cardDecks).toEqual({
+      calpoker: 'removed-deck',
+    });
+  });
+
+  it.each([
+    ['a list', ['pixel']],
+    ['a non-string deck', { calpoker: 7 }],
+    ['an oversized deck id', { calpoker: 'x'.repeat(65) }],
+  ])('rejects card decks given as %s', (_label, cardDecks) => {
+    expectWholeRootRejection((state) => (state.preferences.cardDecks = cardDecks));
+  });
+
   it('rejects an unknown terminal key at the whole-root boundary', () => {
     const terminal = baseSave({
       channelStatus: {

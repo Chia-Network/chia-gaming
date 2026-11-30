@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { InfoIcon } from 'lucide-react';
 import type { CardDeckCredit } from '@games/host';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
@@ -40,7 +40,7 @@ export function CardDeckFooter({
           ))}
         </select>
       </label>
-      {credit && <CreditInfo deckName={deck.name} credit={credit} />}
+      {credit && <CreditInfo deckName={deck.name} credit={credit} inert={inert} />}
     </footer>
   );
 }
@@ -49,25 +49,39 @@ type Credit = CardDeckCredit;
 
 /**
  * Opens on hover with a mouse, and stays open once clicked. Taps and the
- * keyboard toggle it. Hovering never moves focus out of the game.
+ * keyboard toggle it. Only a click or key press moves focus into the card or
+ * back to the button; hovering never takes focus from the game.
  */
-function CreditInfo({ deckName, credit }: { deckName: string; credit: Credit }) {
+function CreditInfo({
+  deckName,
+  credit,
+  inert,
+}: {
+  deckName: string;
+  credit: Credit;
+  inert: boolean;
+}) {
   const [open, setOpen] = useState(false);
+  // Whether a click or key press opened the card, rather than hover. It stays
+  // set through closing so the close knows whether to return focus.
   const pinned = useRef(false);
   const closing = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(closing.current), []);
   const hover = (next: boolean) => (event: React.PointerEvent) => {
     if (event.pointerType !== 'mouse') return;
     clearTimeout(closing.current);
-    if (next) setOpen(true);
+    if (next) {
+      if (!open) pinned.current = false;
+      setOpen(true);
+    }
     // A short delay lets the pointer cross into the card to follow a link.
     else if (!pinned.current) closing.current = setTimeout(() => setOpen(false), 150);
   };
-  const changeOpen = (next: boolean) => {
-    if (!next) pinned.current = false;
-    setOpen(next);
+  const keepFocusUnlessPinned = (event: Event) => {
+    if (!pinned.current) event.preventDefault();
   };
   return (
-    <Popover open={open} onOpenChange={changeOpen}>
+    <Popover open={open && !inert} onOpenChange={setOpen}>
       <PopoverTrigger
         aria-label={`About the ${deckName} cards`}
         className="rounded-full p-0.5 text-canvas-text hover:text-canvas-text-contrast"
@@ -75,12 +89,8 @@ function CreditInfo({ deckName, credit }: { deckName: string; credit: Credit }) 
         onPointerLeave={hover(false)}
         onClick={(event) => {
           // A click on a card that hover opened keeps it open rather than closing it.
-          if (open && !pinned.current) {
-            event.preventDefault();
-            pinned.current = true;
-          } else if (!open) {
-            pinned.current = true;
-          }
+          if (open && !pinned.current) event.preventDefault();
+          if (!open || !pinned.current) pinned.current = true;
         }}
       >
         <InfoIcon className="size-4" />
@@ -89,9 +99,8 @@ function CreditInfo({ deckName, credit }: { deckName: string; credit: Credit }) 
         align="end"
         side="top"
         className="w-64 text-xs"
-        onOpenAutoFocus={(event) => {
-          if (!pinned.current) event.preventDefault();
-        }}
+        onOpenAutoFocus={keepFocusUnlessPinned}
+        onCloseAutoFocus={keepFocusUnlessPinned}
         onPointerEnter={hover(true)}
         onPointerLeave={hover(false)}
       >
