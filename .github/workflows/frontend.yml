@@ -121,87 +121,6 @@ jobs:
       - name: Run WASM/Jest tests
         timeout-minutes: 30
         run: |
-          set -u
-          GW="${{ github.workspace }}"
-          SIM_LOG="${GW}/sim.log"
-          SIM_READY_FILE="${GW}/sim-ready"
-          # A missing simulator must be a hard failure here, never a silent skip.
-          export LOAD_WASM_REQUIRE_SIM=1
-          rm -f "${SIM_LOG}" "${SIM_READY_FILE}"
-          export CHIA_GAMING_SIM_LISTEN_ADDR="[::]:0"
-          export CHIA_GAMING_SIM_READY_FILE="${SIM_READY_FILE}"
-          SIM_PID=""
-          WATCH_PID=""
-
-          dump_logs() {
-              echo "==================== sim.log ===================="
-              cat "${SIM_LOG}" 2>/dev/null || echo "(no sim.log produced)"
-              echo "================================================="
-          }
-
-          cleanup() {
-              if [ -n "${WATCH_PID}" ]; then
-                  kill "${WATCH_PID}" 2>/dev/null || true
-              fi
-              if [ -n "${SIM_PID}" ]; then
-                  kill "${SIM_PID}" 2>/dev/null || true
-              fi
-              rm -f "${SIM_READY_FILE}"
-              dump_logs
-          }
-          trap cleanup EXIT
-
-          SIM_BIN="./target/debug/chia-gaming-sim"
-          RUST_LOG=error "$SIM_BIN" > "${SIM_LOG}" 2>&1 &
-          SIM_PID=$!
-
-          for i in $(seq 1 30); do
-              if [ -s "${SIM_READY_FILE}" ]; then
-                  break
-              fi
-              if ! kill -0 "$SIM_PID" 2>/dev/null; then
-                  echo "Simulator process died during startup"
-                  exit 1
-              fi
-              sleep 1
-          done
-
-          if [ ! -s "${SIM_READY_FILE}" ]; then
-              echo "Simulator did not report its bound address"
-              exit 1
-          fi
-          SIM_ADDR="$(cat "${SIM_READY_FILE}")"
-          SIM_PORT="${SIM_ADDR##*:}"
-          case "${SIM_PORT}" in
-              ''|*[!0-9]*|0)
-                  echo "Simulator reported invalid address: ${SIM_ADDR}"
-                  exit 1
-                  ;;
-          esac
-          export CHIA_GAMING_TEST_SIMULATOR_OWNED=1
-          export CHIA_GAMING_SIM_URL="http://127.0.0.1:${SIM_PORT}"
-          export CHIA_GAMING_SIM_WS_URL="ws://127.0.0.1:${SIM_PORT}/ws"
-
-          for i in $(seq 1 10); do
-              if curl -s "${CHIA_GAMING_SIM_URL}/health" >/dev/null 2>&1; then
-                  echo "Simulator ready on port ${SIM_PORT}"
-                  break
-              fi
-              sleep 1
-          done
-          if ! curl -s "${CHIA_GAMING_SIM_URL}/health" >/dev/null 2>&1; then
-              echo "Simulator failed health check on port ${SIM_PORT}"
-              exit 1
-          fi
-
-          (
-              while sleep 15; do
-                  echo "=== watchdog $(date -u +%H:%M:%SZ) ==="
-                  tail -n 6 "${SIM_LOG}" 2>/dev/null || true
-              done
-          ) &
-          WATCH_PID=$!
-
           echo "=== $(date -u +%H:%M:%SZ) generate:games + tsc ==="
           pnpm --filter chia-gaming-fe run generate:games
           pnpm --filter chia-gaming-fe exec tsc -p tsconfig.json --noEmit
@@ -209,19 +128,9 @@ jobs:
           echo "=== $(date -u +%H:%M:%SZ) unit jest ==="
           stdbuf -oL -eL pnpm --filter chia-gaming-fe exec jest --testPathIgnorePatterns=load_wasm --silent=false --verbose --useStderr --ci --forceExit
 
-          # One file per process so a WASM tight-loop names the suite.
-          # timeout(1) is a file budget (Jest's 120s is per test), so multi-test
-          # files get 120s per test plus process overhead.
-          for spec in front-end/src/lib/tests/load_wasm.*.test.ts; do
-              case "${spec}" in
-                  *reload_injection*) file_timeout_secs=630 ;;
-                  *unroll_reload*) file_timeout_secs=180 ;;
-                  *krunk_completion*) file_timeout_secs=270 ;;
-                  *) file_timeout_secs=150 ;;
-              esac
-              echo "=== $(date -u +%H:%M:%SZ) ${spec} (${file_timeout_secs}s) ==="
-              timeout --kill-after=10s "${file_timeout_secs}s" stdbuf -oL -eL pnpm --filter chia-gaming-fe exec jest --runInBand --silent=false --verbose --useStderr --ci --forceExit -- "${spec#front-end/}"
-          done
+          # Parallel workers, each with a private simulator; one Jest process
+          # and timeout per spec file. A missing simulator is a hard failure.
+          tools/ci-load-wasm-tests.sh
 
       # ── Headless browser test ───────────────────────────────────────
 
