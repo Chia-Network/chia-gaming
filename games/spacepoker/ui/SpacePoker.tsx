@@ -50,10 +50,7 @@ function useSpacepokerCheatKeys(handleCheat: () => void, enabled: boolean): void
   }, [enabled, handleCheat]);
 }
 
-export default function SpacePoker({
-  view,
-  onGameLog,
-}: SpacePokerProps) {
+export default function SpacePoker({ view, onGameLog }: SpacePokerProps) {
   const interactive = !view.frozen;
   const state = view.hand.getState();
   const betSizeValue = state.perPlayerStake * 2n;

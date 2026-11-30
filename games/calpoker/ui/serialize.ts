@@ -150,8 +150,7 @@ function cardsFromReadable(
 }
 
 type CalpokerFeatureEvent =
-  | { type: 'opponent-moved'; readable: Program }
-  | { type: 'game-message'; readable: Program };
+  { type: 'opponent-moved'; readable: Program } | { type: 'game-message'; readable: Program };
 
 function selectedCardsToBitfield(selectedCards: bigint[], hand: bigint[]): bigint {
   return hand.reduce(

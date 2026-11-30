@@ -12,7 +12,7 @@ on:
       - dev
   pull_request:
     branches:
-      - "**"
+      - '**'
   workflow_call:
     inputs:
       source_sha:
@@ -27,8 +27,46 @@ env:
   RUST_VERSION: 1.97.1
 
 jobs:
+  # Fast, Node-only checks. No Rust or WASM build, so this reports in about
+  # 30s, in parallel with frontend_test. Mirrors `pnpm run check`, minus the
+  # player-app typecheck, which needs built game factories and WASM and runs
+  # in frontend_test.
+  static_checks:
+    runs-on: ubuntu-latest
+    env:
+      HUSKY: 0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.source_sha || github.sha }}
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Setup pnpm
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.33.0 --activate
+
+      - name: Install repository tooling
+        run: pnpm install --frozen-lockfile
+
+      - name: Prettier
+        run: pnpm run format:check
+
+      - name: ESLint
+        run: pnpm run lint
+
+      - name: Typecheck hub and desktop
+        run: pnpm run typecheck:apps
+
   frontend_test:
     runs-on: ubuntu-latest
+    env:
+      HUSKY: 0
     strategy:
       fail-fast: true
     steps:
@@ -45,7 +83,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version-file: .nvmrc
 
       - name: Setup pnpm
         run: |
@@ -54,11 +92,6 @@ jobs:
 
       - name: Install repository tooling
         run: pnpm install --frozen-lockfile
-
-      - name: Check formatting and lint
-        run: |
-          pnpm run format:check
-          pnpm run lint
 
       - name: Install rust
         uses: dtolnay/rust-toolchain@master
@@ -88,6 +121,10 @@ jobs:
         run: |
           pnpm --filter chia-gaming-fe run build
           pnpm --filter chia-gaming-fe run build --dev
+
+      # Includes games/*/ui and Jest specs; needs the generated registry and WASM.
+      - name: Typecheck player app
+        run: pnpm run typecheck:player
 
       - name: Build hub-frontend
         run: pnpm --filter chia-gaming-hub-frontend run build
@@ -184,9 +221,8 @@ jobs:
           ) &
           WATCH_PID=$!
 
-          echo "=== $(date -u +%H:%M:%SZ) generate:games + tsc ==="
+          echo "=== $(date -u +%H:%M:%SZ) generate:games ==="
           pnpm --filter chia-gaming-fe run generate:games
-          pnpm --filter chia-gaming-fe exec tsc -p tsconfig.json --noEmit
 
           echo "=== $(date -u +%H:%M:%SZ) unit jest ==="
           stdbuf -oL -eL pnpm --filter chia-gaming-fe exec jest --testPathIgnorePatterns=load_wasm --silent=false --verbose --useStderr --ci --forceExit

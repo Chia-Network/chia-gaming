@@ -1,8 +1,5 @@
 import { lazy, useCallback } from 'react';
-import {
-  type GameMountView,
-  type GameMountRegistration,
-} from '../../host';
+import { type GameMountView, type GameMountRegistration } from '../../host';
 import type {
   CalpokerDisplaySnapshotView,
   CalpokerOutcomeView,

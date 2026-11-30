@@ -1,8 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{
-    from_slice, from_slice_with_limits, parse, parse_with_limits, to_vec, Limits,
-};
+use crate::{from_slice, from_slice_with_limits, parse, parse_with_limits, to_vec, Limits};
 
 #[test]
 fn bool_true() {

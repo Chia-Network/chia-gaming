@@ -41,7 +41,15 @@ export type PeerInput =
   | { type: 'ack'; msgno: bigint }
   | { type: 'keepalive' };
 export type PeerEvent =
-  | { type: 'commit-requested' | 'keepalive' | 'committed' | 'rejection-acknowledged' | 'peer-unavailable' | 'peer-setup-ended' }
+  | {
+      type:
+        | 'commit-requested'
+        | 'keepalive'
+        | 'committed'
+        | 'rejection-acknowledged'
+        | 'peer-unavailable'
+        | 'peer-setup-ended';
+    }
   | { type: 'message'; msgno: bigint; body: Uint8Array }
   | { type: 'acknowledged'; msgno: bigint }
   | { type: 'failure' | 'error'; reason: string }
@@ -70,7 +78,12 @@ export interface PeerProtocolApi extends GameSessionApi {
   /** Construct the engine with agreed terms and roles, without emitting a proposal.
    * Hosts that negotiate externally may omit accept_session. The initiator starts
    * the channel handshake; its completion gives the receiver the first potato. */
-  open_channel(terms: PeerSessionTerms, initiator: boolean, genesisChallenge: string, addressProvider: () => Promise<string>): Promise<{ puzzle_hash: string; rewardPuzzleHash: string } | undefined>;
+  open_channel(
+    terms: PeerSessionTerms,
+    initiator: boolean,
+    genesisChallenge: string,
+    addressProvider: () => Promise<string>,
+  ): Promise<{ puzzle_hash: string; rewardPuzzleHash: string } | undefined>;
   free(): void;
 }
 
@@ -108,10 +121,7 @@ export interface TransactionSubmission {
 }
 
 export type SubmissionDrainFailureStage =
-  | 'fingerprint'
-  | 'retained-state'
-  | 'expected-outputs'
-  | 'submission-id';
+  'fingerprint' | 'retained-state' | 'expected-outputs' | 'submission-id';
 
 export interface SubmissionDrainFailure {
   candidate_index: string;
@@ -238,12 +248,7 @@ export interface GameSettledPayload {
 }
 
 export type ProposalParameterValue =
-  | null
-  | boolean
-  | bigint
-  | string
-  | Uint8Array
-  | readonly ProposalParameterValue[];
+  null | boolean | bigint | string | Uint8Array | readonly ProposalParameterValue[];
 
 export interface ProposalMadePayload {
   id: bigint;

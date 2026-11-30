@@ -45,9 +45,7 @@ export const HandProposalForm = forwardRef<
         onChange={setBetUnitMojos}
         maxMojos={maxUnitSize}
         onUseMax={
-          maxUnitSize != null && maxUnitSize > 0n
-            ? () => setBetUnitMojos(maxUnitSize)
-            : undefined
+          maxUnitSize != null && maxUnitSize > 0n ? () => setBetUnitMojos(maxUnitSize) : undefined
         }
         disabled={disabled}
         label="Minimum raise"
@@ -57,7 +55,9 @@ export const HandProposalForm = forwardRef<
         }}
       />
       <div className="flex w-full flex-col items-center gap-1">
-        <label className="text-xs font-medium text-canvas-text">Stack size (units per player)</label>
+        <label className="text-xs font-medium text-canvas-text">
+          Stack size (units per player)
+        </label>
         <input
           type="number"
           min={0}

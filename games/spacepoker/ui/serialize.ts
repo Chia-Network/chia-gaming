@@ -260,8 +260,7 @@ function withLocalTerminalAction(
 }
 
 type SpacepokerReadableEvent =
-  | { type: 'opponent-moved'; readable: Program }
-  | { type: 'game-message'; readable: Program };
+  { type: 'opponent-moved'; readable: Program } | { type: 'game-message'; readable: Program };
 
 export function reduceSpacepokerSettlementState(
   current: SpacepokerHandState,

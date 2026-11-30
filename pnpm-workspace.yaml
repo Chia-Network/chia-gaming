@@ -1,10 +1,10 @@
 minimumReleaseAge: 1440 # 24 hours
 packages:
-  - "desktop"
-  - "front-end"
-  - "hub/hub-frontend"
-  - "hub/hub-service"
-  - "shared/*"
+  - 'desktop'
+  - 'front-end'
+  - 'hub/hub-frontend'
+  - 'hub/hub-service'
+  - 'shared/*'
 
 overrides:
   '@tailwindcss/cli>@parcel/watcher': 2.6.0
@@ -42,12 +42,12 @@ auditConfig:
 confirmModulesPurge: false
 
 allowBuilds:
-  "@parcel/watcher": true
+  '@parcel/watcher': true
   esbuild: true
   electron: true
   unrs-resolver: false
 
 patchedDependencies:
   '@electron/asar@3.4.1': patches/@electron__asar@3.4.1.patch
-  "@walletconnect/sign-client@2.23.10": front-end/patches/@walletconnect__sign-client@2.23.10.patch
-  "@walletconnect/safe-json@1.0.2": front-end/patches/@walletconnect__safe-json@1.0.2.patch
+  '@walletconnect/sign-client@2.23.10': front-end/patches/@walletconnect__sign-client@2.23.10.patch
+  '@walletconnect/safe-json@1.0.2': front-end/patches/@walletconnect__safe-json@1.0.2.patch

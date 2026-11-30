@@ -1,8 +1,5 @@
 import { lazy, useCallback } from 'react';
-import {
-  type GameMountRegistration,
-  type GameMountView,
-} from '../../host';
+import { type GameMountRegistration, type GameMountView } from '../../host';
 import type { SpacepokerHand } from './serialize';
 import { formatSpacepokerAmount } from './formatting';
 
@@ -30,12 +27,7 @@ export function SpacepokerLiveMount(props: SpacepokerLiveMountProps) {
     [view, stackSize, unitSizeMojosValue],
   );
 
-  return (
-    <SpacePoker
-      view={view}
-      onGameLog={handleGameLog}
-    />
-  );
+  return <SpacePoker view={view} onGameLog={handleGameLog} />;
 }
 
 export const play: GameMountRegistration<SpacepokerHand> = {

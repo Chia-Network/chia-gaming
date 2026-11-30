@@ -8,3 +8,22 @@
 **/*.map
 **/pnpm-lock.yaml
 **/patches/
+
+# Generated and vendored output
+**/public/index.js
+**/serve/
+front-end/src/lib/pkg/
+.stage-hub/
+.stage-player/
+deploy_hub/
+deploy_player_app/
+
+# Hand-wrapped prose; formatting would only churn docs
+**/*.md
+**/*.MD
+
+# Synced from Chia-Network org templates (.repo-content-updater.yml); keep upstream formatting
+.github/dependabot.yml
+.github/workflows/check-commit-signing.yml
+.github/workflows/check-node-runtime.yml
+.github/workflows/dependency-review.yml

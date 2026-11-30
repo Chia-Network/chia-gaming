@@ -1,7 +1,4 @@
-import {
-  type GamePackageRegistration,
-  type ProposalParameterCodec,
-} from '../../host';
+import { type GamePackageRegistration, type ProposalParameterCodec } from '../../host';
 import {
   createCalpokerHand,
   restoreCalpokerHand,
