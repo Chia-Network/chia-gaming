@@ -43,9 +43,7 @@ export const HandProposalForm = forwardRef<
         valueMojos={amount}
         onChange={setAmount}
         maxMojos={maxMojos}
-        onUseMax={
-          maxMojos != null && maxMojos > 0n ? () => setAmount(maxMojos) : undefined
-        }
+        onUseMax={maxMojos != null && maxMojos > 0n ? () => setAmount(maxMojos) : undefined}
         disabled={disabled}
         label="Per-player stake"
         exceedsLabel="Exceeds available reserve."
@@ -54,9 +52,7 @@ export const HandProposalForm = forwardRef<
         }}
       />
       {amount > 0n && !isValidKrunkStake(amount) && (
-        <p className="text-xs text-alert-text">
-          Krunk stakes must be multiples of 100 mojos.
-        </p>
+        <p className="text-xs text-alert-text">Krunk stakes must be multiples of 100 mojos.</p>
       )}
       {validationError && isValidKrunkStake(amount) && (
         <p className="text-xs text-alert-text">{validationError}</p>

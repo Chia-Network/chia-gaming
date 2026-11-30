@@ -50,12 +50,7 @@ export interface PersistedGameState<T = unknown> {
 }
 
 export type ProposalParameterValue =
-  | null
-  | boolean
-  | bigint
-  | string
-  | Uint8Array
-  | readonly ProposalParameterValue[];
+  null | boolean | bigint | string | Uint8Array | readonly ProposalParameterValue[];
 
 /** Untrusted Bencodex proposal parameters → game-owned parameter record. */
 export interface ProposalParameterCodec<TParams> {

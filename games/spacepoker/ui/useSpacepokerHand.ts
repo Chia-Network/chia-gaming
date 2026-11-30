@@ -74,9 +74,7 @@ export interface UseSpacepokerHandResult {
   handleCheat: () => void;
 }
 
-export function useSpacepokerHand(
-  view: GameMountView<SpacepokerHand>,
-): UseSpacepokerHandResult {
+export function useSpacepokerHand(view: GameMountView<SpacepokerHand>): UseSpacepokerHandResult {
   const state = view.hand.getState();
   const betSize = state.perPlayerStake * 2n;
 
@@ -111,18 +109,15 @@ export function useSpacepokerHand(
     [],
   );
 
-  const setDisplayMode = useCallback(
-    (mode: SpacepokerDisplayMode) => {
-      if (viewRef.current.frozen) {
-        setTerminalDisplayMode(mode);
-        return;
-      }
-      const live = requireLiveGameMount(viewRef.current);
-      live.hand.update((current) => ({ ...current, displayMode: mode }));
-      live.port.dispatch({ type: 'state-changed' });
-    },
-    [],
-  );
+  const setDisplayMode = useCallback((mode: SpacepokerDisplayMode) => {
+    if (viewRef.current.frozen) {
+      setTerminalDisplayMode(mode);
+      return;
+    }
+    const live = requireLiveGameMount(viewRef.current);
+    live.hand.update((current) => ({ ...current, displayMode: mode }));
+    live.port.dispatch({ type: 'state-changed' });
+  }, []);
 
   const autoFiredSnapshotRef = useRef<SpacepokerHandState | null>(null);
   useEffect(() => {

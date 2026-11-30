@@ -44,7 +44,7 @@ jobs:
         uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_VERSION }}
-          components: "clippy, rustfmt"
+          components: 'clippy, rustfmt'
       - name: fmt
         run: |
           cargo fmt --version
@@ -71,7 +71,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_VERSION }}
-          components: "clippy, rustfmt"
+          components: 'clippy, rustfmt'
       - name: Build hex files
         run: tools/build-rue.sh
       - name: clippy
@@ -95,7 +95,7 @@ jobs:
         uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_VERSION }}
-          components: "clippy, rustfmt"
+          components: 'clippy, rustfmt'
 
       - name: Test Rue build orchestration
         run: tools/test-build-rue.sh
@@ -203,7 +203,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_VERSION }}
-          components: "clippy, rustfmt"
+          components: 'clippy, rustfmt'
       - name: Build hex files
         run: tools/build-rue.sh
       - name: Run for coverage

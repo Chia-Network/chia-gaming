@@ -147,8 +147,7 @@ function krunkTerminalNotice(
         return { text: "You didn't win anything.", kind: 'info' };
       }
       return {
-        text:
-          krunkWinnerMessage(opponentLabel, winnerAmount),
+        text: krunkWinnerMessage(opponentLabel, winnerAmount),
         kind: 'info',
       };
     }

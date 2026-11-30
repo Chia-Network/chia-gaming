@@ -70,17 +70,14 @@ function calpokerRestoredDisplaySnapshot(
   };
 }
 
-export function useCalpokerHand(
-  view: GameMountView<CalpokerHand>,
-): UseCalpokerHandResult {
+export function useCalpokerHand(view: GameMountView<CalpokerHand>): UseCalpokerHandResult {
   const interactive = !view.frozen;
   const handState = view.hand.getState();
   const viewRef = useRef(view);
   const pendingPlayRef = useRef(false);
   const autoSubmissionRef = useRef<string | null>(null);
   const suppressInitialOutcomeRef = useRef(
-    handState.outcome !== undefined &&
-      handState.displaySnapshot?.gameState === 'final',
+    handState.outcome !== undefined && handState.displaySnapshot?.gameState === 'final',
   );
 
   viewRef.current = view;

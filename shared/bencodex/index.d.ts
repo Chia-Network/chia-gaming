@@ -1,13 +1,8 @@
 export type BencodexKey = string | Uint8Array;
-export type BencodexDictionary = ReadonlyMap<BencodexKey, BencodexValue> | { readonly [key: string]: BencodexValue };
+export type BencodexDictionary =
+  ReadonlyMap<BencodexKey, BencodexValue> | { readonly [key: string]: BencodexValue };
 export type BencodexValue =
-  | null
-  | boolean
-  | bigint
-  | string
-  | Uint8Array
-  | readonly BencodexValue[]
-  | BencodexDictionary;
+  null | boolean | bigint | string | Uint8Array | readonly BencodexValue[] | BencodexDictionary;
 
 export class BencodexError extends Error {
   constructor(message: string);

@@ -66,8 +66,20 @@ export function AmountInput({
       <div className="flex flex-wrap items-center justify-center gap-2">
         <span className="text-xs text-canvas-text">{label}</span>
         <div className="flex rounded-md border border-canvas-border overflow-hidden text-xs">
-          <button type="button" onClick={() => changeUnit('mojo')} className={`px-2 py-0.5 transition-colors ${unit === 'mojo' ? 'bg-canvas-bg-active font-semibold' : 'hover:bg-canvas-bg-hover'}`}>mojo</button>
-          <button type="button" onClick={() => changeUnit('xch')} className={`px-2 py-0.5 transition-colors border-l border-canvas-border ${unit === 'xch' ? 'bg-canvas-bg-active font-semibold' : 'hover:bg-canvas-bg-hover'}`}>XCH</button>
+          <button
+            type="button"
+            onClick={() => changeUnit('mojo')}
+            className={`px-2 py-0.5 transition-colors ${unit === 'mojo' ? 'bg-canvas-bg-active font-semibold' : 'hover:bg-canvas-bg-hover'}`}
+          >
+            mojo
+          </button>
+          <button
+            type="button"
+            onClick={() => changeUnit('xch')}
+            className={`px-2 py-0.5 transition-colors border-l border-canvas-border ${unit === 'xch' ? 'bg-canvas-bg-active font-semibold' : 'hover:bg-canvas-bg-hover'}`}
+          >
+            XCH
+          </button>
         </div>
       </div>
       <input

@@ -719,19 +719,19 @@ function HandDisplay(props: HandDisplayProps) {
           </div>
         )}
         {timeoutBadge === 'timeout' && cardRightEdgeOffset !== null && (
-            <div
-              className="absolute z-[110] -top-5 bg-canvas-solid text-canvas-on-canvas px-4 py-2 rounded-full font-bold text-base shadow-lg"
-              style={{
-                // Align to the final card rather than the full-width hand
-                // container. Wait for the measurement above so it never first
-                // paints in the center before snapping into place.
-                left: '50%',
-                transform: `translateX(calc(-100% + ${cardRightEdgeOffset}px))`,
-              }}
-            >
-              Timed Out
-            </div>
-          )}
+          <div
+            className="absolute z-[110] -top-5 bg-canvas-solid text-canvas-on-canvas px-4 py-2 rounded-full font-bold text-base shadow-lg"
+            style={{
+              // Align to the final card rather than the full-width hand
+              // container. Wait for the measurement above so it never first
+              // paints in the center before snapping into place.
+              left: '50%',
+              transform: `translateX(calc(-100% + ${cardRightEdgeOffset}px))`,
+            }}
+          >
+            Timed Out
+          </div>
+        )}
 
         <div
           ref={groupRef}

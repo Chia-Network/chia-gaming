@@ -12,7 +12,7 @@ on:
       - dev
   pull_request:
     branches:
-      - "**"
+      - '**'
   workflow_call:
     inputs:
       source_sha:
