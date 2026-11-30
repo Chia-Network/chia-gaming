@@ -67,6 +67,13 @@ function CreditInfo({
   const pinned = useRef(false);
   const closing = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(closing.current), []);
+  // A dialog closes the card for good, so it doesn't come back pinned after.
+  useEffect(() => {
+    if (!inert) return;
+    clearTimeout(closing.current);
+    pinned.current = false;
+    setOpen(false);
+  }, [inert]);
   const hover = (next: boolean) => (event: React.PointerEvent) => {
     if (event.pointerType !== 'mouse') return;
     clearTimeout(closing.current);

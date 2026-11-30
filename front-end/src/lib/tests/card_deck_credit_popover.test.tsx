@@ -121,10 +121,15 @@ describe('card deck credit popover', () => {
     expect(isOpen()).toBe(false);
   });
 
-  it('closes while a dialog owns the page', () => {
+  it('closes while a dialog owns the page, and stays closed after it', () => {
     act(() => trigger().props.onClick(cancellable()));
     expect(isOpen()).toBe(true);
     render(true);
+    expect(isOpen()).toBe(false);
+    const closing = cancellable();
+    content().props.onCloseAutoFocus(closing);
+    expect(closing.defaultPrevented).toBe(true);
+    render(false);
     expect(isOpen()).toBe(false);
   });
 });
