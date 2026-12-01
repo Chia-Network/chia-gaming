@@ -308,8 +308,16 @@ CI installs wasm-pack and grcov as pinned prebuilt binaries with
 and the GitHub-hosted Rust jobs cache cargo's registry and target directories
 with `.github/actions/rust-cache-restore`, a small wrapper around GitHub's
 first-party `actions/cache` (no third-party caching action). Caches are saved
-from `main`, which pull requests restore from, so a PR's Rust builds start warm.
-`chia_gaming`, the `wasm` crate, and the Rue programs always rebuild.
+from `main` pushes, which pull requests restore from, so a PR's Rust builds
+start warm. `chia_gaming` and the `wasm` crate always rebuild. Compiled Rue
+outputs are cached by `.github/actions/rue-outputs-restore`, keyed on every
+`build.rs` input; tracked files in those directories always come from the
+checkout.
+
+Release rebuilds (`release.yml`, which may build an older tag) skip both caches
+and build from scratch. They run `install-ci-tool.sh` and
+`ci-load-wasm-tests.sh` from the workflow's own commit (checked out to
+`.ci-helpers/`), since an older tag may predate them.
 
 
 ## Building Locally

@@ -62,8 +62,18 @@ jobs:
       - name: ESLint
         run: pnpm run lint
 
+      # A release rebuild of a tag older than typecheck:apps runs the same tsc
+      # invocation directly.
       - name: Typecheck hub and desktop
-        run: pnpm run typecheck:apps
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: |
+          if [ -n "$SOURCE_SHA" ] && ! jq -e '.scripts["typecheck:apps"]' package.json >/dev/null; then
+            echo "::notice::$SOURCE_SHA predates typecheck:apps; running its tsc directly"
+            pnpm --filter chia-gaming-hub-frontend --filter chia-gaming-hub-service --filter chia-gaming-desktop exec tsc --project tsconfig.json --noEmit
+          else
+            pnpm run typecheck:apps
+          fi
 
   frontend_test:
     runs-on: ubuntu-latest
@@ -101,8 +111,11 @@ jobs:
           toolchain: ${{ env.RUST_VERSION }}
           targets: wasm32-unknown-unknown
 
+      # Release rebuilds (source_sha set) skip the caches and build from
+      # scratch; an older tag's inputs need not match these cache keys.
       - name: Restore Rust build cache
         id: rust-cache
+        if: inputs.source_sha == ''
         uses: ./.github/actions/rust-cache-restore
         with:
           name: frontend_test
@@ -110,20 +123,34 @@ jobs:
             target
             wasm/target
 
+      # CI helper scripts come from this workflow's own commit, not the source
+      # checkout: a release rebuild checks out an older tag that may predate them.
+      - name: Check out CI helpers
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .ci-helpers
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tools/install-ci-tool.sh
+            /tools/ci-load-wasm-tests.sh
+
       - name: Install wasm-pack
-        run: tools/install-ci-tool.sh wasm-pack
+        run: .ci-helpers/tools/install-ci-tool.sh wasm-pack
 
       # ── Build (mirrors ct.sh + run-local-demo.sh) ──────────────────
 
       - name: Restore Rue puzzle outputs
         id: rue-outputs
+        if: inputs.source_sha == ''
         uses: ./.github/actions/rue-outputs-restore
 
       - name: Build Rue puzzles (hex files)
         run: tools/build-rue.sh
 
       - name: Save Rue puzzle outputs
-        if: github.ref == 'refs/heads/main' && steps.rue-outputs.outputs.cache-hit != 'true'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.rue-outputs.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: ${{ steps.rue-outputs.outputs.paths }}
@@ -145,8 +172,18 @@ jobs:
           pnpm --filter chia-gaming-fe run build --dev
 
       # Includes games/*/ui and Jest specs; needs the generated registry and WASM.
+      # A release rebuild of a tag older than typecheck:player runs the same
+      # tsc invocation directly.
       - name: Typecheck player app
-        run: pnpm run typecheck:player
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: |
+          if [ -n "$SOURCE_SHA" ] && ! jq -e '.scripts["typecheck:player"]' package.json >/dev/null; then
+            echo "::notice::$SOURCE_SHA predates typecheck:player; running its tsc directly"
+            pnpm --filter chia-gaming-fe exec tsc --project tsconfig.json --noEmit
+          else
+            pnpm run typecheck:player
+          fi
 
       - name: Build hub-frontend
         run: pnpm --filter chia-gaming-hub-frontend run build
@@ -158,7 +195,7 @@ jobs:
         run: cargo build --locked --features sim-tests,sim-server --bin chia-gaming-sim
 
       - name: Save Rust build cache
-        if: github.ref == 'refs/heads/main' && steps.rust-cache.outputs.cache-hit != 'true'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.rust-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: ${{ steps.rust-cache.outputs.paths }}
@@ -177,7 +214,7 @@ jobs:
 
           # Parallel workers, each with a private simulator; one Jest process
           # and timeout per spec file. A missing simulator is a hard failure.
-          tools/ci-load-wasm-tests.sh
+          .ci-helpers/tools/ci-load-wasm-tests.sh "$GITHUB_WORKSPACE"
 
       # ── Headless browser test ───────────────────────────────────────
 

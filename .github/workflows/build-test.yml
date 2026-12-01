@@ -33,6 +33,11 @@ permissions:
 
 jobs:
   fmt:
+    # Formatting gates merges, and a release's tagged commit already passed it.
+    # Release rebuilds skip it: this workflow's rules (e.g. checking wasm/ and
+    # bencodex/) can be newer than an older tag, and formatting never changes
+    # the artifacts.
+    if: inputs.source_sha == ''
     runs-on: ubuntu-22.04
     name: cargo fmt
     steps:
@@ -82,18 +87,22 @@ jobs:
         with:
           toolchain: ${{ env.RUST_VERSION }}
           components: 'clippy, rustfmt'
+      # Release rebuilds (source_sha set) skip the caches and build from
+      # scratch; an older tag's inputs need not match these cache keys.
       - name: Restore Rust build cache
         id: rust-cache
+        if: inputs.source_sha == ''
         uses: ./.github/actions/rust-cache-restore
         with:
           name: clippy
       - name: Restore Rue puzzle outputs
         id: rue-outputs
+        if: inputs.source_sha == ''
         uses: ./.github/actions/rue-outputs-restore
       - name: Build hex files
         run: tools/build-rue.sh
       - name: Save Rue puzzle outputs
-        if: github.ref == 'refs/heads/main' && steps.rue-outputs.outputs.cache-hit != 'true'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.rue-outputs.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: ${{ steps.rue-outputs.outputs.paths }}
@@ -105,7 +114,7 @@ jobs:
           cargo clippy --locked --all --features=sim-tests,sim-server -- -D warnings
           cargo check --locked --features=sim-tests,sim-server --tests
       - name: Save Rust build cache
-        if: github.ref == 'refs/heads/main' && steps.rust-cache.outputs.cache-hit != 'true'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.rust-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: ${{ steps.rust-cache.outputs.paths }}
@@ -126,8 +135,11 @@ jobs:
           toolchain: ${{ env.RUST_VERSION }}
           components: 'clippy, rustfmt'
 
+      # Release rebuilds (source_sha set) skip the caches and build from
+      # scratch; an older tag's inputs need not match these cache keys.
       - name: Restore Rust build cache
         id: rust-cache
+        if: inputs.source_sha == ''
         uses: ./.github/actions/rust-cache-restore
         with:
           name: unit_tests
@@ -137,6 +149,7 @@ jobs:
 
       - name: Restore Rue puzzle outputs
         id: rue-outputs
+        if: inputs.source_sha == ''
         uses: ./.github/actions/rue-outputs-restore
 
       - name: Build hex files
@@ -144,7 +157,7 @@ jobs:
           tools/build-rue.sh
 
       - name: Save Rue puzzle outputs
-        if: github.ref == 'refs/heads/main' && steps.rue-outputs.outputs.cache-hit != 'true'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.rue-outputs.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: ${{ steps.rue-outputs.outputs.paths }}
@@ -158,7 +171,7 @@ jobs:
           cargo test --locked --lib --features sim-tests,sim-server -- --nocapture
 
       - name: Save Rust build cache
-        if: github.ref == 'refs/heads/main' && steps.rust-cache.outputs.cache-hit != 'true'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.rust-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: ${{ steps.rust-cache.outputs.paths }}
@@ -180,8 +193,21 @@ jobs:
           toolchain: ${{ env.RUST_VERSION }}
           targets: wasm32-unknown-unknown
 
+      # CI helper scripts come from this workflow's own commit, not the source
+      # checkout: a release rebuild checks out an older tag that may predate them.
+      - name: Check out CI helpers
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .ci-helpers
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tools/install-ci-tool.sh
+            /tools/ci-load-wasm-tests.sh
+
       - name: Install wasm-pack
-        run: tools/install-ci-tool.sh wasm-pack
+        run: .ci-helpers/tools/install-ci-tool.sh wasm-pack
 
       - name: Setup Node
         uses: actions/setup-node@v7
@@ -256,20 +282,37 @@ jobs:
         with:
           toolchain: ${{ env.RUST_VERSION }}
           components: 'clippy, rustfmt'
+      # Release rebuilds (source_sha set) skip the caches and build from
+      # scratch; an older tag's inputs need not match these cache keys.
       - name: Restore Rust build cache
         id: rust-cache
+        if: inputs.source_sha == ''
         uses: ./.github/actions/rust-cache-restore
         with:
           name: coverage
+      # CI helper scripts come from this workflow's own commit, not the source
+      # checkout: a release rebuild checks out an older tag that may predate them.
+      - name: Check out CI helpers
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .ci-helpers
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tools/install-ci-tool.sh
+            /tools/ci-load-wasm-tests.sh
+
       - name: Install grcov
-        run: tools/install-ci-tool.sh grcov
+        run: .ci-helpers/tools/install-ci-tool.sh grcov
       - name: Restore Rue puzzle outputs
         id: rue-outputs
+        if: inputs.source_sha == ''
         uses: ./.github/actions/rue-outputs-restore
       - name: Build hex files
         run: tools/build-rue.sh
       - name: Save Rue puzzle outputs
-        if: github.ref == 'refs/heads/main' && steps.rue-outputs.outputs.cache-hit != 'true'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.rue-outputs.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: ${{ steps.rue-outputs.outputs.paths }}
@@ -290,7 +333,7 @@ jobs:
           grcov "$profile_dir" --binary-path target -s . --branch --ignore-not-existing --ignore='*/.cargo/*' --ignore='*/tests/*' -o rust_cov.info
           python3 -c 'with open("rust_cov.info") as f: lines = [l for l in f if not (l.startswith("DA:") and int(l.split(",")[1].strip()) >= 2**63)]; open("lcov.info", "w").writelines(lines)'
       - name: Save Rust build cache
-        if: github.ref == 'refs/heads/main' && steps.rust-cache.outputs.cache-hit != 'true'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.rust-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: ${{ steps.rust-cache.outputs.paths }}

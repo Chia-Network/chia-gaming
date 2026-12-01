@@ -7,11 +7,14 @@
 # Output is buffered per file and printed whole, in a stable order, so the
 # parallel run reads like the serial one.
 #
-# Usage: tools/ci-load-wasm-tests.sh   (after the simulator binary is built)
+# Usage: tools/ci-load-wasm-tests.sh [source-root]   (after the simulator is built)
+#   source-root defaults to this script's checkout. CI passes the workspace,
+#   because it runs this script from the workflow's commit against the source
+#   checkout, which differs on release rebuilds of older tags.
 # Env:   LOAD_WASM_WORKERS (default 3), SIM_BIN (default target/debug/chia-gaming-sim)
 set -uo pipefail
 
-cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
+cd "${1:-$(dirname "${BASH_SOURCE[0]}")/..}" || exit 1
 
 workers=${LOAD_WASM_WORKERS:-3}
 sim_bin=${SIM_BIN:-./target/debug/chia-gaming-sim}
