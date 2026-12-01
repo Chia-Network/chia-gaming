@@ -11,6 +11,11 @@ declare const bounds: {
   readonly aliasBytes: {
     readonly max: number;
   };
+  readonly fees: {
+    readonly minMojosPerCost: number;
+    readonly openingCostShare: number;
+    readonly feeSpendCostAllowance: number;
+  };
 };
 
 export = bounds;
