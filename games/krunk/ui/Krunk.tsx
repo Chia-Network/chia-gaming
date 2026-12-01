@@ -805,10 +805,7 @@ const Krunk: React.FC<KrunkProps> = ({ view, onGameLog }) => {
             {themLabel}&apos;s guesses
           </p>
           <Grid
-            guesses={krunkGuessesWithQueued(
-              aliceHand.gameState.guesses,
-              opponentRows.slice(0, -1),
-            )}
+            guesses={krunkGuessesWithQueued(aliceHand.gameState.guesses, opponentRows.slice(0, -1))}
             draft={opponentRows.at(-1)}
             showDraftRow={opponentRows.length > 0}
           />
