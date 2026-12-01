@@ -220,7 +220,7 @@ describe('terminal game controls', () => {
     expect(renderer!.root.findByType('button').props.disabled).toBe(true);
   });
 
-  it('disables Krunk keyboard and submit controls', () => {
+  it('disables Krunk keyboard and submit controls but keeps the rules available', () => {
     const handState = krunkStateCodec.encode({
       perPlayerStake: 100n,
       members: [initialKrunkGameState('alice'), initialKrunkGameState('bob')],
@@ -238,13 +238,15 @@ describe('terminal game controls', () => {
       );
     });
 
-    expect(renderer!.root.findAllByType('button')).not.toHaveLength(0);
-    expect(renderer!.root.findAllByType('button').every((button) => button.props.disabled)).toBe(
-      true,
-    );
+    const buttons = renderer!.root.findAllByType('button');
+    const rulesButton = buttons.find((button) => button.children[0] === 'Rules?');
+    const protocolButtons = buttons.filter((button) => button !== rulesButton);
+    expect(rulesButton?.props.disabled).toBeFalsy();
+    expect(protocolButtons).not.toHaveLength(0);
+    expect(protocolButtons.every((button) => button.props.disabled)).toBe(true);
   });
 
-  it('freezes Space Poker protocol controls but keeps display toggles usable', () => {
+  it('freezes Space Poker protocol controls but keeps the rules and display toggles usable', () => {
     const handState = spacepokerStateCodec.encode({
       gameId: 'space',
       perPlayerStake: 50n,
@@ -281,13 +283,13 @@ describe('terminal game controls', () => {
 
     const buttons = renderer!.root.findAllByType('button');
     const displayButtons = buttons.filter((button) =>
-      ['XCH', 'mojos', 'units'].includes(button.children[0]),
+      ['Rules?', 'XCH', 'mojos', 'units'].includes(button.children[0]),
     );
     const protocolButtons = buttons.filter((button) => !displayButtons.includes(button));
-    expect(displayButtons).toHaveLength(3);
+    expect(displayButtons).toHaveLength(4);
     expect(displayButtons.every((button) => !button.props.disabled)).toBe(true);
     expect(protocolButtons).not.toHaveLength(0);
     expect(protocolButtons.every((button) => button.props.disabled)).toBe(true);
-    expect(() => act(() => displayButtons[0].props.onClick())).not.toThrow();
+    expect(() => act(() => displayButtons[1].props.onClick())).not.toThrow();
   });
 });

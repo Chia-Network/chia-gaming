@@ -448,7 +448,7 @@ export function NotificationOverlay({
   );
 }
 
-function BetweenHandOverlay({
+export function BetweenHandOverlay({
   children,
   restoreFocus,
 }: {

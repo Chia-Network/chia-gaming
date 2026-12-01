@@ -1238,8 +1238,16 @@ and shared error reporting remain host-owned.
 
 `games/host` contains shared protocol vocabulary, not shared game
 presentation. Each package owns its controls, amount formatting, settlement
-labels, and keyboard shortcuts. `appendGameLog` is the narrow exception: it is
-an explicit live-mount callback into the player app's persisted hand history.
+labels, keyboard shortcuts, and its **Rules?** button and popover.
+`appendGameLog` is the narrow exception: it is an explicit live-mount callback
+into the player app's persisted hand history.
+
+Keep every part of the game's UI, including popovers, inside the element the
+game renders. Render Radix content in place rather than through a portal to
+`document.body` (or give the portal a container inside the game view). The host
+makes the game area inert and covers it while a between-hand dialog owns the
+session, so anything rendered outside it would sit above that dialog and stay
+interactive. A Radix popover also closes when that dialog takes focus.
 
 ## Import boundaries
 
@@ -1247,7 +1255,7 @@ Game UI code and game tests may import:
 
 - `games/host`, usually through `../../host`
 - Other files inside the same game package
-- `react` and `clvm-lib`
+- `react`, `clvm-lib`, and `radix-ui` (for primitives such as `Popover`)
 
 They must not import from `front-end/` or use the frontend `@/` alias. This
 keeps a game portable and prevents circular dependencies. The isolation test

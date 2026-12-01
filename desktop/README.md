@@ -255,8 +255,11 @@ is actually choosing.
 ### Navigation and permissions
 
 - `setWindowOpenHandler` denies every `window.open`; no page opens in an app
-  window. About-window links still use `shell.openExternal` for the project URL
-  only.
+  window. A link from the player window opens with `shell.openExternal` only if
+  it is on the allowlist in `src/main/externalLinks.ts`, which today holds only
+  the project's GitHub repository (covering the Krunk word list). It must be https, on an entry's exact origin and at or below its path, with no
+  credentials or query string. Every other link is blocked. About-window links
+  open the project URL only.
 - `will-frame-navigate` keeps the player window's top frame on
   `chiagaming://app/index.html`, keeps other top-level windows on app documents,
   and restricts sub-frames to the frame allowlist. It is used in preference to
