@@ -76,7 +76,7 @@ export function installWebContentsSecurity(policy: PolicyRef): void {
     installWebContentsTransportSecurity(contents);
 
     // Nothing opens in-app windows: Cloud Wallet pages go to the system browser,
-    // and so do the player's links to the project's own pages.
+    // and so do the player's links to the pages in the external link allowlist.
     contents.setWindowOpenHandler((details) => {
       if (isPlayerMainWebContents(contents) && isOpenableExternalLink(details.url)) {
         void shell.openExternal(details.url).catch((error: unknown) => {

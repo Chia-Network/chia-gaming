@@ -255,9 +255,12 @@ is actually choosing.
 ### Navigation and permissions
 
 - `setWindowOpenHandler` denies every `window.open`; no page opens in an app
-  window. Links to pages in the project's GitHub repository, such as the Krunk
-  word list in the rules, open with `shell.openExternal` from the player window
-  and the About window; every other link is blocked.
+  window. A link from the player window opens with `shell.openExternal` only if
+  it is on the allowlist in `src/main/externalLinks.ts`: the project's GitHub
+  repository and the artist and licence pages credited for the card decks. It
+  must be https, on an entry's exact origin and at or below its path, with no
+  credentials or query string. Every other link is blocked. About-window links
+  open the project URL only.
 - `will-frame-navigate` keeps the player window's top frame on
   `chiagaming://app/index.html`, keeps other top-level windows on app documents,
   and restricts sub-frames to the frame allowlist. It is used in preference to
