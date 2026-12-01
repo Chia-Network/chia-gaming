@@ -26,13 +26,13 @@ used_linker = []
 [dependencies]
 bencodex = { path = "bencodex" }
 blst = { version = "=0.3.17", features = ["portable"] }
-chia-bls = "=0.54.0"
-chia-consensus = "=0.54.0"
-chia-protocol = "=0.54.0"
+chia-bls = "=0.55.0"
+chia-consensus = "=0.55.0"
+chia-protocol = "=0.55.0"
 chia-puzzles = "=0.20.5"
 chialisp = "=0.7.0"
-clvm-traits = "=0.54.0"
-clvm-utils = "=0.54.0"
+clvm-traits = "=0.55.0"
+clvm-utils = "=0.55.0"
 clvmr = { version = "=0.22.0", features = ["pre-eval"] }
 hex = "=0.4.3"
 lazy_static = "=1.5.1"
@@ -57,7 +57,7 @@ rand_chacha = "=0.10.0"
 serde = { version = "=1.0.228", features = ["alloc", "rc"] }
 serde_core = "=1.0.228"
 chialisp = "=0.7.0"
-clvm-utils = "=0.54.0"
+clvm-utils = "=0.55.0"
 clvmr = { version = "=0.22.0", features = ["pre-eval"] }
 hex = "=0.4.3"
 rue-compiler = "=0.13.1"

@@ -235,13 +235,13 @@ dependencies = [
 
 [[package]]
 name = "chia-bls"
-version = "0.54.0"
+version = "0.55.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6ed98a775bccf5cf937c2b1ff01fe383b553614a29c69126c99bd1b30b33e52c"
+checksum = "4fd363dfd88e2ce013105ce141cd57f7284205cfe9e61146ab5d65501262a627"
 dependencies = [
  "blst",
- "chia-sha2 0.54.0",
- "chia-traits 0.54.0",
+ "chia-sha2 0.55.0",
+ "chia-traits 0.55.0",
  "hex",
  "hkdf",
  "linked-hash-map",
@@ -251,19 +251,19 @@ dependencies = [
 
 [[package]]
 name = "chia-consensus"
-version = "0.54.0"
+version = "0.55.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5e7a013a0a3a38f7db5020a5a41d71df6f10ac8fd911c409d84d52f75900a572"
+checksum = "1970ea4fedb9c7c2806c549c471a3fcf9463d014903a31a27253c4890468acd6"
 dependencies = [
  "bitflags",
- "chia-bls 0.54.0",
+ "chia-bls 0.55.0",
  "chia-protocol",
  "chia-puzzle-types",
  "chia-puzzles",
- "chia-sha2 0.54.0",
- "chia-traits 0.54.0",
- "chia_streamable_macro 0.54.0",
- "clvm-traits 0.54.0",
+ "chia-sha2 0.55.0",
+ "chia-traits 0.55.0",
+ "chia_streamable_macro 0.55.0",
+ "clvm-traits",
  "clvm-utils",
  "clvmr",
  "hex",
@@ -273,15 +273,15 @@ dependencies = [
 
 [[package]]
 name = "chia-protocol"
-version = "0.54.0"
+version = "0.55.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fdd52092ad6160141d5494a21367c7742a122b0b39ecaa5734169fea582941c7"
+checksum = "456ac2478cbb779f135e2e067f56cd54a3da54436389c2cdb4824125d6e86b11"
 dependencies = [
- "chia-bls 0.54.0",
- "chia-sha2 0.54.0",
- "chia-traits 0.54.0",
- "chia_streamable_macro 0.54.0",
- "clvm-traits 0.54.0",
+ "chia-bls 0.55.0",
+ "chia-sha2 0.55.0",
+ "chia-traits 0.55.0",
+ "chia_streamable_macro 0.55.0",
+ "clvm-traits",
  "clvm-utils",
  "clvmr",
  "hex",
@@ -289,15 +289,15 @@ dependencies = [
 
 [[package]]
 name = "chia-puzzle-types"
-version = "0.54.0"
+version = "0.55.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2bf61c29d55b21a2c2184c979f95c9035ac0e380ff427ac8aeda23f1247c206e"
+checksum = "e71431a484249db5cb293f9b9330030fd78ca6f0208e1a7c47b07a9690c0fd90"
 dependencies = [
- "chia-bls 0.54.0",
+ "chia-bls 0.55.0",
  "chia-protocol",
  "chia-puzzles",
- "chia-sha2 0.54.0",
- "clvm-traits 0.54.0",
+ "chia-sha2 0.55.0",
+ "clvm-traits",
  "clvm-utils",
  "clvmr",
  "hex-literal 0.4.1",
@@ -325,9 +325,9 @@ dependencies = [
 
 [[package]]
 name = "chia-sha2"
-version = "0.54.0"
+version = "0.55.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a818dc6fd35e597bd80cbead89667d71f2a559ae3b92bd56b87b07c190812299"
+checksum = "7bb2b35973ad93ba0bef74605f04006f4cec8231cad090eec25dbd85bf1dc01f"
 dependencies = [
  "sha2 0.10.9",
 ]
@@ -345,12 +345,12 @@ dependencies = [
 
 [[package]]
 name = "chia-traits"
-version = "0.54.0"
+version = "0.55.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fe2518a3d98c8107e17bf34687cc4cab5685cb005fff0e0514ca99421e1f88e7"
+checksum = "bc4126364b85ff40c70ad8b6d0b09ea62d3282a42f32cc5c6caca7cb32932960"
 dependencies = [
- "chia-sha2 0.54.0",
- "chia_streamable_macro 0.54.0",
+ "chia-sha2 0.55.0",
+ "chia_streamable_macro 0.55.0",
  "thiserror",
 ]
 
@@ -361,12 +361,12 @@ dependencies = [
  "axum",
  "bencodex",
  "blst",
- "chia-bls 0.54.0",
+ "chia-bls 0.55.0",
  "chia-consensus",
  "chia-protocol",
  "chia-puzzles",
  "chialisp",
- "clvm-traits 0.54.0",
+ "clvm-traits",
  "clvm-utils",
  "clvmr",
  "futures-util",
@@ -403,9 +403,9 @@ dependencies = [
 
 [[package]]
 name = "chia_streamable_macro"
-version = "0.54.0"
+version = "0.55.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "967b7561614bb86576d6af9705249ed23e06b6a0dd5b760ee1c93f387863d133"
+checksum = "5a77cfe2e43c7bd37b41eb939dfbef370a08a83e79ef7878e88bcd22e3098a0c"
 dependencies = [
  "proc-macro-crate 1.3.1",
  "proc-macro2",
@@ -442,9 +442,9 @@ dependencies = [
 
 [[package]]
 name = "clvm-derive"
-version = "0.54.0"
+version = "0.55.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4005b5f3cd9d895cfdb548e16cf6b79c21917845d8e686775b43db64dc64f19c"
+checksum = "242898f5ee44f68f8efbbfe4aab048aef7e900529941f358868240123c691084"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -453,11 +453,11 @@ dependencies = [
 
 [[package]]
 name = "clvm-traits"
-version = "0.54.0"
+version = "0.55.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8a376bd9cf2a39a57fd6631d2fdee0a05dd3900d3a123a74f5ded4745ef90489"
+checksum = "7de81c9a95c2d310fc162db35d31c25b3c35ee45e5161f5c86205dd9549fe5ca"
 dependencies = [
- "chia-bls 0.54.0",
+ "chia-bls 0.55.0",
  "clvm-derive",
  "clvmr",
  "num-bigint 0.4.8",
@@ -465,24 +465,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "clvm-traits"
+name = "clvm-utils"
 version = "0.55.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7de81c9a95c2d310fc162db35d31c25b3c35ee45e5161f5c86205dd9549fe5ca"
+checksum = "315ddd5157358c8949d3b9d15257c07caccc14dacb5b22fb68c40a736782abff"
 dependencies = [
- "clvmr",
- "num-bigint 0.4.8",
- "thiserror",
-]
-
-[[package]]
-name = "clvm-utils"
-version = "0.54.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1859273a1e33a029715ee330c7933ca95b809a7009cdcccc5388eb36615d4320"
-dependencies = [
- "chia-sha2 0.54.0",
- "clvm-traits 0.54.0",
+ "chia-sha2 0.55.0",
+ "clvm-traits",
  "clvmr",
  "hex",
  "hex-literal 0.4.1",
@@ -1785,7 +1774,7 @@ version = "0.13.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "779bd6c3aa092d947f1cf8a5dd80ee2b40ac54568c93f047b227bf0f80d260b6"
 dependencies = [
- "clvm-traits 0.55.0",
+ "clvm-traits",
  "clvmr",
  "colored",
  "id-arena",
@@ -2193,7 +2182,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.4.3",
+ "getrandom 0.3.4",
  "once_cell",
  "rustix",
  "windows-sys",
