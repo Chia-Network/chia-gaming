@@ -6,6 +6,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 cd "$REPO_ROOT"
 
 if [ -s "$HOME/.nvm/nvm.sh" ]; then
+    # shellcheck source=/dev/null # user's nvm install, outside the repo
     . "$HOME/.nvm/nvm.sh"
     if ! nvm use 24 >/dev/null 2>&1; then
         nvm install 24 --no-progress
@@ -13,6 +14,7 @@ if [ -s "$HOME/.nvm/nvm.sh" ]; then
     fi
 elif [ -s "$(brew --prefix nvm 2>/dev/null)/nvm.sh" ]; then
     export NVM_DIR="$HOME/.nvm"
+    # shellcheck source=/dev/null # Homebrew's nvm, outside the repo
     . "$(brew --prefix nvm)/nvm.sh"
     if ! nvm use 24 >/dev/null 2>&1; then
         nvm install 24 --no-progress
@@ -109,6 +111,7 @@ run_wasm_shard() (
     sim_log="$(mktemp "${TMPDIR:-/tmp}/chia-gaming-sim-log.XXXXXX")"
     rm -f "$ready_file"
 
+    # shellcheck disable=SC2317,SC2329 # invoked by the trap below (0.9 vs 0.10+ codes)
     cleanup_shard() {
         if [ -n "$sim_pid" ]; then
             kill "$sim_pid" 2>/dev/null || true

@@ -44,6 +44,24 @@ const ruefmt = (files) => {
   return `rue fmt ${quote(files)}`;
 };
 
+// CI runs ShellCheck on every script (pnpm run lint:sh). Locally it's optional:
+// skip with a note when it isn't installed rather than block the commit.
+let warnedNoShellcheck = false;
+const shellcheck = (files) => {
+  try {
+    execFileSync('shellcheck', ['--version'], { stdio: 'ignore' });
+  } catch {
+    if (!warnedNoShellcheck) {
+      process.stderr.write(
+        'shellcheck not installed; skipping (CI still checks). brew install shellcheck\n',
+      );
+      warnedNoShellcheck = true;
+    }
+    return [];
+  }
+  return `shellcheck -x ${quote(files)}`;
+};
+
 export default {
   // Lint first so fixes are formatted afterwards. Keep these in one entry:
   // lint-staged runs separate globs concurrently, which would race on a file.
@@ -51,4 +69,5 @@ export default {
   '*.{json,css,html,yml,yaml}': 'prettier --write',
   '*.rs': rustfmt,
   '*.rue': ruefmt,
+  '*.sh': shellcheck,
 };

@@ -62,6 +62,15 @@ jobs:
       - name: ESLint
         run: pnpm run lint
 
+      # Preinstalled on GitHub's Ubuntu images; install if an image ever drops it.
+      # Release rebuilds skip it: older tags predate lint:sh, and lint does not
+      # change the artifacts.
+      - name: ShellCheck
+        if: inputs.source_sha == ''
+        run: |
+          command -v shellcheck >/dev/null || sudo apt-get install -y shellcheck
+          pnpm run lint:sh
+
       # A release rebuild of a tag older than typecheck:apps runs the same tsc
       # invocation directly.
       - name: Typecheck hub and desktop
