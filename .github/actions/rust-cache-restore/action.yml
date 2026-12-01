@@ -27,7 +27,7 @@ outputs:
 runs:
   using: composite
   steps:
-    # One exact key per job, toolchain, and lockfile set, with no fallback
+    # One exact key per job, toolchain, and manifest set, with no fallback
     # prefix: each cache is the output of a single build, so it can't
     # accumulate stale artifacts. Path crates (chia_gaming, wasm, bencodex)
     # still rebuild because checkout gives their sources fresh mtimes.
@@ -36,10 +36,18 @@ runs:
       env:
         NAME: ${{ inputs.name }}
         TARGETS: ${{ inputs.targets }}
-        LOCK_HASH: ${{ hashFiles('Cargo.lock', 'wasm/Cargo.lock', 'bencodex/Cargo.lock') }}
+        # Manifests and cargo config too: a profile or rustflags change that
+        # leaves the lockfiles alone would otherwise keep restoring a cache
+        # that no longer matches, never replacing it.
+        MANIFEST_HASH: >-
+          ${{ hashFiles(
+            'Cargo.lock', 'wasm/Cargo.lock', 'bencodex/Cargo.lock',
+            'Cargo.toml', 'wasm/Cargo.toml', 'bencodex/Cargo.toml',
+            'wasm/.cargo/config.toml'
+          ) }}
       run: |
         rustc_version=$(rustc --version | cut -d' ' -f2)
-        echo "key=rust-${NAME}-${RUNNER_OS}-${RUNNER_ARCH}-${rustc_version}-${LOCK_HASH}" >> "$GITHUB_OUTPUT"
+        echo "key=rust-${NAME}-${RUNNER_OS}-${RUNNER_ARCH}-${rustc_version}-${MANIFEST_HASH}" >> "$GITHUB_OUTPUT"
         {
           echo 'paths<<EOF'
           # Literal ~: actions/cache expands it itself. Git Bash on Windows
