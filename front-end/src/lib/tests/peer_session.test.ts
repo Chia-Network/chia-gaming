@@ -1,5 +1,8 @@
 import { restorePeerState } from './peer_protocol.harness';
 import {
+  EPHEMERAL_BURST,
+  EPHEMERAL_FLOOD_DROPS,
+  EPHEMERAL_PER_SECOND,
   PeerSession as BrowserPeerSession,
   encodePeerAppMessage,
   generateSessionId,
@@ -84,6 +87,62 @@ describe('PeerSession', () => {
       ps.destroy();
       ps.notePeerActivity();
       expect(updates).toEqual(['connected']);
+    });
+  });
+
+  describe('ephemeral frames', () => {
+    const frame = (body: number[], session = 0) =>
+      Uint8Array.from([
+        0x04,
+        ...Array.from({ length: 16 }, (_, index) => index + session),
+        ...body,
+      ]);
+
+    it('sends a session-bound frame and accepts one from the peer', () => {
+      const conn = mockHubConnection();
+      const ps = new PeerSession('peer1', 'sess1', conn);
+      expect(ps.sendEphemeral(Uint8Array.of(1, 2))).toBe(true);
+      expect(conn.sentPeerMessages).toEqual([{ targetId: 'peer1', payload: frame([1, 2]) }]);
+
+      expect(ps.deliverRawPeerMessage('peer1', frame([7]))).toBe(true);
+      expect(ps.liveness).toBe('connected');
+    });
+
+    it('ignores other peers, other sessions and oversized bodies without failing the peer', () => {
+      const ps = new PeerSession('peer1', 'sess1', mockHubConnection());
+      expect(ps.deliverRawPeerMessage('peer2', frame([1]))).toBe(false);
+      expect(ps.deliverRawPeerMessage('peer1', frame([1], 1))).toBe(false);
+      expect(ps.deliverRawPeerMessage('peer1', frame(new Array(65).fill(1)))).toBe(false);
+      expect(ps.deliverRawPeerMessage('peer1', Uint8Array.of(0x04, 1))).toBe(false);
+      expect(ps.liveness).toBeNull();
+      expect(ps.sendEphemeral(new Uint8Array(65))).toBe(false);
+    });
+
+    it('drops frames over the rate limit and stops delivery after a flood', () => {
+      const now = jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
+      try {
+        const ps = new PeerSession('peer1', 'sess1', mockHubConnection());
+        const deliver = () => ps.deliverRawPeerMessage('peer1', frame([1]));
+        for (let i = 0; i < EPHEMERAL_BURST; i++) expect(deliver()).toBe(true);
+        expect(deliver()).toBe(false);
+
+        // Tokens refill over time at the steady rate.
+        now.mockReturnValue(1_000_000 + 1000);
+        for (let i = 0; i < EPHEMERAL_PER_SECOND; i++) expect(deliver()).toBe(true);
+        expect(deliver()).toBe(false);
+
+        // A sustained flood shuts ephemeral delivery off for the session,
+        // even once tokens would have refilled. Reliable frames are unaffected.
+        for (let i = 1; i < EPHEMERAL_FLOOD_DROPS - 1; i++) deliver();
+        now.mockReturnValue(1_000_000 + 60_000);
+        expect(deliver()).toBe(false);
+        expect(deliver()).toBe(false);
+        expect(
+          ps.deliverRawPeerMessage('peer1', Uint8Array.from([0x03, ...frame([]).slice(1)])),
+        ).toBe(true);
+      } finally {
+        now.mockRestore();
+      }
     });
   });
 
