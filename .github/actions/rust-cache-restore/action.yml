@@ -1,0 +1,64 @@
+name: Restore Rust build cache
+description: >-
+  Restore cargo's registry and target directories using GitHub's first-party
+  actions/cache, so CI depends on no third-party caching action. Pair it with
+  actions/cache/save at the end of the job, passing this step's key and paths.
+
+inputs:
+  name:
+    description: Cache name, unique per job (jobs build different artifacts).
+    required: true
+  targets:
+    description: Newline-separated target directories to cache.
+    required: false
+    default: target
+
+outputs:
+  cache-hit:
+    description: Whether the exact key was restored.
+    value: ${{ steps.restore.outputs.cache-hit }}
+  key:
+    description: Cache key; pass to actions/cache/save.
+    value: ${{ steps.key.outputs.key }}
+  paths:
+    description: Cached paths; pass to actions/cache/save.
+    value: ${{ steps.key.outputs.paths }}
+
+runs:
+  using: composite
+  steps:
+    # One exact key per job, toolchain, and manifest set, with no fallback
+    # prefix: each cache is the output of a single build, so it can't
+    # accumulate stale artifacts. Path crates (chia_gaming, wasm, bencodex)
+    # still rebuild because checkout gives their sources fresh mtimes.
+    - id: key
+      shell: bash
+      env:
+        NAME: ${{ inputs.name }}
+        TARGETS: ${{ inputs.targets }}
+        # Manifests and cargo config too: a profile or rustflags change that
+        # leaves the lockfiles alone would otherwise keep restoring a cache
+        # that no longer matches, never replacing it.
+        MANIFEST_HASH: >-
+          ${{ hashFiles(
+            'Cargo.lock', 'wasm/Cargo.lock', 'bencodex/Cargo.lock',
+            'Cargo.toml', 'wasm/Cargo.toml', 'bencodex/Cargo.toml',
+            'wasm/.cargo/config.toml'
+          ) }}
+      run: |
+        rustc_version=$(rustc --version | cut -d' ' -f2)
+        echo "key=rust-${NAME}-${RUNNER_OS}-${RUNNER_ARCH}-${rustc_version}-${MANIFEST_HASH}" >> "$GITHUB_OUTPUT"
+        {
+          echo 'paths<<EOF'
+          # Literal ~: actions/cache expands it itself. Git Bash on Windows
+          # would expand it to /c/Users/..., which actions/cache can't resolve.
+          printf '%s\n' '~/.cargo/registry/index' '~/.cargo/registry/cache' '~/.cargo/git/db'
+          printf '%s\n' "$TARGETS"
+          echo EOF
+        } >> "$GITHUB_OUTPUT"
+
+    - id: restore
+      uses: actions/cache/restore@v6
+      with:
+        path: ${{ steps.key.outputs.paths }}
+        key: ${{ steps.key.outputs.key }}

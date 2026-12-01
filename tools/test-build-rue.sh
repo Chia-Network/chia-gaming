@@ -35,11 +35,15 @@ EOF
 chmod +x "$FAKE_BIN/cargo"
 
 run_build() {
-    (cd "$REPO" && GITHUB_ACTIONS= PATH="$FAKE_BIN:$PATH" FAKE_CARGO_LOG="$LOG" ./tools/build-rue.sh)
+    (cd "$REPO" && GITHUB_ACTIONS='' RUE_OUTPUTS_RESTORED='' PATH="$FAKE_BIN:$PATH" FAKE_CARGO_LOG="$LOG" ./tools/build-rue.sh)
 }
 
 run_github_actions_build() {
-    (cd "$REPO" && GITHUB_ACTIONS=true PATH="$FAKE_BIN:$PATH" FAKE_CARGO_LOG="$LOG" ./tools/build-rue.sh)
+    (cd "$REPO" && GITHUB_ACTIONS=true RUE_OUTPUTS_RESTORED='' PATH="$FAKE_BIN:$PATH" FAKE_CARGO_LOG="$LOG" ./tools/build-rue.sh)
+}
+
+run_github_actions_restored_build() {
+    (cd "$REPO" && GITHUB_ACTIONS=true RUE_OUTPUTS_RESTORED=true PATH="$FAKE_BIN:$PATH" FAKE_CARGO_LOG="$LOG" ./tools/build-rue.sh)
 }
 
 compile_count() {
@@ -77,44 +81,58 @@ assert_count 1
 run_github_actions_build
 assert_count 2
 
-printf '%s\n' 'fn main(x: Int) -> Int { x }' > "$REPO/puzzles/example.rue"
-run_build
+# Outputs restored from CI's cache, still matching the state: skip.
+run_github_actions_restored_build
+assert_count 2
+
+# Restored, but an output no longer matches the state: rebuild anyway.
+printf '%s\n' corrupted > "$REPO/clsp/example.hex"
+run_github_actions_restored_build
 assert_count 3
 
-rm "$REPO/clsp/example.hex"
-run_build
+# Restored, but an input changed: rebuild anyway.
+printf '%s\n' '# lock v2' > "$REPO/Cargo.lock"
+run_github_actions_restored_build
 assert_count 4
 
-rm "$REPO/clsp/example.clvm.bin"
+printf '%s\n' 'fn main(x: Int) -> Int { x }' > "$REPO/puzzles/example.rue"
 run_build
 assert_count 5
 
-rm "$REPO/clsp/example.debug.clvm.bin"
+rm "$REPO/clsp/example.hex"
 run_build
 assert_count 6
 
-printf '%s\n' corrupted > "$REPO/clsp/example.debug.clvm.bin"
+rm "$REPO/clsp/example.clvm.bin"
 run_build
 assert_count 7
 
-printf '%s\n' corrupted > "$REPO/clsp/example.hex"
+rm "$REPO/clsp/example.debug.clvm.bin"
 run_build
 assert_count 8
 
-printf '%s\n' 'fn main() { println!("changed"); }' > "$REPO/build.rs"
+printf '%s\n' corrupted > "$REPO/clsp/example.debug.clvm.bin"
 run_build
 assert_count 9
 
-printf '%s\n' 'fn main() -> Int { 1 }' > "$REPO/puzzles/example.rue"
+printf '%s\n' corrupted > "$REPO/clsp/example.hex"
 run_build
 assert_count 10
 
-printf '%s\n' 'fn helper() -> Int { 1 }' > "$REPO/puzzles/helper.rue"
+printf '%s\n' 'fn main() { println!("changed"); }' > "$REPO/build.rs"
 run_build
 assert_count 11
 
-printf '%s\n' '[compiler]' 'entrypoint = "puzzles"' > "$REPO/Rue.toml"
+printf '%s\n' 'fn main() -> Int { 1 }' > "$REPO/puzzles/example.rue"
 run_build
 assert_count 12
+
+printf '%s\n' 'fn helper() -> Int { 1 }' > "$REPO/puzzles/helper.rue"
+run_build
+assert_count 13
+
+printf '%s\n' '[compiler]' 'entrypoint = "puzzles"' > "$REPO/Rue.toml"
+run_build
+assert_count 14
 
 echo "build-rue regression tests passed"

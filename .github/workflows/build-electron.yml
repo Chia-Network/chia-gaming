@@ -64,8 +64,42 @@ jobs:
           toolchain: ${{ env.RUST_VERSION }}
           targets: wasm32-unknown-unknown
 
+      # GitHub-hosted runners only: the self-hosted macOS runner keeps its own
+      # state between runs, so a cache round-trip would only add time there.
+      # Release rebuilds (source_sha set) skip the caches and build from
+      # scratch: the cache keys describe this workflow's tree, not an older
+      # tag's, and an older tag may predate these actions.
+      - name: Restore Rust build cache
+        id: rust-cache
+        if: runner.environment == 'github-hosted' && inputs.source_sha == ''
+        uses: ./.github/actions/rust-cache-restore
+        with:
+          name: electron-${{ matrix.platform }}
+          targets: |
+            target
+            wasm/target
+
+      - name: Restore Rue puzzle outputs
+        id: rue-outputs
+        if: runner.environment == 'github-hosted' && inputs.source_sha == ''
+        uses: ./.github/actions/rue-outputs-restore
+
+      # CI helper scripts come from this workflow's own commit, not the source
+      # checkout: a release rebuild checks out an older tag that may predate them.
+      - name: Check out CI helpers
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .ci-helpers
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tools/install-ci-tool.sh
+            /tools/ci-load-wasm-tests.sh
+
       - name: Install wasm-pack
-        run: cargo install wasm-pack --version 0.15.0 --locked
+        shell: bash
+        run: .ci-helpers/tools/install-ci-tool.sh wasm-pack
 
       - name: Install WASI SDK
         if: runner.os == 'macOS'
@@ -234,6 +268,20 @@ jobs:
             args+=("--release-version=$RELEASE_VERSION")
           fi
           tools/build-electron.sh "${args[@]}"
+
+      - name: Save Rue puzzle outputs
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && runner.environment == 'github-hosted' && steps.rue-outputs.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ steps.rue-outputs.outputs.paths }}
+          key: ${{ steps.rue-outputs.outputs.key }}
+
+      - name: Save Rust build cache
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && runner.environment == 'github-hosted' && steps.rust-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ steps.rust-cache.outputs.paths }}
+          key: ${{ steps.rust-cache.outputs.key }}
 
       - name: Verify universal macOS package
         if: matrix.platform == 'mac'

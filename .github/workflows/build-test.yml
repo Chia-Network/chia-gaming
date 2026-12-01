@@ -6,12 +6,13 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  GRCOV_VERSION: 0.8.1
   RUST_VERSION: 1.97.1
 
 on:
   push:
     branches:
+      # main seeds the Rust caches that pull requests restore from.
+      - main
       - base
       - dev
   pull_request:
@@ -32,6 +33,11 @@ permissions:
 
 jobs:
   fmt:
+    # Formatting gates merges, and a release's tagged commit already passed it.
+    # Release rebuilds skip it: this workflow's rules (e.g. checking wasm/ and
+    # bencodex/) can be newer than an older tag, and formatting never changes
+    # the artifacts.
+    if: inputs.source_sha == ''
     runs-on: ubuntu-22.04
     name: cargo fmt
     steps:
@@ -53,10 +59,19 @@ jobs:
           # so the root `cargo fmt` skips them.
           cargo fmt --manifest-path wasm/Cargo.toml -- --files-with-diff --check
           cargo fmt --manifest-path bencodex/Cargo.toml -- --files-with-diff --check
+      - name: Read Rue version
+        id: rue
+        run: echo "version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Rue.toml)" >> "$GITHUB_OUTPUT"
+      # rue-cli publishes no binaries, so cache the one we compile.
+      - name: Cache Rue CLI
+        id: rue-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cargo/bin/rue
+          key: rue-cli-${{ steps.rue.outputs.version }}-${{ runner.os }}-rust-${{ env.RUST_VERSION }}
       - name: Install Rue
-        run: |
-          rue_version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Rue.toml)
-          cargo install rue-cli --version "=${rue_version:?}" --locked
+        if: steps.rue-cache.outputs.cache-hit != 'true'
+        run: cargo install rue-cli --version "=${{ steps.rue.outputs.version }}" --locked
       - name: rue fmt
         run: rue fmt --check
 
@@ -72,19 +87,42 @@ jobs:
         with:
           toolchain: ${{ env.RUST_VERSION }}
           components: 'clippy, rustfmt'
+      # Release rebuilds (source_sha set) skip the caches and build from
+      # scratch; an older tag's inputs need not match these cache keys.
+      - name: Restore Rust build cache
+        id: rust-cache
+        if: inputs.source_sha == ''
+        uses: ./.github/actions/rust-cache-restore
+        with:
+          name: clippy
+      - name: Restore Rue puzzle outputs
+        id: rue-outputs
+        if: inputs.source_sha == ''
+        uses: ./.github/actions/rue-outputs-restore
       - name: Build hex files
         run: tools/build-rue.sh
+      - name: Save Rue puzzle outputs
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.rue-outputs.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ steps.rue-outputs.outputs.paths }}
+          key: ${{ steps.rue-outputs.outputs.key }}
       - name: clippy
         run: |
           set -x
           cargo clippy --version
           cargo clippy --locked --all --features=sim-tests,sim-server -- -D warnings
           cargo check --locked --features=sim-tests,sim-server --tests
+      - name: Save Rust build cache
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.rust-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ steps.rust-cache.outputs.paths }}
+          key: ${{ steps.rust-cache.outputs.key }}
 
   unit_tests:
     runs-on: ubuntu-22.04
     name: Unit tests - build-test.yml
-    needs: [fmt, clippy]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -97,12 +135,33 @@ jobs:
           toolchain: ${{ env.RUST_VERSION }}
           components: 'clippy, rustfmt'
 
+      # Release rebuilds (source_sha set) skip the caches and build from
+      # scratch; an older tag's inputs need not match these cache keys.
+      - name: Restore Rust build cache
+        id: rust-cache
+        if: inputs.source_sha == ''
+        uses: ./.github/actions/rust-cache-restore
+        with:
+          name: unit_tests
+
       - name: Test Rue build orchestration
         run: tools/test-build-rue.sh
+
+      - name: Restore Rue puzzle outputs
+        id: rue-outputs
+        if: inputs.source_sha == ''
+        uses: ./.github/actions/rue-outputs-restore
 
       - name: Build hex files
         run: |
           tools/build-rue.sh
+
+      - name: Save Rue puzzle outputs
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.rue-outputs.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ steps.rue-outputs.outputs.paths }}
+          key: ${{ steps.rue-outputs.outputs.key }}
 
       - name: Run rust tests and simulator tests
         run: |
@@ -110,6 +169,13 @@ jobs:
           cargo test --locked --no-run
           # Run simulator tests (matches local ct.sh)
           cargo test --locked --lib --features sim-tests,sim-server -- --nocapture
+
+      - name: Save Rust build cache
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.rust-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ steps.rust-cache.outputs.paths }}
+          key: ${{ steps.rust-cache.outputs.key }}
 
   archives:
     runs-on: ubuntu-22.04
@@ -127,8 +193,21 @@ jobs:
           toolchain: ${{ env.RUST_VERSION }}
           targets: wasm32-unknown-unknown
 
+      # CI helper scripts come from this workflow's own commit, not the source
+      # checkout: a release rebuild checks out an older tag that may predate them.
+      - name: Check out CI helpers
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .ci-helpers
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tools/install-ci-tool.sh
+            /tools/ci-load-wasm-tests.sh
+
       - name: Install wasm-pack
-        run: cargo install wasm-pack --version 0.15.0 --locked
+        run: .ci-helpers/tools/install-ci-tool.sh wasm-pack
 
       - name: Setup Node
         uses: actions/setup-node@v7
@@ -193,7 +272,6 @@ jobs:
 
   coverage:
     if: inputs.release_tag == ''
-    needs: [fmt, clippy]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -204,18 +282,62 @@ jobs:
         with:
           toolchain: ${{ env.RUST_VERSION }}
           components: 'clippy, rustfmt'
+      # Release rebuilds (source_sha set) skip the caches and build from
+      # scratch; an older tag's inputs need not match these cache keys.
+      - name: Restore Rust build cache
+        id: rust-cache
+        if: inputs.source_sha == ''
+        uses: ./.github/actions/rust-cache-restore
+        with:
+          name: coverage
+      # CI helper scripts come from this workflow's own commit, not the source
+      # checkout: a release rebuild checks out an older tag that may predate them.
+      - name: Check out CI helpers
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: .ci-helpers
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tools/install-ci-tool.sh
+            /tools/ci-load-wasm-tests.sh
+
+      - name: Install grcov
+        run: .ci-helpers/tools/install-ci-tool.sh grcov
+      - name: Restore Rue puzzle outputs
+        id: rue-outputs
+        if: inputs.source_sha == ''
+        uses: ./.github/actions/rue-outputs-restore
       - name: Build hex files
         run: tools/build-rue.sh
+      - name: Save Rue puzzle outputs
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.rue-outputs.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ steps.rue-outputs.outputs.paths }}
+          key: ${{ steps.rue-outputs.outputs.key }}
       - name: Run for coverage
         run: |
           rustup component add llvm-tools-preview
-          cargo install --locked --version "$GRCOV_VERSION" grcov
           export RUSTFLAGS="-Cinstrument-coverage"
-          export LLVM_PROFILE_FILE=$(pwd)/target/rust-%p-%m.profraw
-          export CARGO_TARGET_DIR=$(pwd)/target
+          # Profiles go to a fresh directory outside target/, so the Rust cache
+          # never stores them and grcov reads only this run's. target/ itself
+          # may not exist yet (cache miss with restored Rue outputs).
+          profile_dir=$PWD/coverage-profiles
+          rm -rf "$profile_dir"
+          mkdir -p "$profile_dir"
+          export LLVM_PROFILE_FILE=$profile_dir/rust-%p-%m.profraw
+          export CARGO_TARGET_DIR=$PWD/target
           cargo test --locked --lib --features sim-tests,sim-server -- --nocapture
-          grcov . --binary-path target -s . --branch --ignore-not-existing --ignore='*/.cargo/*' --ignore='*/tests/*' -o rust_cov.info
+          grcov "$profile_dir" --binary-path target -s . --branch --ignore-not-existing --ignore='*/.cargo/*' --ignore='*/tests/*' -o rust_cov.info
           python3 -c 'with open("rust_cov.info") as f: lines = [l for l in f if not (l.startswith("DA:") and int(l.split(",")[1].strip()) >= 2**63)]; open("lcov.info", "w").writelines(lines)'
+      - name: Save Rust build cache
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.rust-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ steps.rust-cache.outputs.paths }}
+          key: ${{ steps.rust-cache.outputs.key }}
       - name: Upload to Coveralls
         uses: coverallsapp/github-action@v2
         env:

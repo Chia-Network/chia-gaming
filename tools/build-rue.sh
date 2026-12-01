@@ -87,7 +87,10 @@ write_state() {
 echo "=== Building Rue puzzles (via cargo build.rs) ==="
 
 write_state "$CURRENT_STATE"
-if [ "${GITHUB_ACTIONS:-}" = "true" ]; then
+# CI forces a build unless the workflow restored these exact outputs from a
+# cache keyed on every build.rs input (RUE_OUTPUTS_RESTORED=true). Even then
+# the state comparison below must still match, outputs included.
+if [ "${GITHUB_ACTIONS:-}" = "true" ] && [ "${RUE_OUTPUTS_RESTORED:-}" != "true" ]; then
     echo "GitHub Actions detected; forcing Rue puzzle build"
 elif [ -f "$STATE_FILE" ] && cmp -s "$CURRENT_STATE" "$STATE_FILE"; then
     echo "Rue puzzles are up to date (skipping build)"
