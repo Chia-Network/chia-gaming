@@ -6,18 +6,10 @@ export const PROJECT_URL = 'https://github.com/Chia-Network/chia-gaming';
  * is blocked. An entry ending in `/` also covers the pages below it; any other
  * entry covers that page and the pages below it, as `<entry>/...`.
  *
- * Keep this list to pages the app links to on purpose: the project's own pages,
- * and the artists and licences credited for California Poker's card decks
- * (`games/calpoker/ui/decks.ts`, checked by `card_decks.test.tsx`).
+ * Keep this list to pages the app links to on purpose. Today that is only the
+ * project's own pages, which include the Krunk word list.
  */
-export const OPENABLE_LINK_PREFIXES: readonly string[] = [
-  PROJECT_URL,
-  'https://www.me.uk/cards/',
-  'https://kenney.nl/assets/playing-cards-pack',
-  'https://github.com/game-icons/icons/tree/master/aussiesim',
-  'https://creativecommons.org/publicdomain/zero/1.0/',
-  'https://creativecommons.org/licenses/by/3.0/',
-];
+export const OPENABLE_LINK_PREFIXES: readonly string[] = [PROJECT_URL];
 
 function parse(raw: string): URL | null {
   try {
