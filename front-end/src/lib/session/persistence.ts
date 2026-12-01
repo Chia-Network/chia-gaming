@@ -210,7 +210,8 @@ function parseIdentity(value: unknown): SessionIdentitySave {
   };
 }
 
-const MAX_CARD_DECK_ID_LENGTH = 64;
+// Game types and deck ids are short slugs, such as `calpoker` and `large-index`.
+const CARD_DECK_KEY = /^[A-Za-z0-9_-]{1,64}$/;
 
 function optionalCardDecks(value: unknown): Record<string, string> | undefined {
   if (value === undefined) return undefined;
@@ -218,7 +219,7 @@ function optionalCardDecks(value: unknown): Record<string, string> | undefined {
   const decks: Record<string, string> = {};
   for (const [gameType, deck] of Object.entries(fields)) {
     const id = requireString(deck, `preferences.cardDecks.${gameType}`);
-    if (gameType.length > MAX_CARD_DECK_ID_LENGTH || id.length > MAX_CARD_DECK_ID_LENGTH) {
+    if (!CARD_DECK_KEY.test(gameType) || !CARD_DECK_KEY.test(id)) {
       throw new Error('Garbled save: invalid preferences.cardDecks');
     }
     decks[gameType] = id;

@@ -333,6 +333,9 @@ describe('DurableApplicationState strict validation', () => {
     ['a list', ['pixel']],
     ['a non-string deck', { calpoker: 7 }],
     ['an oversized deck id', { calpoker: 'x'.repeat(65) }],
+    ['an empty deck id', { calpoker: '' }],
+    ['a deck id that is not a slug', { calpoker: 'pixel deck' }],
+    ['a game type that is not a slug', { 'cal poker': 'pixel' }],
   ])('rejects card decks given as %s', (_label, cardDecks) => {
     expectWholeRootRejection((state) => (state.preferences.cardDecks = cardDecks));
   });

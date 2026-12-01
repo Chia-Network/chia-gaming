@@ -1,10 +1,20 @@
 import { cloneElement, type ReactElement } from 'react';
 import { type GameHandState, type GameMountNames, type GameMountView } from '@games/host';
-import { isCatalogGameType, packageFor, restoreRegisteredGameHand } from './gameRegistry';
+import {
+  isCatalogGameType,
+  packageFor,
+  restoreRegisteredGameHand,
+  type CatalogGameType,
+} from './gameRegistry';
 import type { UseGameSessionResult } from '../hooks/useGameSession';
 import type { SessionModel } from './session/model';
 
 export type FrozenGameMountOptions = GameMountNames & { cardDeck?: string };
+
+/** Only games that declare decks see one, so other games keep their own cards. */
+function deckFor(gameType: CatalogGameType, cardDeck: string | undefined): string | undefined {
+  return packageFor(gameType).cardDecks ? cardDeck : undefined;
+}
 
 export function renderLiveGameMount(
   session: UseGameSessionResult,
@@ -19,7 +29,7 @@ export function renderLiveGameMount(
   const common = {
     hand: session.handSource.hand,
     ...names,
-    cardDeck,
+    cardDeck: deckFor(gameType, cardDeck),
   };
   const view: GameMountView<GameHandState<unknown>> = session.handSource.frozen
     ? { ...common, frozen: true }
@@ -47,7 +57,7 @@ export function renderFrozenGameMount(
     hand,
     myName: options.myName,
     opponentName: options.opponentName,
-    cardDeck: options.cardDeck,
+    cardDeck: deckFor(gameType, options.cardDeck),
   };
   return cloneElement(packageFor(gameType).render(view), {
     key: model.game.handKey,

@@ -156,4 +156,9 @@ describe('game mount registry', () => {
     } as unknown as UseGameSessionResult;
     expect(renderLiveGameMount(session, {}, cardDeck).props.view.cardDeck).toBe(cardDeck);
   });
+
+  it('gives no card deck to games without decks, like Space Poker', () => {
+    const mount = renderFrozenGameMount(modelFor('spacepoker'), { cardDeck: 'pixel' });
+    expect(mount.props.view.cardDeck).toBeUndefined();
+  });
 });
