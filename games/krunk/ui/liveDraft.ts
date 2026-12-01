@@ -8,23 +8,34 @@ const FORMAT_VERSION = 1;
 const HEADER_BYTES = 12;
 
 /**
- * The receiving host drops ephemeral frames above 25 a second (burst 40), so
- * this sends at most about 16. Faster typing is coalesced.
+ * Outgoing frames share a token bucket: a burst of `KRUNK_LIVE_SEND_BURST`,
+ * refilled at `KRUNK_LIVE_SEND_PER_SECOND`. That is well inside the receiving
+ * host's limit (burst 40, refilled at 25 a second; see PEER_PROTOCOL.md
+ * section 5.8), and roomy enough that every keystroke of normal typing goes
+ * out as its own frame, so the receiver can check each step. Only typing
+ * faster than this for longer than the burst is coalesced.
  */
-const SEND_INTERVAL_MS = 60;
+export const KRUNK_LIVE_SEND_BURST = 20;
+export const KRUNK_LIVE_SEND_PER_SECOND = 12;
 const RETRY_INTERVAL_MS = 1000;
-/** Repeats letters that are showing, in case the opponent has reloaded. */
-const REPEAT_INTERVAL_MS = 5000;
 /**
- * Clearing the letters is repeated this many times, so one lost frame cannot
- * leave deleted letters on the opponent's screen. It then stops, since an
- * empty draft shows nothing to a reloaded opponent either.
+ * A sender repeats a draft that shows anything this often, as a heartbeat: the
+ * receiver hides a draft it has not heard for `KRUNK_LIVE_EXPIRY_MS`. Losing
+ * two heartbeats in a row still leaves the draft showing.
+ */
+export const KRUNK_LIVE_REPEAT_MS = 2500;
+export const KRUNK_LIVE_EXPIRY_MS = 10_000;
+/**
+ * A clear is repeated this many times, so one lost frame cannot leave deleted
+ * letters on the opponent's screen until they expire. It then stops: an empty
+ * draft shows nothing to a reloaded opponent either. A starting sender sends
+ * a clear too, for letters it showed before it reloaded.
  */
 const CLEAR_REPEATS = 2;
 /**
  * Skipped sequence numbers and sender restarts a receiver tolerates in one
- * hand. Honest senders skip only when typing outpaces the send interval, when
- * a frame cannot be sent, or when they reload.
+ * hand. Honest senders skip only when a frame is lost or cannot be sent, when
+ * they reload, or when typing outpaces the send budget for a sustained burst.
  */
 export const MAX_KRUNK_LIVE_GAPS = 40;
 
@@ -182,7 +193,10 @@ export function decodeKrunkLiveFrame(body: Uint8Array): KrunkLiveDecode {
 /** What a receiver knows about the opponent's live draft. */
 export interface KrunkLiveReceiver {
   last: { epoch: number; seq: number } | null;
+  /** The last draft accepted, kept after it expires to check the next step. */
   draft: KrunkLiveDraft | null;
+  /** When `draft` was last sent or repeated; see `KRUNK_LIVE_EXPIRY_MS`. */
+  heardAt: number;
   gaps: number;
   /** Set once the opponent has sent something dishonest; nothing more is shown. */
   ignored: string | null;
@@ -191,6 +205,7 @@ export interface KrunkLiveReceiver {
 export const INITIAL_KRUNK_LIVE_RECEIVER: KrunkLiveReceiver = {
   last: null,
   draft: null,
+  heardAt: 0,
   gaps: 0,
   ignored: null,
 };
@@ -200,15 +215,16 @@ function ignore(state: KrunkLiveReceiver, reason: string): KrunkLiveReceiver {
 }
 
 /**
- * Applies one ephemeral body from the opponent. Old and repeated frames are
- * dropped. A frame that skips sequence numbers is checked on its own; a
- * consecutive one must also be a single step from the last. Once the opponent
- * sends something an honest client would not, their drafts are ignored for
- * the rest of the hand.
+ * Applies one ephemeral body from the opponent, received at `now`. Old frames
+ * are dropped, and a repeat only refreshes the draft's expiry. A frame that
+ * skips sequence numbers is checked on its own; a consecutive one must also be
+ * a single step from the last. Once the opponent sends something an honest
+ * client would not, their drafts are ignored for the rest of the hand.
  */
 export function receiveKrunkLiveBody(
   state: KrunkLiveReceiver,
   body: Uint8Array,
+  now: number,
 ): KrunkLiveReceiver {
   if (state.ignored) return state;
   const decoded = decodeKrunkLiveFrame(body);
@@ -220,20 +236,31 @@ export function receiveKrunkLiveBody(
     if (seq < last.seq) return state;
     if (seq === last.seq) {
       return state.draft && sameDraft(state.draft, draft)
-        ? state
+        ? { ...state, heardAt: now }
         : ignore(state, 'changed draft without a new sequence number');
     }
     if (seq === last.seq + 1) {
       if (state.draft && !isKrunkLiveStep(state.draft, draft)) {
         return ignore(state, 'impossible edit');
       }
-      return { ...state, last: { epoch, seq }, draft };
+      return { ...state, last: { epoch, seq }, draft, heardAt: now };
     }
   }
   // A restarted sender, or frames skipped by the sender or lost on the way.
   const gaps = state.gaps + 1;
   if (gaps > MAX_KRUNK_LIVE_GAPS) return ignore(state, 'too many skipped drafts');
-  return { ...state, last: { epoch, seq }, draft, gaps };
+  return { ...state, last: { epoch, seq }, draft, heardAt: now, gaps };
+}
+
+/**
+ * The opponent's draft to show at `now`. A sender repeats a draft while it
+ * shows anything, so one not heard for `KRUNK_LIVE_EXPIRY_MS` is stale: its
+ * clear was lost, or the sender went away.
+ */
+export function shownKrunkLiveDraft(state: KrunkLiveReceiver, now: number): KrunkLiveDraft | null {
+  const { draft } = state;
+  if (!draft || isEmptyKrunkLiveDraft(draft)) return null;
+  return now - state.heardAt < KRUNK_LIVE_EXPIRY_MS ? draft : null;
 }
 
 /**
@@ -270,7 +297,7 @@ export function sanitizeKrunkLiveDraft(draft: KrunkLiveDraft): KrunkLiveDraft {
 /**
  * The sequence number for sending `draft` after `sent` went out as `seq`. A
  * repeat keeps its number. A single step takes the next one; anything else,
- * such as edits coalesced by the send interval, skips one so the receiver
+ * such as edits coalesced while out of send budget, skips one so the receiver
  * checks the draft on its own.
  */
 export function nextKrunkLiveSeq(
@@ -280,6 +307,87 @@ export function nextKrunkLiveSeq(
 ): number {
   if (sent && sameDraft(sent, draft)) return seq;
   return seq + (sent && isKrunkLiveStep(sent, draft) ? 1 : 2);
+}
+
+/** What a sender has sent, and its send budget. */
+export interface KrunkLiveSender {
+  epoch: number;
+  seq: number;
+  /** The last draft that went out, or null before the first. */
+  sent: KrunkLiveDraft | null;
+  sentAt: number;
+  /** Repeats of an empty draft still to send; see `CLEAR_REPEATS`. */
+  clearsLeft: number;
+  tokens: number;
+  refilledAt: number;
+}
+
+export function newKrunkLiveSender(epoch: number, now: number): KrunkLiveSender {
+  return {
+    epoch,
+    seq: 0,
+    sent: null,
+    sentAt: 0,
+    clearsLeft: 0,
+    tokens: KRUNK_LIVE_SEND_BURST,
+    refilledAt: now,
+  };
+}
+
+function refill(state: KrunkLiveSender, now: number): number {
+  const elapsed = Math.max(0, now - state.refilledAt);
+  return Math.min(
+    KRUNK_LIVE_SEND_BURST,
+    state.tokens + (elapsed * KRUNK_LIVE_SEND_PER_SECOND) / 1000,
+  );
+}
+
+export type KrunkLiveSendPlan =
+  { kind: 'send'; frame: KrunkLiveFrame } | { kind: 'wait'; ms: number } | { kind: 'idle' };
+
+/**
+ * What the sender should do about `draft` at `now`: send a frame, ask again
+ * after a wait, or nothing until the draft changes. A changed draft is due at
+ * once, including the first, which clears anything shown before a reload. A
+ * sent draft that shows anything is repeated as a heartbeat, and a clear a few
+ * times.
+ */
+export function planKrunkLiveSend(
+  state: KrunkLiveSender,
+  draft: KrunkLiveDraft,
+  now: number,
+): KrunkLiveSendPlan {
+  const changed = state.sent === null || !sameDraft(state.sent, draft);
+  if (!changed && isEmptyKrunkLiveDraft(draft) && state.clearsLeft === 0) return { kind: 'idle' };
+  const dueIn = changed ? 0 : state.sentAt + KRUNK_LIVE_REPEAT_MS - now;
+  if (dueIn > 0) return { kind: 'wait', ms: dueIn };
+  const tokens = refill(state, now);
+  if (tokens < 1) {
+    return { kind: 'wait', ms: Math.ceil(((1 - tokens) * 1000) / KRUNK_LIVE_SEND_PER_SECOND) };
+  }
+  const seq = nextKrunkLiveSeq(state.sent, state.seq, draft);
+  return { kind: 'send', frame: { epoch: state.epoch, seq, draft } };
+}
+
+/** Records that `frame`, planned by `planKrunkLiveSend`, went out at `now`. */
+export function recordKrunkLiveSend(
+  state: KrunkLiveSender,
+  frame: KrunkLiveFrame,
+  now: number,
+): KrunkLiveSender {
+  const clearsLeft =
+    !isEmptyKrunkLiveDraft(frame.draft) || state.sent === null || !isEmptyKrunkLiveDraft(state.sent)
+      ? CLEAR_REPEATS
+      : state.clearsLeft - 1;
+  return {
+    ...state,
+    seq: frame.seq,
+    sent: frame.draft,
+    sentAt: now,
+    clearsLeft,
+    tokens: refill(state, now) - 1,
+    refilledAt: now,
+  };
 }
 
 function randomEpoch(): number {
@@ -300,28 +408,33 @@ export function useKrunkLiveDraft(
   const port = view.frozen ? null : view.port;
   const [theirs, setTheirs] = useState<KrunkLiveDraft | null>(null);
   const receiver = useRef(INITIAL_KRUNK_LIVE_RECEIVER);
-  const sender = useRef<{
-    epoch: number;
-    seq: number;
-    sent: KrunkLiveDraft | null;
-    at: number;
-    clearsLeft: number;
-  } | null>(null);
+  const sender = useRef<KrunkLiveSender | null>(null);
 
   useEffect(() => {
     if (!port?.onEphemeral) return;
+    let expiry: ReturnType<typeof setTimeout> | undefined;
+    const show = () => {
+      clearTimeout(expiry);
+      const now = Date.now();
+      const shown = shownKrunkLiveDraft(receiver.current, now);
+      setTheirs(shown);
+      if (shown) {
+        expiry = setTimeout(show, receiver.current.heardAt + KRUNK_LIVE_EXPIRY_MS - now);
+      }
+    };
     const unsubscribe = port.onEphemeral((body) => {
       const before = receiver.current;
-      const after = receiveKrunkLiveBody(before, body);
+      const after = receiveKrunkLiveBody(before, body, Date.now());
       if (after === before) return;
       receiver.current = after;
       if (after.ignored && !before.ignored) {
         console.warn(`[krunk] ignoring the opponent's live guesses: ${after.ignored}`);
       }
-      setTheirs(after.draft);
+      show();
     });
     return () => {
       unsubscribe();
+      clearTimeout(expiry);
       setTheirs(null);
     };
   }, [port]);
@@ -329,36 +442,26 @@ export function useKrunkLiveDraft(
   const draft = sanitizeKrunkLiveDraft(mine);
   const key = `${draft.row}:${draft.queued.join(',')}:${draft.typing}`;
   useEffect(() => {
-    if (!port?.sendEphemeral) return;
-    sender.current ??= { epoch: randomEpoch(), seq: 0, sent: null, at: 0, clearsLeft: 0 };
-    const state = sender.current;
-    if (
-      isEmptyKrunkLiveDraft(draft) &&
-      (state.sent === null || isEmptyKrunkLiveDraft(state.sent)) &&
-      state.clearsLeft === 0
-    ) {
-      return;
-    }
+    const send = port?.sendEphemeral?.bind(port);
+    if (!send) return;
+    sender.current ??= newKrunkLiveSender(randomEpoch(), Date.now());
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const send = () => {
-      const seq = nextKrunkLiveSeq(state.sent, state.seq, draft);
-      const frame = { epoch: state.epoch, seq, draft };
-      if (!port.sendEphemeral!(encodeKrunkLiveFrame(frame))) {
-        timer = setTimeout(send, RETRY_INTERVAL_MS);
+    const tick = () => {
+      const now = Date.now();
+      const plan = planKrunkLiveSend(sender.current!, draft, now);
+      if (plan.kind === 'idle') return;
+      if (plan.kind === 'wait') {
+        timer = setTimeout(tick, plan.ms);
         return;
       }
-      const clearing = isEmptyKrunkLiveDraft(draft);
-      const clearsLeft = !clearing
-        ? CLEAR_REPEATS
-        : state.sent && !isEmptyKrunkLiveDraft(state.sent)
-          ? CLEAR_REPEATS
-          : state.clearsLeft - 1;
-      Object.assign(state, { seq, sent: draft, at: Date.now(), clearsLeft });
-      if (!clearing || clearsLeft > 0) timer = setTimeout(send, REPEAT_INTERVAL_MS);
+      if (!send(encodeKrunkLiveFrame(plan.frame))) {
+        timer = setTimeout(tick, RETRY_INTERVAL_MS);
+        return;
+      }
+      sender.current = recordKrunkLiveSend(sender.current!, plan.frame, now);
+      tick();
     };
-    const wait = state.at + SEND_INTERVAL_MS - Date.now();
-    if (wait <= 0) send();
-    else timer = setTimeout(send, wait);
+    tick();
     return () => clearTimeout(timer);
     // `key` identifies `draft`.
     // eslint-disable-next-line react-hooks/exhaustive-deps

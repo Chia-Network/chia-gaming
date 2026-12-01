@@ -25,7 +25,15 @@ import {
 import Krunk from './Krunk';
 import {
   INITIAL_KRUNK_LIVE_RECEIVER,
+  KRUNK_LIVE_EXPIRY_MS,
+  KRUNK_LIVE_REPEAT_MS,
+  KRUNK_LIVE_SEND_BURST,
+  KRUNK_LIVE_SEND_PER_SECOND,
   MAX_KRUNK_LIVE_GAPS,
+  newKrunkLiveSender,
+  planKrunkLiveSend,
+  recordKrunkLiveSend,
+  shownKrunkLiveDraft,
   decodeKrunkLiveFrame,
   encodeKrunkLiveFrame,
   isKrunkLiveStep,
@@ -153,7 +161,7 @@ describe('Krunk live drafts', () => {
   const body = (epoch: number, seq: number, d: KrunkLiveDraft) =>
     encodeKrunkLiveFrame({ epoch, seq, draft: d });
   const feed = (bodies: Uint8Array[]) =>
-    bodies.reduce(receiveKrunkLiveBody, INITIAL_KRUNK_LIVE_RECEIVER);
+    bodies.reduce((state, b) => receiveKrunkLiveBody(state, b, 0), INITIAL_KRUNK_LIVE_RECEIVER);
 
   it('round-trips a frame and rejects malformed peer bytes', () => {
     const frame = { epoch: 0xfedcba98, seq: 7, draft: draft(1, ['CRANE', 'SLATE'], 'MO') };
@@ -223,6 +231,7 @@ describe('Krunk live drafts', () => {
     expect(state).toEqual({
       last: { epoch: 9, seq: 3 },
       draft: draft(0, [], 'CRA'),
+      heardAt: 0,
       gaps: 1,
       ignored: null,
     });
@@ -240,7 +249,7 @@ describe('Krunk live drafts', () => {
     expect(state.draft).toBeNull();
     expect(state.ignored).not.toBeNull();
     // Nothing afterwards is shown, however honest it looks.
-    const after = receiveKrunkLiveBody(state, body(10, 1, draft(0, [], 'S')));
+    const after = receiveKrunkLiveBody(state, body(10, 1, draft(0, [], 'S')), 0);
     expect(after).toBe(state);
   });
 
@@ -250,18 +259,20 @@ describe('Krunk live drafts', () => {
     expect(state.draft).toEqual(draft(0, [], 'CRANE'));
     expect(state.gaps).toBe(2);
     // A restarted sender is a gap too.
-    state = receiveKrunkLiveBody(state, body(10, 1, draft(0, [], 'S')));
+    state = receiveKrunkLiveBody(state, body(10, 1, draft(0, [], 'S')), 0);
     expect(state.draft).toEqual(draft(0, [], 'S'));
     while (state.gaps < MAX_KRUNK_LIVE_GAPS) {
       state = receiveKrunkLiveBody(
         state,
         body(state.last!.epoch, state.last!.seq + 2, draft(0, [], 'S')),
+        0,
       );
     }
     expect(state.ignored).toBeNull();
     state = receiveKrunkLiveBody(
       state,
       body(state.last!.epoch, state.last!.seq + 2, draft(0, [], 'S')),
+      0,
     );
     expect(state.ignored).toBe('too many skipped drafts');
   });
@@ -304,11 +315,170 @@ describe('Krunk live drafts', () => {
         seq = nextKrunkLiveSeq(sent, seq, local);
         sent = local;
         if (random(10) === 0) continue;
-        receiver = receiveKrunkLiveBody(receiver, body(epoch, seq, local));
+        receiver = receiveKrunkLiveBody(receiver, body(epoch, seq, local), 0);
         expect(receiver.ignored).toBeNull();
         expect(receiver.draft).toEqual(local);
       }
     }
+  });
+
+  /**
+   * A sender and receiver joined by a link that can lose frames, driven the
+   * way `useKrunkLiveDraft` drives them: the sender is asked again when its
+   * plan says to, and whenever the local draft changes.
+   */
+  function liveLink(
+    epoch: number,
+    { start = 0, receiver = INITIAL_KRUNK_LIVE_RECEIVER, lossy = false } = {},
+  ) {
+    let now = start;
+    let sender = newKrunkLiveSender(epoch, now);
+    let local = draft(0, [], '');
+    let wakeAt: number | null = null;
+    const link = {
+      receiver,
+      lossy,
+      frames: [] as KrunkLiveDraft[],
+      sentAt: [] as number[],
+      get now() {
+        return now;
+      },
+      get sender() {
+        return sender;
+      },
+      shown: () => shownKrunkLiveDraft(link.receiver, now),
+      pump() {
+        wakeAt = null;
+        for (;;) {
+          const plan = planKrunkLiveSend(sender, local, now);
+          if (plan.kind === 'idle') return;
+          if (plan.kind === 'wait') {
+            wakeAt = now + plan.ms;
+            return;
+          }
+          sender = recordKrunkLiveSend(sender, plan.frame, now);
+          link.frames.push(plan.frame.draft);
+          link.sentAt.push(now);
+          if (!link.lossy) {
+            link.receiver = receiveKrunkLiveBody(
+              link.receiver,
+              encodeKrunkLiveFrame(plan.frame),
+              now,
+            );
+          }
+        }
+      },
+      edit(next: KrunkLiveDraft) {
+        local = next;
+        link.pump();
+      },
+      advance(ms: number) {
+        const until = now + ms;
+        while (wakeAt !== null && wakeAt <= until) {
+          now = wakeAt;
+          link.pump();
+        }
+        now = until;
+      },
+    };
+    link.pump();
+    return link;
+  }
+
+  it('sends every keystroke of fast typing as its own step', () => {
+    const link = liveLink(7);
+    // Type and delete through a whole hand at 15 keys a second, with no lost frames.
+    let typing = '';
+    for (let row = 0; row < 5; row++) {
+      for (const key of 'CRAXX\b\bNE') {
+        typing = key === '\b' ? typing.slice(0, -1) : typing + key;
+        link.edit(draft(row, [], typing));
+        link.advance(1000 / 15);
+      }
+      typing = '';
+      link.edit(draft(row + 1, [], ''));
+      link.advance(1000 / 15);
+    }
+    expect(link.receiver.ignored).toBeNull();
+    // Only the sender's start counts as a gap.
+    expect(link.receiver.gaps).toBe(1);
+
+    // A burst of a word at once goes out step by step too.
+    const burst = liveLink(8);
+    for (const typed of ['C', 'CR', 'CRA', 'CRAN', 'CRANE']) burst.edit(draft(0, [], typed));
+    expect(burst.frames).toEqual([
+      draft(0, [], ''),
+      ...['C', 'CR', 'CRA', 'CRAN', 'CRANE'].map((typed) => draft(0, [], typed)),
+    ]);
+    expect(burst.receiver.gaps).toBe(1);
+  });
+
+  it('stays inside the receiving host limit, coalescing only a sustained flood', () => {
+    const link = liveLink(7);
+    for (let key = 0; key < 400; key++) {
+      link.edit(draft(0, [], key % 2 === 0 ? 'C' : ''));
+      link.advance(5);
+    }
+    link.advance(10_000);
+    // Two seconds at 200 keys a second never overflow the receiving host's
+    // bucket (see PeerSession: burst 40, refilled at 25 a second).
+    let tokens = 40;
+    let at = 0;
+    for (const sentAt of link.sentAt) {
+      tokens = Math.min(40, tokens + ((sentAt - at) * 25) / 1000) - 1;
+      at = sentAt;
+      expect(tokens).toBeGreaterThanOrEqual(0);
+    }
+    expect(link.frames.length).toBeLessThanOrEqual(
+      1 + KRUNK_LIVE_SEND_BURST + 2 * KRUNK_LIVE_SEND_PER_SECOND + 3,
+    );
+    expect(link.receiver.ignored).toBeNull();
+    expect(link.shown()).toBeNull();
+  });
+
+  it('repeats a showing draft as a heartbeat and expires one that stops', () => {
+    const link = liveLink(7);
+    link.edit(draft(0, ['CRANE'], 'SL'));
+    // The heartbeat keeps it showing, even with a few lost in a row.
+    link.advance(60_000);
+    expect(link.shown()).toEqual(draft(0, ['CRANE'], 'SL'));
+    link.lossy = true;
+    link.advance(KRUNK_LIVE_EXPIRY_MS - 1);
+    expect(link.shown()).toEqual(draft(0, ['CRANE'], 'SL'));
+    link.advance(1);
+    expect(link.shown()).toBeNull();
+    // The draft is kept for checking the next step once the link recovers.
+    link.lossy = false;
+    link.edit(draft(0, ['CRANE'], 'SLA'));
+    expect(link.shown()).toEqual(draft(0, ['CRANE'], 'SLA'));
+    expect(link.receiver.ignored).toBeNull();
+  });
+
+  it('clears the opponent board when every clear frame is lost', () => {
+    const link = liveLink(7);
+    link.edit(draft(0, [], 'SLAT'));
+    expect(link.shown()).toEqual(draft(0, [], 'SLAT'));
+    link.lossy = true;
+    link.edit(draft(0, [], ''));
+    link.advance(60_000);
+    expect(link.frames.slice(-3)).toEqual([draft(0, [], ''), draft(0, [], ''), draft(0, [], '')]);
+    expect(link.receiver.draft).toEqual(draft(0, [], 'SLAT'));
+    expect(link.shown()).toBeNull();
+  });
+
+  it('clears the opponent board when the sender restarts with an empty draft', () => {
+    const before = liveLink(7);
+    before.edit(draft(1, ['CRANE'], 'SL'));
+    // The sender reloads with nothing drafted.
+    const after = liveLink(8, { start: before.now + 500, receiver: before.receiver });
+    expect(after.frames).toEqual([draft(0, [], '')]);
+    expect(after.shown()).toBeNull();
+    expect(after.receiver.ignored).toBeNull();
+    // Even if the restart's clears are lost too, the old draft expires.
+    const lost = liveLink(9, { start: before.now + 500, receiver: before.receiver, lossy: true });
+    expect(lost.shown()).toEqual(draft(1, ['CRANE'], 'SL'));
+    lost.advance(KRUNK_LIVE_EXPIRY_MS);
+    expect(lost.shown()).toBeNull();
   });
 
   it('makes local drafts safe to send', () => {
@@ -392,16 +562,18 @@ describe('Krunk live drafts', () => {
       renderer = mount(null);
     });
     type(renderer, 'CRANE');
-    expect(attempts).toEqual([]);
+    // Only the clear a starting sender sends, never the secret word.
+    expect(attempts).toEqual(['0::']);
     act(() => renderer.unmount());
 
+    const typed = sent.length;
     act(() => {
       renderer = mount('CRANE');
     });
     type(renderer, 'SLAT');
-    expect(sent.at(-1)).toBe('0::SLAT');
-    // Throttled: one frame right away, then one for the rest.
-    expect(sent.length).toBeLessThanOrEqual(2);
+    // Each keystroke goes out as its own frame, after the starting clear.
+    expect(sent.slice(typed)).toEqual(['0::', '0::S', '0::SL', '0::SLA', '0::SLAT']);
+    expect(seqs.slice(-4)).toEqual([1, 2, 3, 4].map((step) => seqs.at(-5)! + step));
 
     // Unsent letters go out once the peer is reachable, and repeat after that.
     online = false;
@@ -411,7 +583,7 @@ describe('Krunk live drafts', () => {
     act(() => jest.advanceTimersByTime(1000));
     expect(sent.at(-1)).toBe('0::SLATE');
     const before = sent.length;
-    act(() => jest.advanceTimersByTime(5000));
+    act(() => jest.advanceTimersByTime(KRUNK_LIVE_REPEAT_MS));
     expect(sent.slice(before)).toEqual(['0::SLATE']);
     // Sequence numbers never go backwards; a repeat keeps its number.
     expect(seqs).toEqual([...seqs].sort((x, y) => x - y));
@@ -423,13 +595,22 @@ describe('Krunk live drafts', () => {
     act(() => jest.advanceTimersByTime(30_000));
     expect(sent.slice(cleared - 1)).toEqual(['0::', '0::', '0::']);
 
-    act(() => receive(encodeKrunkLiveFrame({ epoch: 1, seq: 1, draft: draft(0, [], 'QZ') })));
-    const cells = renderer.root
-      .findAll((node) => typeof node.type === 'string' && typeof node.props.children === 'string')
-      .filter((node) => String(node.props.className).includes('border-dashed'))
-      .map((node) => node.props.children)
-      .filter((letter) => letter === 'Q' || letter === 'Z');
-    expect(cells).toEqual(['Q', 'Z']);
+    const opponentLetters = () =>
+      renderer.root
+        .findAll((node) => typeof node.type === 'string' && typeof node.props.children === 'string')
+        .filter((node) => String(node.props.className).includes('border-dashed'))
+        .map((node) => node.props.children)
+        .filter((letter) => letter === 'Q' || letter === 'Z');
+    const qz = encodeKrunkLiveFrame({ epoch: 1, seq: 1, draft: draft(0, [], 'QZ') });
+    act(() => receive(qz));
+    expect(opponentLetters()).toEqual(['Q', 'Z']);
+    // A repeat refreshes the draft; with no more frames it expires.
+    act(() => jest.advanceTimersByTime(KRUNK_LIVE_REPEAT_MS));
+    act(() => receive(qz));
+    act(() => jest.advanceTimersByTime(KRUNK_LIVE_EXPIRY_MS - 1));
+    expect(opponentLetters()).toEqual(['Q', 'Z']);
+    act(() => jest.advanceTimersByTime(1));
+    expect(opponentLetters()).toEqual([]);
     act(() => renderer.unmount());
     jest.useRealTimers();
     if (windowDescriptor) Object.defineProperty(globalThis, 'window', windowDescriptor);
