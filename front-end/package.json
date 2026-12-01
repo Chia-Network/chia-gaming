@@ -44,6 +44,7 @@
     "esbuild": "0.28.2",
     "fake-indexeddb": "^6.2.8",
     "jest": "30.5.2",
+    "jest-environment-jsdom": "30.5.2",
     "react-test-renderer": "19.3.1",
     "tailwindcss": "4.3.5",
     "ts-jest": "29.4.15",
@@ -52,6 +53,9 @@
   },
   "jest": {
     "preset": "ts-jest",
+    "setupFiles": [
+      "<rootDir>/scripts/testGlobals.ts"
+    ],
     "setupFilesAfterEnv": [
       "<rootDir>/scripts/testSetup.ts"
     ],
@@ -77,6 +81,7 @@
       "^react/jsx-runtime$": "<rootDir>/node_modules/react/jsx-runtime",
       "^react/jsx-dev-runtime$": "<rootDir>/node_modules/react/jsx-dev-runtime",
       "^react-test-renderer$": "<rootDir>/node_modules/react-test-renderer",
+      "^radix-ui$": "<rootDir>/node_modules/radix-ui",
       "^@/(.*)$": "<rootDir>/src/$1",
       "^@games/(.*)$": "<rootDir>/../games/$1",
       "\\.(jpg|jpeg|png|gif|eot|otf|webp|svg|ttf|woff|woff2|mp4|webm|wav|mp3|m4a|aac|oga)$": "<rootDir>/scripts/testMock.js",

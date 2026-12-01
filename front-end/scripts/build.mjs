@@ -34,6 +34,7 @@ const result = await build({
     '@games': '../games',
     react: './node_modules/react',
     'clvm-lib': './node_modules/clvm-lib',
+    'radix-ui': './node_modules/radix-ui',
   },
   define: { __DEV_BUILD__: String(development) },
   metafile: true,

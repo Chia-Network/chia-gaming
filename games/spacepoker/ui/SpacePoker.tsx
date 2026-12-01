@@ -3,6 +3,7 @@ import type { GameMountView } from '../../host';
 import { describeSpacePokerHand, formatSpacepokerHandLog } from './handPresentation';
 import { formatSpacepokerAmount } from './formatting';
 import { SpacePokerActionControls } from './SpacePokerActionControls';
+import { SpacePokerRules } from './SpacePokerRules';
 import { SpacePokerHandHistory, SpacePokerTable } from './SpacePokerTable';
 import {
   spacePokerFooterStatus,
@@ -141,7 +142,8 @@ export default function SpacePoker({ view, onGameLog }: SpacePokerProps) {
 
   return (
     <div className="relative flex flex-col items-center gap-1.5 py-0 w-full max-w-lg mx-auto text-canvas-text">
-      <div className="absolute right-0 top-0 flex items-center gap-1 text-xs text-canvas-text">
+      <div className="absolute right-0 top-0 z-10 flex items-center gap-1 text-xs text-canvas-text">
+        <SpacePokerRules />
         {(['xch', 'mojos', 'units'] as SpacepokerDisplayMode[]).map((mode) => (
           <button
             key={mode}

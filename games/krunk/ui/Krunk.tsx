@@ -11,6 +11,7 @@ import {
   KrunkRole,
 } from './useKrunkHand';
 import type { GameMountView } from '../../host';
+import { KrunkRules } from './KrunkRules';
 import { formatKrunkAmount } from './formatting';
 import type { KrunkHand, KrunkHandState } from './serialize';
 
@@ -741,7 +742,10 @@ const Krunk: React.FC<KrunkProps> = ({ view, onGameLog }) => {
       ? wordDraft.length === 5
       : keyboardMode === 'guess' && guessDraft.length === 5 && (isBobGuessPhase || canQueueGuess);
   return (
-    <div className="flex flex-col gap-4 items-center py-4">
+    <div className="relative flex flex-col gap-4 items-center py-4">
+      <div className="absolute right-0 top-4 z-10">
+        <KrunkRules />
+      </div>
       <p
         role="status"
         data-turn={turn.kind ?? undefined}

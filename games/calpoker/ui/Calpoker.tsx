@@ -1,5 +1,6 @@
 import React from 'react';
 
+import { CalpokerRules } from './CalpokerRules';
 import { CaliforniaPoker } from './components';
 import { CalpokerDisplaySnapshotView, CalpokerOutcomeView } from './types/CaliforniapokerProps';
 import type { SettlementOutcome } from '../../host';
@@ -46,8 +47,8 @@ const Calpoker: React.FC<CalpokerProps> = ({
 }) => {
   return (
     <div className="relative flex h-full w-full min-h-0 flex-col">
-      {/* Game area */}
-      <div className="flex-1 min-h-0 flex flex-col">
+      {/* Game area — isolated so card z-indexes stay below the rules */}
+      <div className="isolate flex-1 min-h-0 flex flex-col">
         <CaliforniaPoker
           playerNumber={playerNumber}
           moveNumber={moveNumber}
@@ -67,6 +68,9 @@ const Calpoker: React.FC<CalpokerProps> = ({
           frozen={frozen}
           error={error}
         />
+      </div>
+      <div className="absolute right-0 top-0 z-10">
+        <CalpokerRules />
       </div>
     </div>
   );

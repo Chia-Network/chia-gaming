@@ -21,6 +21,7 @@
       "react-dom": ["./node_modules/@types/react-dom"],
       "rxjs": ["./node_modules/rxjs"],
       "clvm-lib": ["./node_modules/clvm-lib"],
+      "radix-ui": ["./node_modules/radix-ui"],
       "react-test-renderer": ["./node_modules/@types/react-test-renderer"]
     },
     "moduleResolution": "bundler",

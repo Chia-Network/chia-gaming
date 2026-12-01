@@ -5,7 +5,6 @@ import {
   type KrunkHand,
   type KrunkHandState,
 } from './serialize';
-import { krunkRules } from './rules';
 import { formatKrunkMojos } from './formatting';
 
 export { krunkOutcomeFromPlay, reduceKrunkFeatureState } from './serialize';
@@ -23,7 +22,6 @@ export function isValidKrunkStake(stake: bigint): boolean {
 
 const registration: GamePackageRegistration<KrunkHandState, KrunkHand, KrunkFactoryParameters> = {
   displayName: 'Krunk',
-  rules: krunkRules,
   createHand: createKrunkHand,
   restoreHand: restoreKrunkHand,
   proposalParameters: krunkProposalParameters,
