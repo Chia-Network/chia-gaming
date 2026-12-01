@@ -100,8 +100,8 @@ describe('card decks', () => {
   });
 
   it('falls back to the built-in deck for unknown decks and art that fails to load', () => {
-    expect(cardDeck('removed').id).toBe('classic');
-    expect(cardDeck(undefined).id).toBe('classic');
+    expect(cardDeck('removed').id).toBe('default');
+    expect(cardDeck(undefined).id).toBe('default');
     let renderer!: ReactTestRenderer;
     act(() => {
       renderer = create(

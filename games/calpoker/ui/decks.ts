@@ -18,7 +18,7 @@ const KENNARD: CardDeckCredit = {
 
 /** Art lives in `front-end/public/images/cards/<id>`; see CREDITS.md there. */
 export const CARD_DECKS: readonly [CardDeck, ...CardDeck[]] = [
-  { id: 'classic', name: 'Classic' },
+  { id: 'default', name: 'Default' },
   { id: 'traditional', name: 'Traditional', art: { extension: 'svg' }, credit: KENNARD },
   { id: 'large-index', name: 'Large index', art: { extension: 'svg' }, credit: KENNARD },
   {
