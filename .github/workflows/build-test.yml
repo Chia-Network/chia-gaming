@@ -278,12 +278,16 @@ jobs:
         run: |
           rustup component add llvm-tools-preview
           export RUSTFLAGS="-Cinstrument-coverage"
-          export LLVM_PROFILE_FILE=$(pwd)/target/rust-%p-%m.profraw
-          export CARGO_TARGET_DIR=$(pwd)/target
-          # target/ may be restored from cache; never let stale profiles into the report.
-          find target -name '*.profraw' -delete
+          # Profiles go to a fresh directory outside target/, so the Rust cache
+          # never stores them and grcov reads only this run's. target/ itself
+          # may not exist yet (cache miss with restored Rue outputs).
+          profile_dir=$PWD/coverage-profiles
+          rm -rf "$profile_dir"
+          mkdir -p "$profile_dir"
+          export LLVM_PROFILE_FILE=$profile_dir/rust-%p-%m.profraw
+          export CARGO_TARGET_DIR=$PWD/target
           cargo test --locked --lib --features sim-tests,sim-server -- --nocapture
-          grcov . --binary-path target -s . --branch --ignore-not-existing --ignore='*/.cargo/*' --ignore='*/tests/*' -o rust_cov.info
+          grcov "$profile_dir" --binary-path target -s . --branch --ignore-not-existing --ignore='*/.cargo/*' --ignore='*/tests/*' -o rust_cov.info
           python3 -c 'with open("rust_cov.info") as f: lines = [l for l in f if not (l.startswith("DA:") and int(l.split(",")[1].strip()) >= 2**63)]; open("lcov.info", "w").writelines(lines)'
       - name: Save Rust build cache
         if: github.ref == 'refs/heads/main' && steps.rust-cache.outputs.cache-hit != 'true'
