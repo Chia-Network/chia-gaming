@@ -1,3 +1,4 @@
+import { recentLogText } from '../../services/log';
 import { protocolIdForCatalog } from '../gameIdentities';
 import type { WalletOfferCompletion, WalletOfferProvider } from '../../types/ChiaGaming';
 import { observeWasmEvents } from './session_execution.harness';
@@ -520,6 +521,9 @@ it.each(['channel spend', 'on-chain game move'])(
       assert.equal(storageRepository.feeAttachments()[0]?.submissionId, feeSubmissionIds[0]);
 
       if (gameId) {
+        expect(recentLogText()).toContain(
+          `[blockchain-poller] broadcast source=submitTransaction observed_height=${poller.getPeak()}`,
+        );
         const coins = controller.getCoinsOfInterest().filter((coin) => coin.game_id === gameId);
         const input = coins.find(({ label }) => label.endsWith(' (input)'));
         const output = coins.find(({ label }) => label.startsWith('Expected output from '));
@@ -551,6 +555,9 @@ it.each(['channel spend', 'on-chain game move'])(
               spent_height: record.spentBlockIndex,
             },
           ]);
+          expect(recentLogText()).toContain(
+            `coin spend observed coin=${watched.coin_string} created_height=${record.confirmedBlockIndex} spent_height=${record.spentBlockIndex} observed_height=${height}`,
+          );
           assert.deepEqual(
             controller.getCoinsOfInterest().filter((coin) => coin.game_id === gameId),
             coins,

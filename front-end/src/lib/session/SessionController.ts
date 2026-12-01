@@ -1902,6 +1902,15 @@ export class SessionController implements PollingGameSession, ReliableCommitCoor
       throw new Error('deliverCoinStates called without cradle');
     }
     const result = this.cradle.report_coin_states(peak, records);
+    for (const event of result.events) {
+      if ('CoinSolutionRequest' in event) {
+        const coin = event.CoinSolutionRequest;
+        const record = records.find((record) => record.coin === coin);
+        log(
+          `[wasm] coin spend observed coin=${coin} created_height=${record?.created_height ?? 'unknown'} spent_height=${record?.spent_height ?? 'unknown'} observed_height=${peak}`,
+        );
+      }
+    }
     this.processResultNow(result);
     this.retryPendingCoinSolutionDeliveries();
   }

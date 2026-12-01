@@ -578,7 +578,7 @@ export const sageRpc = {
       limit,
     }),
   signCoinSpends: (coinSpends: SageCoinSpend[], options?: RpcQueueOptions) =>
-    request<string>(SageMethod.SignCoinSpends, { coinSpends, partialSign: false }, options),
+    request<string | null>(SageMethod.SignCoinSpends, { coinSpends, partialSign: false }, options),
   /** Mempool inclusion status: 1 success, 2 pending, 3 failed (or no peer answered). */
   sendTransaction: (spendBundle: { coin_spends: SageCoinSpend[]; aggregated_signature: string }) =>
     request<{ status: bigint; error: string | null }>(SageMethod.SendTransaction, {

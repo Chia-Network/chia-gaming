@@ -385,7 +385,10 @@ export class SubmissionPump {
             }
             const blob = spend_bundle_to_clvm(finalized.protocol_bundle);
             const appliedFee = BigInt(finalized.applied_fee);
-            log(`[wasm] submitTransaction blobLen=${blob.length}`);
+            const inputs = finalized.protocol_bundle.spends.map(({ coin }) => coin).join(',');
+            log(
+              `[wasm] submitTransaction id=${submission.id} inputs=[${inputs}] blobLen=${blob.length}`,
+            );
             if (finalized.warning) this.ports.reportWarning(finalized.warning);
             const send = () =>
               activeBlockchain.rpc.spend(
