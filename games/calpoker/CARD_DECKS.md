@@ -11,7 +11,7 @@ terms to changed art, so those are not included.
 | --- | --- | --- |
 | [Adrian Kennard](https://www.me.uk/cards/) | CC0 | Shipped as Traditional and Large index |
 | [Kenney Playing Cards](https://opengameart.org/content/playing-cards-pack) | CC0 | Shipped as Pixel |
-| [Aussiesim at game-icons.net](https://game-icons.net) | CC BY 3.0 | Shipped as Bold |
+| [Aussiesim at game-icons.net](https://github.com/game-icons/icons/tree/master/aussiesim) | CC BY 3.0 | Shipped as Bold |
 | [English pattern, Dmitry Fomin](https://commons.wikimedia.org/wiki/Category:SVG_English_pattern_playing_cards) | CC0 on the two files checked | Good candidate. Wikimedia rate-limited the download |
 | [Classic 4-Color, Heratexx](https://opengameart.org/comment/112049) | CC0 | Not shipped, looks derived from Kennard's |
 | [@letele/playing-cards](https://unpkg.com/@letele/playing-cards@0.1.0/README.md) | CC0 | Not shipped, Kennard's art as React components |
