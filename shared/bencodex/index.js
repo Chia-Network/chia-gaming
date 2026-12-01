@@ -74,9 +74,7 @@ function encode(value) {
     return concat([ascii('l'), ...value.map((item) => encode(item)), ascii('e')]);
   }
   if (value instanceof Map || isPlainObject(value)) {
-    const entries = value instanceof Map
-      ? [...value.entries()]
-      : Object.entries(value);
+    const entries = value instanceof Map ? [...value.entries()] : Object.entries(value);
     const encodedEntries = entries.map(([key, item]) => {
       const sortKey = keySortValue(key);
       return { sortKey, value: encode(item) };
@@ -146,16 +144,19 @@ class Decoder {
     }
     if (this.eof()) throw new BencodexError("missing ':' in byte string");
     const raw = textDecoder.decode(this.input.slice(start, this.offset));
-    if (raw.length > 1 && raw.startsWith('0')) throw new BencodexError('invalid byte string length');
+    if (raw.length > 1 && raw.startsWith('0'))
+      throw new BencodexError('invalid byte string length');
     this.offset++;
     const len = Number(raw);
-    if (!Number.isSafeInteger(len) || len < 0) throw new BencodexError('invalid byte string length');
+    if (!Number.isSafeInteger(len) || len < 0)
+      throw new BencodexError('invalid byte string length');
     return len;
   }
 
   readBytes(prefixAlreadyRead = false) {
     const len = this.readLength(prefixAlreadyRead);
-    if (this.input.byteLength < this.offset + len) throw new BencodexError('unexpected end of byte string');
+    if (this.input.byteLength < this.offset + len)
+      throw new BencodexError('unexpected end of byte string');
     const out = this.input.slice(this.offset, this.offset + len);
     this.offset += len;
     return out;

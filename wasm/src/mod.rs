@@ -263,10 +263,16 @@ mod gaming_wasm {
         fn rejects_negative_and_out_of_range_session_timeouts() {
             for name in ["channel_timeout", "unroll_timeout"] {
                 for value in [-1, 0, 2, 31] {
-                    assert!(parse_session_timeout(value, name).is_err(), "{name}={value}");
+                    assert!(
+                        parse_session_timeout(value, name).is_err(),
+                        "{name}={value}"
+                    );
                 }
                 for value in [3, 30] {
-                    assert_eq!(parse_session_timeout(value, name).unwrap().to_u64(), value as u64);
+                    assert_eq!(
+                        parse_session_timeout(value, name).unwrap().to_u64(),
+                        value as u64
+                    );
                 }
             }
         }

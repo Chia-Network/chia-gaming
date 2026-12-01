@@ -44,9 +44,7 @@ export function formatKrunkHandLog(
   return lines;
 }
 
-export function krunkGameSlots(
-  handState: KrunkHandState,
-): {
+export function krunkGameSlots(handState: KrunkHandState): {
   aliceMemberIndex: number;
   bobMemberIndex: number;
   aliceActive: boolean;
@@ -463,18 +461,13 @@ function boardClass(active: boolean): string {
   }`;
 }
 
-const Krunk: React.FC<KrunkProps> = ({
-  view,
-  onGameLog,
-}) => {
+const Krunk: React.FC<KrunkProps> = ({ view, onGameLog }) => {
   const interactive = !view.frozen;
   const handState = view.hand.getState();
   const { aliceMemberIndex, bobMemberIndex } = krunkGameSlots(handState);
   const betSize = handState.perPlayerStake * 2n;
-  const aliceInHand =
-    handState.members[aliceMemberIndex].handler !== KrunkHandler.Terminal;
-  const bobInHand =
-    handState.members[bobMemberIndex].handler !== KrunkHandler.Terminal;
+  const aliceInHand = handState.members[aliceMemberIndex].handler !== KrunkHandler.Terminal;
+  const bobInHand = handState.members[bobMemberIndex].handler !== KrunkHandler.Terminal;
   const aliceInteractive = interactive && aliceInHand;
 
   const aliceHand = useKrunkHand(view, aliceMemberIndex);

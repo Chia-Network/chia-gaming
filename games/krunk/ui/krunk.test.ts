@@ -75,7 +75,10 @@ describe('krunkTurn', () => {
     secretWord: 'CRANE',
   };
   const bob = initialKrunkGameState('bob');
-  const guess = { word: 'SLATE', clue: [0n, 0n, 2n, 0n, 2n] as KrunkGameState['guesses'][number]['clue'] };
+  const guess = {
+    word: 'SLATE',
+    clue: [0n, 0n, 2n, 0n, 2n] as KrunkGameState['guesses'][number]['clue'],
+  };
 
   it.each([
     ['picking a word', initialKrunkGameState('alice'), bob, 'yours', 'Your go: pick a secret word'],
