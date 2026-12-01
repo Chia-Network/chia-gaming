@@ -420,7 +420,7 @@ it(
 );
 
 it.each(['channel spend', 'on-chain game move'])(
-  'keeps one fee approval for %s when a fresh snapshot arrives during wallet approval',
+  'does not repeat the fee approval or broadcast for %s across fresh snapshots',
   async (transactionKind) => {
     const poller = await startSimulator(['cafe00016', 'dead00016']);
     if (!poller) return;
@@ -473,6 +473,7 @@ it.each(['channel spend', 'on-chain game move'])(
     controller.getFee = () => 10n;
     const originalBegin = fakeBlockchainInfo.beginWalletOffer;
     const originalCancel = fakeBlockchainInfo.beginWalletOfferCancellation;
+    const originalSpend = fakeBlockchainInfo.spend;
     let enteredApproval!: () => void;
     let approve!: () => void;
     const approvalStarted = new Promise<void>((resolve) => {
@@ -481,6 +482,15 @@ it.each(['channel spend', 'on-chain game move'])(
     const approval = new Promise<void>((resolve) => {
       approve = resolve;
     });
+    let enteredBroadcast!: () => void;
+    let finishBroadcast!: () => void;
+    const broadcastStarted = new Promise<void>((resolve) => {
+      enteredBroadcast = resolve;
+    });
+    const broadcast = new Promise<void>((resolve) => {
+      finishBroadcast = resolve;
+    });
+    let broadcasts = 0;
     let creations = 0;
     const feeSubmissionIds: string[] = [];
     let cancellations = 0;
@@ -497,15 +507,31 @@ it.each(['channel spend', 'on-chain game move'])(
       cancellations += 1;
       return originalCancel.apply(fakeBlockchainInfo, args);
     };
+    fakeBlockchainInfo.spend = async (...args) => {
+      if (++broadcasts !== 1) return originalSpend.apply(fakeBlockchainInfo, args);
+      enteredBroadcast();
+      await broadcast;
+      const result = await originalSpend.apply(fakeBlockchainInfo, args);
+      assert.equal(result.status, 'acknowledged');
+      return { status: 'provisional', detail: 'PENDING' };
+    };
     try {
       if (gameId) controller.makeMove(gameId, null);
       else assert.equal(controller.goOnChain(), true);
       await approvalStarted;
       await controller.reportChainSnapshotReady(poller.getPeak());
       approve();
+      await broadcastStarted;
+      await controller.reportChainSnapshotReady(poller.getPeak());
+      finishBroadcast();
       await flushWrapperDrain(adapters);
       await controller.reportChainSnapshotReady(poller.getPeak());
       await flushWrapperDrain(adapters);
+      assert.equal(
+        broadcasts,
+        1,
+        'neither an in-flight nor a pending broadcast should be replayed',
+      );
       assert.equal(
         creations,
         1,
@@ -568,6 +594,7 @@ it.each(['channel spend', 'on-chain game move'])(
       }
     } finally {
       approve();
+      finishBroadcast();
       for (const adapter of adapters) {
         if (adapter.blob) poller.detachGameSession(adapter.blob);
       }
@@ -575,6 +602,7 @@ it.each(['channel spend', 'on-chain game move'])(
       for (const adapter of adapters) adapter.blob?.cleanup();
       fakeBlockchainInfo.beginWalletOffer = originalBegin;
       fakeBlockchainInfo.beginWalletOfferCancellation = originalCancel;
+      fakeBlockchainInfo.spend = originalSpend;
     }
   },
   LONG_WASM_TEST_TIMEOUT,
