@@ -13,17 +13,21 @@ export function CardDeckPicker({ deck, choice }: { deck: CardDeck; choice: CardD
     <div className="flex items-center gap-1 text-xs text-canvas-text">
       <label className="flex items-center gap-1">
         Deck
-        <select
-          className="rounded-md border border-canvas-border bg-canvas-bg px-2 py-0.5 text-canvas-text-contrast"
-          value={deck.id}
-          onChange={(event) => choice.choose(event.target.value)}
-        >
-          {CARD_DECKS.map(({ id, name }) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
-        </select>
+        {/* Styled like the Rules? button beside it, with a chevron of its own. */}
+        <span className="relative flex items-center">
+          <select
+            className="appearance-none rounded border border-canvas-line bg-canvas-bg-subtle py-0.5 pr-6 pl-2 text-xs text-canvas-text-contrast hover:bg-canvas-bg-hover"
+            value={deck.id}
+            onChange={(event) => choice.choose(event.target.value)}
+          >
+            {CARD_DECKS.map(({ id, name }) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
+          <ChevronIcon />
+        </span>
       </label>
       {deck.credit && <CreditInfo deckName={deck.name} credit={deck.credit} />}
     </div>
@@ -117,6 +121,23 @@ function InfoIcon() {
       <circle cx="12" cy="12" r="10" />
       <path d="M12 16v-4" />
       <path d="M12 8h.01" />
+    </svg>
+  );
+}
+
+function ChevronIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      className="pointer-events-none absolute right-1.5 size-3 text-canvas-text"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="m6 9 6 6 6-6" />
     </svg>
   );
 }
