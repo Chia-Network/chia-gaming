@@ -45,8 +45,6 @@ export function CardDeckFooter({
   );
 }
 
-type Credit = CardDeckCredit;
-
 /**
  * Opens on hover with a mouse, and stays open once clicked. Taps and the
  * keyboard toggle it. Only a click or key press moves focus into the card or
@@ -58,7 +56,7 @@ function CreditInfo({
   inert,
 }: {
   deckName: string;
-  credit: Credit;
+  credit: CardDeckCredit;
   inert: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -117,7 +115,7 @@ function CreditInfo({
   );
 }
 
-export function DeckCredit({ credit }: { credit: Credit }) {
+export function DeckCredit({ credit }: { credit: CardDeckCredit }) {
   return (
     <>
       Cards by{' '}
