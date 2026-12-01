@@ -7,15 +7,9 @@ import {
 } from './serialize';
 import { spacepokerRules } from './rules';
 import { formatSpacepokerMojos } from './formatting';
-import {
-  spacepokerProposalParameters,
-  type SpacepokerFactoryParameters,
-} from './unitSize';
+import { spacepokerProposalParameters, type SpacepokerFactoryParameters } from './unitSize';
 
-export {
-  reduceSpacepokerFeatureState,
-  reduceSpacepokerSettlementState,
-} from './serialize';
+export { reduceSpacepokerFeatureState, reduceSpacepokerSettlementState } from './serialize';
 
 const registration: GamePackageRegistration<
   SpacepokerHandState,

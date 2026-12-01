@@ -48,11 +48,28 @@ export function AmountInput(props: {
       <div className="flex flex-wrap items-center justify-center gap-2">
         <span className="text-xs text-canvas-text">{props.label}</span>
         <div className="flex rounded-md border border-canvas-border overflow-hidden text-xs">
-          <button type="button" onClick={() => selectUnit('mojo')} className={`px-2 py-0.5 transition-colors ${unit === 'mojo' ? 'bg-canvas-bg-active font-semibold' : 'hover:bg-canvas-bg-hover'}`}>mojo</button>
-          <button type="button" onClick={() => selectUnit('xch')} className={`px-2 py-0.5 transition-colors border-l border-canvas-border ${unit === 'xch' ? 'bg-canvas-bg-active font-semibold' : 'hover:bg-canvas-bg-hover'}`}>XCH</button>
+          <button
+            type="button"
+            onClick={() => selectUnit('mojo')}
+            className={`px-2 py-0.5 transition-colors ${unit === 'mojo' ? 'bg-canvas-bg-active font-semibold' : 'hover:bg-canvas-bg-hover'}`}
+          >
+            mojo
+          </button>
+          <button
+            type="button"
+            onClick={() => selectUnit('xch')}
+            className={`px-2 py-0.5 transition-colors border-l border-canvas-border ${unit === 'xch' ? 'bg-canvas-bg-active font-semibold' : 'hover:bg-canvas-bg-hover'}`}
+          >
+            XCH
+          </button>
         </div>
       </div>
-      <input type="text" inputMode={unit === 'xch' ? 'decimal' : 'numeric'} value={raw} disabled={props.disabled} onKeyDown={props.onKeyDown}
+      <input
+        type="text"
+        inputMode={unit === 'xch' ? 'decimal' : 'numeric'}
+        value={raw}
+        disabled={props.disabled}
+        onKeyDown={props.onKeyDown}
         onChange={(event) => {
           setRaw(event.target.value);
           const next = parse(event.target.value, unit);
@@ -63,16 +80,27 @@ export function AmountInput(props: {
         }}
         className={`w-full rounded border px-2 py-1 text-center text-sm bg-canvas-bg-subtle text-canvas-text-contrast outline-none ${!valid && raw.trim() !== '' ? 'border-alert-solid' : 'border-canvas-line'}`}
       />
-      {exceeds && <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-alert-text">
-        <span>{props.exceedsLabel}</span>
-        {props.onUseMax && <button type="button" className="underline font-medium hover:text-alert-text-contrast transition-colors" onClick={() => {
-          const max = props.maxMojos!;
-          external.current = max;
-          setRaw(unit === 'xch' ? toXch(max) : max.toString());
-          props.onChange(max);
-          props.onUseMax?.();
-        }}>Use max ({unit === 'xch' ? `${toXch(props.maxMojos!)} XCH` : `${props.maxMojos} mojos`})</button>}
-      </div>}
+      {exceeds && (
+        <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-alert-text">
+          <span>{props.exceedsLabel}</span>
+          {props.onUseMax && (
+            <button
+              type="button"
+              className="underline font-medium hover:text-alert-text-contrast transition-colors"
+              onClick={() => {
+                const max = props.maxMojos!;
+                external.current = max;
+                setRaw(unit === 'xch' ? toXch(max) : max.toString());
+                props.onChange(max);
+                props.onUseMax?.();
+              }}
+            >
+              Use max (
+              {unit === 'xch' ? `${toXch(props.maxMojos!)} XCH` : `${props.maxMojos} mojos`})
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

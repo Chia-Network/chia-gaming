@@ -8,6 +8,7 @@ import {
   type BencodexKey,
   type BencodexValue,
 } from 'chia-gaming-bencodex';
+import protocolConstants from 'chia-gaming-protocol-constants';
 import type { BusyReason, HubPresence } from '../lib/hubPresence';
 import { log } from './log';
 
@@ -57,7 +58,7 @@ type HubOutboundEnvelope =
   | { type: 'keepalive' };
 
 const WIRE_ID_BYTES = 16;
-const MAX_ALIAS_BYTES = 128;
+const MAX_ALIAS_BYTES = protocolConstants.aliasBytes.max;
 
 function requireBytes(
   map: Map<BencodexKey, BencodexValue>,
@@ -220,7 +221,7 @@ export class HubConnection {
   private keepaliveTimer: ReturnType<typeof setInterval> | null = null;
   // Monotonic backoff: stay out of Firefox's failure queue during cutovers.
   private static readonly RECONNECT_DELAYS = [5000, 10000, 20000, 30000, 60000];
-  // See FakeBlockchainInterface: Firefox can delay WS opens for many seconds
+  // Firefox can delay WebSocket opens for many seconds
   // after failures; aborting early makes the next attempt slower.
   private static readonly CONNECT_TIMEOUT_MS = 30_000;
   static readonly MAX_RECONNECT_ATTEMPTS = 18;

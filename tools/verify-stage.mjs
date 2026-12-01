@@ -12,30 +12,30 @@
 // (images/, clsp/*.hex) is not referenced by index.html and is instead floor-
 // checked by front-end/scripts/assemble-bundle.mjs.
 
-import { readFileSync, existsSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { readFileSync, existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 
 const stage = process.argv[2];
 if (!stage) {
-  console.error("verify-stage: usage: node tools/verify-stage.mjs <stage-dir>");
+  console.error('verify-stage: usage: node tools/verify-stage.mjs <stage-dir>');
   process.exit(2);
 }
 const STAGE = resolve(stage);
 
-const indexHtml = join(STAGE, "index.html");
+const indexHtml = join(STAGE, 'index.html');
 if (!existsSync(indexHtml)) {
   console.error(`verify-stage: missing index.html in ${STAGE}`);
   process.exit(1);
 }
 
-const metaPath = join(STAGE, "build-meta.json");
+const metaPath = join(STAGE, 'build-meta.json');
 if (!existsSync(metaPath)) {
   console.error(`verify-stage: missing build-meta.json in ${STAGE}`);
   process.exit(1);
 }
-const basePath = JSON.parse(readFileSync(metaPath, "utf8")).basePath || "/";
+const basePath = JSON.parse(readFileSync(metaPath, 'utf8')).basePath || '/';
 
-const html = readFileSync(indexHtml, "utf8");
+const html = readFileSync(indexHtml, 'utf8');
 
 // Extract quoted strings that look like asset references (have a known
 // extension). Covers href/src attributes as well as JS string literals.
@@ -45,18 +45,18 @@ for (const m of html.matchAll(ASSET_RE)) {
   refs.add(m[1]);
 }
 
-const stripBase = (p) => p.replace(/^\/+/, "");
+const stripBase = (p) => p.replace(/^\/+/, '');
 const missing = [];
 
 for (const ref of refs) {
-  if (/^[a-z]+:\/\//i.test(ref) || ref.startsWith("data:")) {
+  if (/^[a-z]+:\/\//i.test(ref) || ref.startsWith('data:')) {
     continue; // external / inline; not our file
   }
   let filePath;
-  if (ref.startsWith("/") || ref === "build-meta.json") {
+  if (ref.startsWith('/') || ref === 'build-meta.json') {
     filePath = join(STAGE, stripBase(ref));
   } else {
-    const rel = ref.replace(/^\.\//, "");
+    const rel = ref.replace(/^\.\//, '');
     filePath = join(STAGE, stripBase(basePath), rel);
   }
   if (!existsSync(filePath)) {
@@ -66,7 +66,7 @@ for (const ref of refs) {
 
 if (missing.length) {
   console.error(
-    `verify-stage: ${STAGE} references files that are not present:\n  - ${missing.join("\n  - ")}`,
+    `verify-stage: ${STAGE} references files that are not present:\n  - ${missing.join('\n  - ')}`,
   );
   process.exit(1);
 }

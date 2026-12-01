@@ -1,7 +1,4 @@
-import {
-  type GamePackageRegistration,
-  type ProposalParameterCodec,
-} from '../../host';
+import { type GamePackageRegistration, type ProposalParameterCodec } from '../../host';
 import {
   createKrunkHand,
   restoreKrunkHand,
@@ -24,11 +21,7 @@ export function isValidKrunkStake(stake: bigint): boolean {
   return stake > 0n && stake % 100n === 0n;
 }
 
-const registration: GamePackageRegistration<
-  KrunkHandState,
-  KrunkHand,
-  KrunkFactoryParameters
-> = {
+const registration: GamePackageRegistration<KrunkHandState, KrunkHand, KrunkFactoryParameters> = {
   displayName: 'Krunk',
   rules: krunkRules,
   createHand: createKrunkHand,
