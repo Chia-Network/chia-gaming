@@ -1,12 +1,12 @@
 import React, { Component, Suspense } from 'react';
 import type { ErrorInfo, ReactNode } from 'react';
 
-import type { FrozenGameMountOptions } from '../lib/gameMountRegistry';
+import type { CardDeckPreferences, FrozenGameMountOptions } from '../lib/gameMountRegistry';
 import type { SessionModel } from '../lib/session/model';
 import { selectFinishedSessionDisplay } from '../lib/session/finishedSessionDisplay';
 import { renderFrozenGameMount } from '../lib/gameMountRegistry';
 
-export interface FinishedSessionGameViewProps {
+export interface FinishedSessionGameViewProps extends CardDeckPreferences {
   model: SessionModel;
   myName?: string;
   opponentName?: string;
@@ -109,6 +109,8 @@ const FinishedSessionGameView: React.FC<FinishedSessionGameViewProps> = ({
   model,
   myName,
   opponentName,
+  cardDecks,
+  chooseCardDeck,
 }) => {
   const display = selectFinishedSessionDisplay(model);
   const handState = model.game.handState;
@@ -137,6 +139,8 @@ const FinishedSessionGameView: React.FC<FinishedSessionGameViewProps> = ({
             options={{
               myName,
               opponentName,
+              cardDecks,
+              chooseCardDeck,
             }}
           />
         </Suspense>

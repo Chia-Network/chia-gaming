@@ -1,14 +1,45 @@
 import { cloneElement, type ReactElement } from 'react';
-import { type GameHandState, type GameMountNames, type GameMountView } from '@games/host';
-import { isCatalogGameType, packageFor, restoreRegisteredGameHand } from './gameRegistry';
+import {
+  type CardDeckChoice,
+  type GameHandState,
+  type GameMountNames,
+  type GameMountView,
+} from '@games/host';
+import {
+  isCatalogGameType,
+  packageFor,
+  restoreRegisteredGameHand,
+  type CatalogGameType,
+} from './gameRegistry';
 import type { UseGameSessionResult } from '../hooks/useGameSession';
 import type { SessionModel } from './session/model';
 
-export type FrozenGameMountOptions = GameMountNames;
+/** The saved card deck preference: one deck id per game, and how to change one. */
+export interface CardDeckPreferences {
+  readonly cardDecks: Readonly<Record<string, string>>;
+  chooseCardDeck(gameType: string, deck: string): void;
+}
+
+export type FrozenGameMountOptions = GameMountNames & CardDeckPreferences;
+
+/** Only games that declare decks get one, so other games keep their own cards. */
+function cardDeckFor(
+  gameType: CatalogGameType,
+  decks: CardDeckPreferences,
+): { cardDeck?: CardDeckChoice } {
+  if (!packageFor(gameType).cardDeckIds) return {};
+  return {
+    cardDeck: {
+      id: decks.cardDecks[gameType],
+      choose: (id) => decks.chooseCardDeck(gameType, id),
+    },
+  };
+}
 
 export function renderLiveGameMount(
   session: UseGameSessionResult,
   names: GameMountNames,
+  decks: CardDeckPreferences,
 ): ReactElement {
   const gameType = session.gameSpecificView.gameType;
   if (!isCatalogGameType(gameType)) throw new Error(`Unsupported game mount: ${gameType}`);
@@ -18,6 +49,7 @@ export function renderLiveGameMount(
   const common = {
     hand: session.handSource.hand,
     ...names,
+    ...cardDeckFor(gameType, decks),
   };
   const view: GameMountView<GameHandState<unknown>> = session.handSource.frozen
     ? { ...common, frozen: true }
@@ -45,6 +77,7 @@ export function renderFrozenGameMount(
     hand,
     myName: options.myName,
     opponentName: options.opponentName,
+    ...cardDeckFor(gameType, options),
   };
   return cloneElement(packageFor(gameType).render(view), {
     key: model.game.handKey,

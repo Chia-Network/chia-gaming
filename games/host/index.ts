@@ -133,6 +133,20 @@ export interface GameMountNames {
 
 interface GameMountViewBase<THand extends GameHandState<unknown>> extends GameMountNames {
   hand: THand;
+  /** Present exactly for packages that declare `cardDeckIds`. */
+  cardDeck?: CardDeckChoice;
+}
+
+/**
+ * The player's card deck for this game. The host saves it as a per-game
+ * preference that lasts across hands and sessions; the game draws the cards and
+ * offers the picker.
+ */
+export interface CardDeckChoice {
+  /** One of the package's `cardDeckIds`, or undefined until the player picks one. */
+  readonly id: string | undefined;
+  /** Saves `id` for this game. Throws unless it is one of the package's `cardDeckIds`. */
+  choose(id: string): void;
 }
 
 export type GameMountView<THand extends GameHandState<unknown>> =
@@ -162,6 +176,11 @@ export interface GamePackageRegistration<
   TParams = unknown,
 > {
   readonly displayName: string;
+  /**
+   * Ids of the card decks the player can choose between. The host saves the
+   * choice for this game only and passes it to the mount as `cardDeck`.
+   */
+  readonly cardDeckIds?: readonly [string, ...string[]];
   createHand(init: GameHandInitialization): THand;
   restoreHand(savedState: unknown): THand;
   readonly proposalParameters: ProposalParameterCodec<TParams>;

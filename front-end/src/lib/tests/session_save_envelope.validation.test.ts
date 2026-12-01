@@ -318,6 +318,31 @@ describe('DurableApplicationState strict validation', () => {
     expectWholeRootRejection(mutate);
   });
 
+  it('keeps a saved card deck that its game declares', () => {
+    const source = completeAggregate();
+    expect(source.preferences).not.toHaveProperty('cardDecks');
+    expect(decodeDurableApplicationState(source).save.preferences.cardDecks).toBeUndefined();
+    const state: any = structuredClone(source);
+    state.preferences.cardDecks = { calpoker: 'pixel' };
+    expect(decodeDurableApplicationState(state).save.preferences.cardDecks).toEqual({
+      calpoker: 'pixel',
+    });
+  });
+
+  it.each([
+    ['a list', ['pixel']],
+    ['a non-string deck', { calpoker: 7 }],
+    ['an oversized deck id', { calpoker: 'x'.repeat(65) }],
+    ['an empty deck id', { calpoker: '' }],
+    ['a deck id that is not a slug', { calpoker: 'pixel deck' }],
+    ['a game type that is not a slug', { 'cal poker': 'pixel' }],
+    ['a deck for a game without decks', { calpoker: 'pixel', spacepoker: 'pixel' }],
+    ['a deck for an unknown game', { 'not-a-game': 'pixel' }],
+    ['a deck the game no longer ships', { calpoker: 'removed-deck' }],
+  ])('rejects card decks given as %s', (_label, cardDecks) => {
+    expectWholeRootRejection((state) => (state.preferences.cardDecks = cardDecks));
+  });
+
   it('rejects an unknown terminal key at the whole-root boundary', () => {
     const terminal = baseSave({
       channelStatus: {

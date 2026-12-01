@@ -2,8 +2,10 @@ import React from 'react';
 
 import { CalpokerRules } from './CalpokerRules';
 import { CaliforniaPoker } from './components';
+import { CardDeckPicker } from './CardDeckPicker';
+import { cardDeck as deckFor, CardDeckProvider } from './decks';
 import { CalpokerDisplaySnapshotView, CalpokerOutcomeView } from './types/CaliforniapokerProps';
-import type { SettlementOutcome } from '../../host';
+import type { CardDeckChoice, SettlementOutcome } from '../../host';
 import type { CalpokerError } from './serialize';
 
 export interface CalpokerProps {
@@ -24,6 +26,7 @@ export interface CalpokerProps {
   terminalOutcome?: SettlementOutcome | null;
   frozen?: boolean;
   error: CalpokerError | null;
+  cardDeck: CardDeckChoice;
 }
 
 const Calpoker: React.FC<CalpokerProps> = ({
@@ -44,35 +47,41 @@ const Calpoker: React.FC<CalpokerProps> = ({
   terminalOutcome,
   frozen = false,
   error,
+  cardDeck,
 }) => {
+  const deck = deckFor(cardDeck.id);
   return (
-    <div className="relative flex h-full w-full min-h-0 flex-col">
-      {/* Game area — isolated so card z-indexes stay below the rules */}
-      <div className="isolate flex-1 min-h-0 flex flex-col">
-        <CaliforniaPoker
-          playerNumber={playerNumber}
-          moveNumber={moveNumber}
-          playerHand={playerHand}
-          opponentHand={opponentHand}
-          cardSelections={cardSelections}
-          setCardSelections={setCardSelections}
-          setHandOrder={setHandOrder}
-          handleMakeMove={handleMakeMove}
-          outcome={outcome}
-          onGameLog={onGameLog}
-          onSnapshotChange={onSnapshotChange}
-          initialSnapshot={initialSnapshot}
-          myName={myName}
-          opponentName={opponentName}
-          terminalOutcome={terminalOutcome}
-          frozen={frozen}
-          error={error}
-        />
+    <CardDeckProvider value={deck}>
+      <div className="relative flex h-full w-full min-h-0 flex-col">
+        {/* Game controls, above the game area so their popovers cover the cards */}
+        <div className="relative z-10 flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
+          <CardDeckPicker deck={deck} choice={cardDeck} />
+          <CalpokerRules />
+        </div>
+        {/* Game area — isolated so card z-indexes stay below the controls */}
+        <div className="isolate flex-1 min-h-0 flex flex-col">
+          <CaliforniaPoker
+            playerNumber={playerNumber}
+            moveNumber={moveNumber}
+            playerHand={playerHand}
+            opponentHand={opponentHand}
+            cardSelections={cardSelections}
+            setCardSelections={setCardSelections}
+            setHandOrder={setHandOrder}
+            handleMakeMove={handleMakeMove}
+            outcome={outcome}
+            onGameLog={onGameLog}
+            onSnapshotChange={onSnapshotChange}
+            initialSnapshot={initialSnapshot}
+            myName={myName}
+            opponentName={opponentName}
+            terminalOutcome={terminalOutcome}
+            frozen={frozen}
+            error={error}
+          />
+        </div>
       </div>
-      <div className="absolute right-0 top-0 z-10">
-        <CalpokerRules />
-      </div>
-    </div>
+    </CardDeckProvider>
   );
 };
 

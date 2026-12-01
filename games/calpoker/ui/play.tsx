@@ -69,6 +69,9 @@ export function CalpokerLiveMount(props: CalpokerLiveMountProps) {
     [view, state.perPlayerStake],
   );
 
+  const { cardDeck } = view;
+  if (!cardDeck) throw new Error('California Poker declares card decks, so its view needs one');
+
   return (
     <Calpoker
       outcome={outcomeView(hand.outcome)}
@@ -95,6 +98,7 @@ export function CalpokerLiveMount(props: CalpokerLiveMountProps) {
       terminalOutcome={hand.terminalOutcome}
       frozen={view.frozen}
       error={null}
+      cardDeck={cardDeck}
     />
   );
 }

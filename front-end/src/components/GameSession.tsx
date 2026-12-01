@@ -12,7 +12,7 @@ import {
 import type { TerminalSessionPresentation } from '../hooks/sessionView';
 import { useCopyToClipboard } from '../hooks/useCopyToClipboard';
 import { QueuedNotification, useGameSession } from '../hooks/useGameSession';
-import { renderLiveGameMount } from '../lib/gameMountRegistry';
+import { renderLiveGameMount, type CardDeckPreferences } from '../lib/gameMountRegistry';
 import { channelSetupCoverCopy, showChannelSetupChallenge } from '../lib/session/acceptLifecycle';
 import {
   PRE_ACTIVE_CHANNEL_STATES,
@@ -530,7 +530,7 @@ export function BetweenHandOverlay({
   );
 }
 
-export interface GameSessionProps {
+export interface GameSessionProps extends CardDeckPreferences {
   params: import('../types/ChiaGaming').GameSessionParams;
   presentation: import('../lib/session/sessionFrontend').SessionPresentation;
   sessionFrontend: Pick<SessionFrontend, 'dispatch' | 'game'>;
@@ -547,6 +547,8 @@ const GameSession: React.FC<GameSessionProps> = ({
   suppressPhaseReporting,
   terminalPresentation,
   showTransitionSurface = false,
+  cardDecks,
+  chooseCardDeck,
 }) => {
   const session = useGameSession(
     params,
@@ -637,10 +639,14 @@ const GameSession: React.FC<GameSessionProps> = ({
                   </div>
                 }
               >
-                {renderLiveGameMount(session, {
-                  myName: terminalPresentation?.myName ?? params.myAlias,
-                  opponentName: terminalPresentation?.opponentName ?? params.opponentAlias,
-                })}
+                {renderLiveGameMount(
+                  session,
+                  {
+                    myName: terminalPresentation?.myName ?? params.myAlias,
+                    opponentName: terminalPresentation?.opponentName ?? params.opponentAlias,
+                  },
+                  { cardDecks, chooseCardDeck },
+                )}
               </Suspense>
             </GameAreaErrorBoundary>
           )}

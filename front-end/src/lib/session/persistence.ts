@@ -22,6 +22,7 @@ import {
 import {
   decodePersistedGameState,
   isCatalogGameType,
+  offersCardDeck,
   restoreRegisteredGameHandState,
 } from '../gameRegistry';
 import { isSettlementOutcome, type SettlementOutcome } from '../settlement';
@@ -101,6 +102,7 @@ const IDENTITY_FIELDS = new Set(['playerId', 'sessionId', 'myHubPlayerId']);
 const PREFERENCE_FIELDS = new Set([
   'alias',
   'theme',
+  'cardDecks',
   'defaultFee',
   'feeUnit',
   'hubUrl',
@@ -209,6 +211,18 @@ function parseIdentity(value: unknown): SessionIdentitySave {
   };
 }
 
+/** Each entry must name a deck that its game declares. */
+function optionalCardDecks(value: unknown): Record<string, string> | undefined {
+  if (value === undefined) return undefined;
+  const fields = requireRecord(value, 'preferences.cardDecks');
+  for (const [gameType, deck] of Object.entries(fields)) {
+    if (!offersCardDeck(gameType, deck)) {
+      throw new Error('Garbled save: invalid preferences.cardDecks');
+    }
+  }
+  return { ...(fields as Record<string, string>) };
+}
+
 function parsePreferences(value: unknown): SessionPreferencesSave {
   const fields = requireRecord(value, 'preferences');
   requireExactKeys(fields, PREFERENCE_FIELDS, 'preferences');
@@ -247,6 +261,7 @@ function parsePreferences(value: unknown): SessionPreferencesSave {
   return {
     alias: optionalString(fields.alias, 'preferences.alias', true),
     theme,
+    cardDecks: optionalCardDecks(fields.cardDecks),
     defaultFee:
       fields.defaultFee === undefined
         ? undefined
