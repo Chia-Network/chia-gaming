@@ -4,6 +4,7 @@ import { readdirSync, readFileSync } from 'fs';
 import CardContent from '@games/calpoker/ui/components/components/CardContent';
 import { CARD_DECKS, cardArtUrl, cardDeck, CardDeckProvider } from '@games/calpoker/ui/decks';
 import { CardDeckFooter, DeckCredit } from '../../components/CardDeckFooter';
+import { isOpenableExternalLink } from '../../../../desktop/src/main/externalLinks';
 
 // @ts-expect-error Node.js globals are not included in the frontend configuration.
 const CARDS = `${__dirname}/../../../public/images/cards`;
@@ -50,6 +51,13 @@ describe('card decks', () => {
       act(() => renderer.unmount());
     }
   });
+
+  it.each(CARD_DECKS.flatMap(({ credit }) => (credit ? [credit.url, credit.licenseUrl] : [])))(
+    'lets the desktop app open the credit link %s',
+    (url) => {
+      expect(isOpenableExternalLink(url)).toBe(true);
+    },
+  );
 
   it.each([
     ['calpoker', true],
