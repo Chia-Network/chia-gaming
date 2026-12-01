@@ -1,9 +1,20 @@
 import { createContext, useContext } from 'react';
-import type { CardDeck as HostCardDeck, CardDeckCredit } from '../../host';
 
-export interface CardDeck extends HostCardDeck {
+export interface CardDeckCredit {
+  readonly artist: string;
+  readonly url: string;
+  readonly license: string;
+  readonly licenseUrl: string;
+  readonly changes?: string;
+}
+
+export interface CardDeck {
+  readonly id: string;
+  readonly name: string;
   /** Absent for the built-in deck, which is drawn with text. */
-  art?: { extension: 'svg' | 'png'; pixelated?: boolean };
+  readonly art?: { extension: 'svg' | 'png'; pixelated?: boolean };
+  /** Absent for the built-in deck. Shown behind the picker's info button. */
+  readonly credit?: CardDeckCredit;
 }
 
 const CC0: Pick<CardDeckCredit, 'license' | 'licenseUrl'> = {
@@ -47,9 +58,17 @@ export const CARD_DECKS: readonly [CardDeck, ...CardDeck[]] = [
   },
 ];
 
-/** A saved deck that no longer exists falls back to the built-in deck. */
+export const CARD_DECK_IDS = CARD_DECKS.map(({ id }) => id) as [string, ...string[]];
+
+/**
+ * The built-in deck until the player picks one. The host only saves ids from
+ * `CARD_DECK_IDS`, so any other id is a bug.
+ */
 export function cardDeck(id: string | undefined): CardDeck {
-  return CARD_DECKS.find((deck) => deck.id === id) ?? CARD_DECKS[0];
+  if (id === undefined) return CARD_DECKS[0];
+  const deck = CARD_DECKS.find((candidate) => candidate.id === id);
+  if (!deck) throw new Error(`Unknown California Poker card deck: ${id}`);
+  return deck;
 }
 
 const RANKS: Record<number, string> = { 10: 'T', 11: 'J', 12: 'Q', 13: 'K', 14: 'A' };

@@ -11,6 +11,6 @@ The `icons` source is Aussiesim's folder in the game-icons.net repository, which
 holds exactly these 52 cards. Each also has a page on game-icons.net, such as
 <https://game-icons.net/1x1/aussiesim/card-king-hearts.html>.
 
-The app shows the credit for the selected deck behind the (i) button beside the
-deck picker. Keep this table, `games/calpoker/ui/decks.ts`, and the desktop link allowlist in
+California Poker shows the credit for the selected deck behind the (i) button
+beside its deck picker. Keep this table, `games/calpoker/ui/decks.ts`, and the desktop link allowlist in
 `desktop/src/main/externalLinks.ts` in step.

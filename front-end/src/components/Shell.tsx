@@ -1569,7 +1569,7 @@ const Shell = ({ application }: { application: ApplicationFrontend }) => {
                                 terminalPresentation={terminalPresentation}
                                 showTransitionSurface={pane.showTransitionSurface}
                                 cardDecks={cardDecks}
-                                onChooseCardDeck={chooseCardDeck}
+                                chooseCardDeck={chooseCardDeck}
                               />
                             )}
                           </GameSessionErrorBoundary>
@@ -1584,7 +1584,7 @@ const Shell = ({ application }: { application: ApplicationFrontend }) => {
                             myName={finishedSessionIdentity?.myName ?? alias}
                             opponentName={finishedSessionIdentity?.opponentName}
                             cardDecks={cardDecks}
-                            onChooseCardDeck={chooseCardDeck}
+                            chooseCardDeck={chooseCardDeck}
                           />
                           {sessionConsentOverlay}
                         </div>

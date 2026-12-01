@@ -5,7 +5,7 @@ import {
   type CalpokerHand,
   type CalpokerHandState,
 } from './serialize';
-import { CARD_DECKS } from './decks';
+import { CARD_DECK_IDS } from './decks';
 import { formatCalpokerMojos } from './formatting';
 
 export { reduceCalpokerFeatureState } from './serialize';
@@ -23,7 +23,7 @@ const registration: GamePackageRegistration<
   CalpokerFactoryParameters
 > = {
   displayName: 'California Poker',
-  cardDecks: CARD_DECKS,
+  cardDeckIds: CARD_DECK_IDS,
   createHand: createCalpokerHand,
   restoreHand: restoreCalpokerHand,
   proposalParameters: calpokerProposalParameters,

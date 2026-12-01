@@ -1102,7 +1102,10 @@ it('freezes both role-aware Krunk timeout boards after queued terminal reduction
     text: 'You got 100 mojo due to timeout.',
     kind: 'info',
   });
-  const frozen = renderFrozenGameMount(terminal.model, {});
+  const frozen = renderFrozenGameMount(terminal.model, {
+    cardDecks: {},
+    chooseCardDeck: jest.fn(),
+  });
   expect(frozen.props).toMatchObject({
     view: {
       frozen: true,
@@ -1113,7 +1116,7 @@ it('freezes both role-aware Krunk timeout boards after queued terminal reduction
   const markup = renderToStaticMarkup(
     React.createElement(FinishedSessionGameView, {
       cardDecks: {},
-      onChooseCardDeck: jest.fn(),
+      chooseCardDeck: jest.fn(),
       model: terminal.model,
       myName: 'Alice',
       opponentName: 'Bob',

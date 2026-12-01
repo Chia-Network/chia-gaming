@@ -1,47 +1,32 @@
-import { useEffect, useRef, useState } from 'react';
-import { InfoIcon } from 'lucide-react';
-import type { CardDeckCredit } from '@games/host';
-import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
-import type { CardDeckPreference } from '../hooks/useCardDeckPreference';
-import { isCatalogGameType, packageFor } from '../lib/gameRegistry';
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { Popover } from 'radix-ui';
+import type { CardDeckChoice } from '../../host';
+import { CARD_DECKS, type CardDeck, type CardDeckCredit } from './decks';
 
-/** Sits at the bottom right of the page, below the game and its controls. */
-export function CardDeckFooter({
-  gameType,
-  preference,
-  inert = false,
-}: {
-  gameType: unknown;
-  preference: CardDeckPreference;
-  /** Set while a dialog owns the page, like the game area above it. */
-  inert?: boolean;
-}) {
-  const decks = isCatalogGameType(gameType) ? packageFor(gameType).cardDecks : undefined;
-  if (!decks) return null;
-  const deck = decks.find(({ id }) => id === preference.value) ?? decks[0];
-  const credit = deck.credit;
+/**
+ * The deck picker and the selected deck's credit. Everything renders in place,
+ * not in a portal, so whatever covers or disables the game covers and disables
+ * these too.
+ */
+export function CardDeckPicker({ deck, choice }: { deck: CardDeck; choice: CardDeckChoice }) {
   return (
-    <footer
-      inert={inert}
-      aria-disabled={inert || undefined}
-      className="mt-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-1 px-4 py-2 text-xs text-canvas-text sm:px-6 md:px-8"
-    >
+    <div className="flex items-center gap-1 text-xs text-canvas-text">
       <label className="flex items-center gap-1">
         Deck
         <select
-          className="rounded-md border border-canvas-border bg-canvas-bg px-2 py-1 text-canvas-text-contrast"
+          className="rounded-md border border-canvas-border bg-canvas-bg px-2 py-0.5 text-canvas-text-contrast"
           value={deck.id}
-          onChange={(event) => preference.set(event.target.value)}
+          onChange={(event) => choice.choose(event.target.value)}
         >
-          {decks.map(({ id, name }) => (
+          {CARD_DECKS.map(({ id, name }) => (
             <option key={id} value={id}>
               {name}
             </option>
           ))}
         </select>
       </label>
-      {credit && <CreditInfo deckName={deck.name} credit={credit} inert={inert} />}
-    </footer>
+      {deck.credit && <CreditInfo deckName={deck.name} credit={deck.credit} />}
+    </div>
   );
 }
 
@@ -50,29 +35,14 @@ export function CardDeckFooter({
  * keyboard toggle it. Only a click or key press moves focus into the card or
  * back to the button; hovering never takes focus from the game.
  */
-function CreditInfo({
-  deckName,
-  credit,
-  inert,
-}: {
-  deckName: string;
-  credit: CardDeckCredit;
-  inert: boolean;
-}) {
+function CreditInfo({ deckName, credit }: { deckName: string; credit: CardDeckCredit }) {
   const [open, setOpen] = useState(false);
   // Whether a click or key press opened the card, rather than hover. It stays
   // set through closing so the close knows whether to return focus.
   const pinned = useRef(false);
   const closing = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(closing.current), []);
-  // A dialog closes the card for good, so it doesn't come back pinned after.
-  useEffect(() => {
-    if (!inert) return;
-    clearTimeout(closing.current);
-    pinned.current = false;
-    setOpen(false);
-  }, [inert]);
-  const hover = (next: boolean) => (event: React.PointerEvent) => {
+  const hover = (next: boolean) => (event: PointerEvent) => {
     if (event.pointerType !== 'mouse') return;
     clearTimeout(closing.current);
     if (next) {
@@ -86,8 +56,8 @@ function CreditInfo({
     if (!pinned.current) event.preventDefault();
   };
   return (
-    <Popover open={open && !inert} onOpenChange={setOpen}>
-      <PopoverTrigger
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger
         aria-label={`About the ${deckName} cards`}
         className="rounded-full p-0.5 text-canvas-text hover:text-canvas-text-contrast"
         onPointerEnter={hover(true)}
@@ -98,20 +68,21 @@ function CreditInfo({
           if (!open || !pinned.current) pinned.current = true;
         }}
       >
-        <InfoIcon className="size-4" />
-      </PopoverTrigger>
-      <PopoverContent
+        <InfoIcon />
+      </Popover.Trigger>
+      <Popover.Content
         align="end"
-        side="top"
-        className="w-64 text-xs"
+        sideOffset={4}
+        collisionPadding={8}
+        className="z-10 w-64 max-w-[calc(100vw-1rem)] rounded-md border border-canvas-line bg-canvas-bg p-3 text-left text-xs text-canvas-text-contrast shadow-md outline-hidden"
         onOpenAutoFocus={keepFocusUnlessPinned}
         onCloseAutoFocus={keepFocusUnlessPinned}
         onPointerEnter={hover(true)}
         onPointerLeave={hover(false)}
       >
         <DeckCredit credit={credit} />
-      </PopoverContent>
-    </Popover>
+      </Popover.Content>
+    </Popover.Root>
   );
 }
 
@@ -128,5 +99,24 @@ export function DeckCredit({ credit }: { credit: CardDeckCredit }) {
       </a>
       .{credit.changes && ` Changes: ${credit.changes}.`}
     </>
+  );
+}
+
+function InfoIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      className="size-4"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <circle cx="12" cy="12" r="10" />
+      <path d="M12 16v-4" />
+      <path d="M12 8h.01" />
+    </svg>
   );
 }

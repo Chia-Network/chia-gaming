@@ -133,8 +133,20 @@ export interface GameMountNames {
 
 interface GameMountViewBase<THand extends GameHandState<unknown>> extends GameMountNames {
   hand: THand;
-  /** The id of the player's card deck, for packages that declare `cardDecks`. */
-  cardDeck?: string;
+  /** Present exactly for packages that declare `cardDeckIds`. */
+  cardDeck?: CardDeckChoice;
+}
+
+/**
+ * The player's card deck for this game. The host saves it as a per-game
+ * preference that lasts across hands and sessions; the game draws the cards and
+ * offers the picker.
+ */
+export interface CardDeckChoice {
+  /** One of the package's `cardDeckIds`, or undefined until the player picks one. */
+  readonly id: string | undefined;
+  /** Saves `id` for this game. Throws unless it is one of the package's `cardDeckIds`. */
+  choose(id: string): void;
 }
 
 export type GameMountView<THand extends GameHandState<unknown>> =
@@ -158,21 +170,6 @@ export interface GameMountRegistration<THand extends GameHandState<unknown>> {
   render(view: GameMountView<THand>): ReactElement;
 }
 
-export interface CardDeckCredit {
-  readonly artist: string;
-  readonly url: string;
-  readonly license: string;
-  readonly licenseUrl: string;
-  readonly changes?: string;
-}
-
-export interface CardDeck {
-  readonly id: string;
-  readonly name: string;
-  /** Absent for a deck the game draws itself. Shown in the host's credits. */
-  readonly credit?: CardDeckCredit;
-}
-
 export interface GamePackageRegistration<
   TState,
   THand extends GameHand<TState>,
@@ -180,10 +177,10 @@ export interface GamePackageRegistration<
 > {
   readonly displayName: string;
   /**
-   * Card decks the player can choose between, the default first. The host shows
-   * a picker below the game and remembers the choice for this game only.
+   * Ids of the card decks the player can choose between. The host saves the
+   * choice for this game only and passes it to the mount as `cardDeck`.
    */
-  readonly cardDecks?: readonly [CardDeck, ...CardDeck[]];
+  readonly cardDeckIds?: readonly [string, ...string[]];
   createHand(init: GameHandInitialization): THand;
   restoreHand(savedState: unknown): THand;
   readonly proposalParameters: ProposalParameterCodec<TParams>;

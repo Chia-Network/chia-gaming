@@ -641,10 +641,11 @@ The game also owns its form controls, amount-unit choices, formatting, and
 validation copy. Amounts cross the package boundary as absolute mojo `bigint`
 values. There is deliberately no shared game UI component or currency-formatting
 service: reference games may duplicate small controls so their presentation
-implementations remain independent. A package can list `cardDecks` in its
-registration; the host then shows a deck picker, with each deck's credit, in the
-page footer, remembers the choice for that game, and passes it as
-`view.cardDeck`. Each game owns its decks and how it draws them.
+implementations remain independent. A package can list `cardDeckIds` in its
+registration to let the player choose a card deck. The game owns its decks: it
+draws the cards and renders the picker and any art credits in its own view.
+The host only saves the choice as a per-game preference across hands and
+sessions; see [Card decks](#card-decks).
 
 Implement the package registration in `handProposal.ts`. The complete
 registration contract is:
@@ -652,7 +653,7 @@ registration contract is:
 ```ts
 interface GamePackageRegistration<TState, THand extends GameHand<TState>, TParams> {
   readonly displayName: string;
-  readonly cardDecks?: readonly [CardDeck, ...CardDeck[]];
+  readonly cardDeckIds?: readonly [string, ...string[]];
   createHand(init: GameHandInitialization): THand;
   restoreHand(savedState: unknown): THand;
   readonly proposalParameters: ProposalParameterCodec<TParams>;
@@ -955,6 +956,7 @@ type GameMountView = {
   hand: ConcretePackageHand;
   myName?: string;
   opponentName?: string;
+  cardDeck?: CardDeckChoice; // Present exactly when the package declares `cardDeckIds`.
 } & ({ frozen: false; port: LiveGamePort; appendGameLog(line: string): void } | { frozen: true });
 ```
 
@@ -1242,7 +1244,8 @@ and shared error reporting remain host-owned.
 
 `games/host` contains shared protocol vocabulary, not shared game
 presentation. Each package owns its controls, amount formatting, settlement
-labels, keyboard shortcuts, and its **Rules?** button and popover.
+labels, keyboard shortcuts, its **Rules?** button and popover, and any card
+deck picker and credits.
 `appendGameLog` is the narrow exception: it is an explicit live-mount callback
 into the player app's persisted hand history.
 
@@ -1252,6 +1255,18 @@ game renders. Render Radix content in place rather than through a portal to
 makes the game area inert and covers it while a between-hand dialog owns the
 session, so anything rendered outside it would sit above that dialog and stay
 interactive. A Radix popover also closes when that dialog takes focus.
+
+### Card decks
+
+A package that declares `cardDeckIds` receives `view.cardDeck` in both live and
+frozen mounts. `cardDeck.id` is one of those ids, or `undefined` until the
+player picks one, in which case the game draws its default deck.
+`cardDeck.choose(id)` saves a new choice for this game only and throws for an id
+the package does not declare. The host rejects a saved choice for a game
+without decks, or for an id its game does not declare, as a malformed save.
+The game renders the picker and credits itself, inside its view like the
+**Rules?** popover. California Poker's are in
+[`games/calpoker/ui/CardDeckPicker.tsx`](games/calpoker/ui/CardDeckPicker.tsx).
 
 ## Import boundaries
 

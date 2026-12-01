@@ -1,37 +1,41 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { CardDeckFooter } from '../../components/CardDeckFooter';
+import { CardDeckPicker } from '@games/calpoker/ui/CardDeckPicker';
+import { cardDeck } from '@games/calpoker/ui/decks';
 
 // Radix needs a DOM. This stand-in keeps its open state and toggles on a
 // trigger click unless the click handler prevents it, as Radix does.
-jest.mock('../../components/ui/popover', () => {
+// card_deck_credit_dialog.test.tsx covers the real popover in a DOM.
+jest.mock('radix-ui', () => {
   const Open = createContext<{ open: boolean; onOpenChange: (open: boolean) => void }>({
     open: false,
     onOpenChange: () => {},
   });
   return {
-    Popover: (props: {
-      open: boolean;
-      onOpenChange: (open: boolean) => void;
-      children: ReactNode;
-    }) => (
-      <Open.Provider value={props}>
-        <div data-popover-open={props.open}>{props.children}</div>
-      </Open.Provider>
-    ),
-    PopoverTrigger: ({ onClick, ...props }: { onClick: (event: unknown) => void }) => {
-      const { open, onOpenChange } = useContext(Open);
-      return (
-        <button
-          {...props}
-          onClick={(event: { defaultPrevented: boolean }) => {
-            onClick(event);
-            if (!event.defaultPrevented) onOpenChange(!open);
-          }}
-        />
-      );
+    Popover: {
+      Root: (props: {
+        open: boolean;
+        onOpenChange: (open: boolean) => void;
+        children: ReactNode;
+      }) => (
+        <Open.Provider value={props}>
+          <div data-popover-open={props.open}>{props.children}</div>
+        </Open.Provider>
+      ),
+      Trigger: ({ onClick, ...props }: { onClick: (event: unknown) => void }) => {
+        const { open, onOpenChange } = useContext(Open);
+        return (
+          <button
+            {...props}
+            onClick={(event: { defaultPrevented: boolean }) => {
+              onClick(event);
+              if (!event.defaultPrevented) onOpenChange(!open);
+            }}
+          />
+        );
+      },
+      Content: (props: object) => <div data-popover-content {...props} />,
     },
-    PopoverContent: (props: object) => <div data-popover-content {...props} />,
   };
 });
 
@@ -49,17 +53,11 @@ function cancellable() {
 
 describe('card deck credit popover', () => {
   let renderer: ReactTestRenderer;
-  const render = (inert = false) =>
+  const render = () =>
     act(() => {
-      const footer = (
-        <CardDeckFooter
-          gameType="calpoker"
-          preference={{ value: 'pixel', set: jest.fn() }}
-          inert={inert}
-        />
+      renderer = create(
+        <CardDeckPicker deck={cardDeck('pixel')} choice={{ id: 'pixel', choose: jest.fn() }} />,
       );
-      if (renderer) renderer.update(footer);
-      else renderer = create(footer);
     });
   const isOpen = () =>
     renderer.root.find((node) => node.props['data-popover-open'] !== undefined).props[
@@ -71,7 +69,6 @@ describe('card deck credit popover', () => {
 
   beforeEach(() => {
     jest.useFakeTimers();
-    renderer = undefined as unknown as ReactTestRenderer;
     render();
   });
   afterEach(() => {
@@ -118,18 +115,6 @@ describe('card deck credit popover', () => {
     content().props.onOpenAutoFocus(opening);
     expect(opening.defaultPrevented).toBe(false);
     act(() => trigger().props.onClick(cancellable()));
-    expect(isOpen()).toBe(false);
-  });
-
-  it('closes while a dialog owns the page, and stays closed after it', () => {
-    act(() => trigger().props.onClick(cancellable()));
-    expect(isOpen()).toBe(true);
-    render(true);
-    expect(isOpen()).toBe(false);
-    const closing = cancellable();
-    content().props.onCloseAutoFocus(closing);
-    expect(closing.defaultPrevented).toBe(true);
-    render(false);
     expect(isOpen()).toBe(false);
   });
 });

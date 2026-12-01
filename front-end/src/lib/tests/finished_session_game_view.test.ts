@@ -80,7 +80,7 @@ describe('finished session shell display', () => {
       React.createElement(FinishedSessionGameView, {
         model,
         cardDecks: {},
-        onChooseCardDeck: jest.fn(),
+        chooseCardDeck: jest.fn(),
       }),
     );
 
@@ -150,7 +150,7 @@ describe('finished session shell display', () => {
       React.createElement(FinishedSessionGameView, {
         model,
         cardDecks: {},
-        onChooseCardDeck: jest.fn(),
+        chooseCardDeck: jest.fn(),
       }),
     );
 

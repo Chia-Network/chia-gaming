@@ -2725,8 +2725,10 @@ export function createApplication() {
         publish();
         return;
       case 'card-deck':
-        // Each game keeps its own choice, and only from the decks it declares.
-        if (!offersCardDeck(intent.gameType, intent.deck)) return;
+        // Only a game's own picker sends this, offering only the decks it declares.
+        if (!offersCardDeck(intent.gameType, intent.deck)) {
+          throw new Error(`Card deck ${intent.deck} is not offered by ${intent.gameType}`);
+        }
         storageRepository.updatePreference({
           key: 'cardDecks',
           value: { ...storageRepository.query('cardDecks'), [intent.gameType]: intent.deck },

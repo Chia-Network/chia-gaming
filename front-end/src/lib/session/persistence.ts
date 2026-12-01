@@ -22,7 +22,7 @@ import {
 import {
   decodePersistedGameState,
   isCatalogGameType,
-  offersCardDecks,
+  offersCardDeck,
   restoreRegisteredGameHandState,
 } from '../gameRegistry';
 import { isSettlementOutcome, type SettlementOutcome } from '../settlement';
@@ -211,23 +211,16 @@ function parseIdentity(value: unknown): SessionIdentitySave {
   };
 }
 
-// Game types and deck ids are short slugs, such as `calpoker` and `large-index`.
-const CARD_DECK_KEY = /^[A-Za-z0-9_-]{1,64}$/;
-
+/** Each entry must name a deck that its game declares. */
 function optionalCardDecks(value: unknown): Record<string, string> | undefined {
   if (value === undefined) return undefined;
   const fields = requireRecord(value, 'preferences.cardDecks');
-  const decks: Record<string, string> = {};
   for (const [gameType, deck] of Object.entries(fields)) {
-    const id = requireString(deck, `preferences.cardDecks.${gameType}`);
-    if (!CARD_DECK_KEY.test(gameType) || !CARD_DECK_KEY.test(id)) {
+    if (!offersCardDeck(gameType, deck)) {
       throw new Error('Garbled save: invalid preferences.cardDecks');
     }
-    // A choice is kept only for a game that offers decks, so no other game
-    // inherits one. A deck id the game no longer ships falls back at render.
-    if (offersCardDecks(gameType)) decks[gameType] = id;
   }
-  return decks;
+  return { ...(fields as Record<string, string>) };
 }
 
 function parsePreferences(value: unknown): SessionPreferencesSave {

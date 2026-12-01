@@ -2,8 +2,15 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 // @ts-expect-error Node.js types are not included in the frontend TypeScript configuration.
 import { readdirSync, readFileSync } from 'fs';
 import CardContent from '@games/calpoker/ui/components/components/CardContent';
-import { CARD_DECKS, cardArtUrl, cardDeck, CardDeckProvider } from '@games/calpoker/ui/decks';
-import { CardDeckFooter, DeckCredit } from '../../components/CardDeckFooter';
+import { CardDeckPicker, DeckCredit } from '@games/calpoker/ui/CardDeckPicker';
+import {
+  CARD_DECK_IDS,
+  CARD_DECKS,
+  cardArtUrl,
+  cardDeck,
+  CardDeckProvider,
+} from '@games/calpoker/ui/decks';
+import { packageFor } from '../gameRegistry';
 import { isOpenableExternalLink } from '../../../../desktop/src/main/externalLinks';
 
 // @ts-expect-error Node.js globals are not included in the frontend configuration.
@@ -26,7 +33,7 @@ describe('card decks', () => {
       let renderer!: ReactTestRenderer;
       act(() => {
         renderer = create(
-          <CardDeckFooter gameType="calpoker" preference={{ value: deck.id, set: jest.fn() }} />,
+          <CardDeckPicker deck={deck} choice={{ id: deck.id, choose: jest.fn() }} />,
         );
       });
       const info = renderer.root.findAll(
@@ -59,49 +66,37 @@ describe('card decks', () => {
     },
   );
 
-  it.each([
-    ['calpoker', true],
-    ['spacepoker', false],
-    ['krunk', false],
-  ])('offers the picker in %s: %s', (gameType, offered) => {
-    const set = jest.fn();
+  it('offers decks only in California Poker', () => {
+    expect(packageFor('calpoker').cardDeckIds).toEqual(CARD_DECK_IDS);
+    expect(CARD_DECK_IDS).toEqual(CARD_DECKS.map(({ id }) => id));
+    expect(packageFor('spacepoker').cardDeckIds).toBeUndefined();
+    expect(packageFor('krunk').cardDeckIds).toBeUndefined();
+  });
+
+  it('shows the chosen deck and saves a new choice through the host', () => {
+    const choose = jest.fn();
     let renderer!: ReactTestRenderer;
     act(() => {
       renderer = create(
-        <CardDeckFooter gameType={gameType} preference={{ value: 'pixel', set }} />,
+        <CardDeckPicker deck={cardDeck('pixel')} choice={{ id: 'pixel', choose }} />,
       );
     });
-    const pickers = renderer.root.findAllByType('select');
-    expect(pickers).toHaveLength(offered ? 1 : 0);
-    if (offered) {
-      expect(pickers[0]!.props.value).toBe('pixel');
-      act(() => pickers[0]!.props.onChange({ target: { value: 'icons' } }));
-      expect(set).toHaveBeenCalledWith('icons');
-    }
+    const picker = renderer.root.findByType('select');
+    expect(picker.props.value).toBe('pixel');
+    expect(picker.findAllByType('option').map((option) => option.props.value)).toEqual(
+      CARD_DECK_IDS,
+    );
+    act(() => picker.props.onChange({ target: { value: 'icons' } }));
+    expect(choose).toHaveBeenCalledWith('icons');
     act(() => renderer.unmount());
   });
 
-  it('leaves the picker out of reach while a dialog owns the page', () => {
-    let renderer!: ReactTestRenderer;
-    act(() => {
-      renderer = create(
-        <CardDeckFooter
-          gameType="calpoker"
-          preference={{ value: 'pixel', set: jest.fn() }}
-          inert
-        />,
-      );
-    });
-    expect(renderer.root.findByType('footer').props).toMatchObject({
-      inert: true,
-      'aria-disabled': true,
-    });
-    act(() => renderer.unmount());
-  });
-
-  it('falls back to the built-in deck for unknown decks and art that fails to load', () => {
-    expect(cardDeck('removed').id).toBe('default');
+  it('uses the built-in deck until one is chosen, and rejects unknown decks', () => {
     expect(cardDeck(undefined).id).toBe('default');
+    expect(() => cardDeck('removed')).toThrow('Unknown California Poker card deck: removed');
+  });
+
+  it('draws a card in the built-in style when its art fails to load', () => {
     let renderer!: ReactTestRenderer;
     act(() => {
       renderer = create(

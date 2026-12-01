@@ -18,6 +18,8 @@ const terminal = {
   rewardCoinHex: null,
 };
 
+const noDecks = { cardDecks: {}, chooseCardDeck: jest.fn() };
+
 function modelFor(gameType: 'calpoker' | 'spacepoker' | 'krunk') {
   const ids = gameType === 'krunk' ? ['1', '2'] : ['1'];
   const handProposal =
@@ -128,7 +130,7 @@ describe('game mount registry', () => {
       gameSpecificView: { gameType: 'calpoker' },
     } as unknown as UseGameSessionResult;
 
-    const mount = renderLiveGameMount(session, {});
+    const mount = renderLiveGameMount(session, {}, noDecks);
 
     expect(mount.key).toBe('7');
     expect(mount.props.view.hand.getState()).toEqual(model.game.handState?.state);
@@ -138,27 +140,38 @@ describe('game mount registry', () => {
 
   it('cold-restores a frozen mount without protocol capabilities', () => {
     const model = modelFor('calpoker');
-    const mount = renderFrozenGameMount(model, {});
+    const mount = renderFrozenGameMount(model, noDecks);
 
     expect(mount.key).toBe('7');
     expect(mount.props.view.frozen).toBe(true);
     expect(mount.props.view).not.toHaveProperty('port');
   });
 
-  it('keeps the chosen card deck in live and frozen mounts', () => {
+  it('passes the saved card deck, and a way to change it, to live and frozen mounts', () => {
     const model = modelFor('calpoker');
-    const cardDeck = 'pixel';
-    expect(renderFrozenGameMount(model, { cardDeck }).props.view.cardDeck).toBe(cardDeck);
+    const decks = { cardDecks: { calpoker: 'pixel' }, chooseCardDeck: jest.fn() };
+    const frozen = renderFrozenGameMount(model, decks).props.view.cardDeck;
+    expect(frozen.id).toBe('pixel');
+    frozen.choose('icons');
+    expect(decks.chooseCardDeck).toHaveBeenLastCalledWith('calpoker', 'icons');
+
     const session = {
       handKey: 7,
-      handSource: { frozen: true, hand: renderFrozenGameMount(model, {}).props.view.hand },
+      handSource: { frozen: true, hand: renderFrozenGameMount(model, noDecks).props.view.hand },
       gameSpecificView: { gameType: 'calpoker' },
     } as unknown as UseGameSessionResult;
-    expect(renderLiveGameMount(session, {}, cardDeck).props.view.cardDeck).toBe(cardDeck);
+    const live = renderLiveGameMount(session, {}, decks).props.view.cardDeck;
+    expect(live.id).toBe('pixel');
+    live.choose('traditional');
+    expect(decks.chooseCardDeck).toHaveBeenLastCalledWith('calpoker', 'traditional');
+    expect(renderLiveGameMount(session, {}, noDecks).props.view.cardDeck.id).toBeUndefined();
   });
 
   it('gives no card deck to games without decks, like Space Poker', () => {
-    const mount = renderFrozenGameMount(modelFor('spacepoker'), { cardDeck: 'pixel' });
-    expect(mount.props.view.cardDeck).toBeUndefined();
+    const mount = renderFrozenGameMount(modelFor('spacepoker'), {
+      cardDecks: { calpoker: 'pixel' },
+      chooseCardDeck: jest.fn(),
+    });
+    expect(mount.props.view).not.toHaveProperty('cardDeck');
   });
 });
