@@ -12,6 +12,7 @@ import {
   krunkWinMessage,
   useKrunkHand,
   type KrunkGameState,
+  type KrunkGuess,
 } from './useKrunkHand';
 import { isValidKrunkStake } from './handProposal';
 import {
@@ -611,6 +612,66 @@ describe('Krunk live drafts', () => {
     expect(opponentLetters()).toEqual(['Q', 'Z']);
     act(() => jest.advanceTimersByTime(1));
     expect(opponentLetters()).toEqual([]);
+    act(() => renderer.unmount());
+    jest.useRealTimers();
+    if (windowDescriptor) Object.defineProperty(globalThis, 'window', windowDescriptor);
+    else delete (globalThis as { window?: unknown }).window;
+  });
+});
+
+describe('Krunk clue reveal', () => {
+  it("flips a scored guess in on the picker's board as it does on the guesser's", () => {
+    jest.useFakeTimers();
+    const windowDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'window');
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      value: { addEventListener: jest.fn(), removeEventListener: jest.fn() },
+    });
+    const scored = { word: 'SLATE', clue: [0n, 0n, 2n, 0n, 2n] as KrunkGuess['clue'] };
+    const view = liveView(
+      krunkStateCodec.encode({
+        perPlayerStake: 100n,
+        members: [
+          {
+            ...initialKrunkGameState('alice'),
+            secretWord: 'CRANE',
+            handler: KrunkHandler.AliceWaiting,
+            myTurn: false,
+          },
+          { ...initialKrunkGameState('bob'), handler: KrunkHandler.BobWaiting, myTurn: false },
+        ],
+      }),
+      // The picker's clue is scored automatically; leave it to the test.
+      { isChannelReady: () => false, dispatch: jest.fn() },
+    );
+    const element = React.createElement(Krunk, { view, onGameLog: () => {} });
+    let renderer!: ReactTestRenderer;
+    act(() => {
+      renderer = create(element);
+    });
+    // Tiles of a scored row, in board order: the guesser's board, then the picker's.
+    const revealed = () =>
+      renderer.root
+        .findAll(
+          (node) =>
+            typeof node.type === 'string' &&
+            node.props.children === 'S' &&
+            node.props.style?.transform !== undefined,
+        )
+        .map((node) => node.props.style.backgroundColor ?? 'unflipped');
+    act(() => {
+      view.hand.updateGame(0, (game) => ({
+        ...game,
+        handler: KrunkHandler.AliceClue,
+        guesses: [scored],
+      }));
+      view.hand.updateGame(1, (game) => ({ ...game, guesses: [scored] }));
+      renderer.update(React.createElement(Krunk, { view, onGameLog: () => {} }));
+    });
+    // Both boards mount the scored row face down and flip it in.
+    expect(revealed()).toEqual(['unflipped', 'unflipped']);
+    for (let step = 0; step < 5; step++) act(() => jest.advanceTimersByTime(1000));
+    expect(revealed()).toEqual(['#787c7e', '#787c7e']);
     act(() => renderer.unmount());
     jest.useRealTimers();
     if (windowDescriptor) Object.defineProperty(globalThis, 'window', windowDescriptor);
