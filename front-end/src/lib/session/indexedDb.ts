@@ -286,10 +286,6 @@ async function readCoordinationRecord(transaction: IDBTransaction): Promise<Coor
   );
 }
 
-function putCoordinationRecord(transaction: IDBTransaction, record: CoordinationRecord): void {
-  transaction.objectStore(COORDINATION_STORE_NAME).put(record, COORDINATION_RECORD_KEY);
-}
-
 function authorityMatches(
   record: CoordinationRecord,
   authority: DurableStorageAuthority,
@@ -303,30 +299,60 @@ function authorityMatches(
   );
 }
 
-async function openValidatedMutation(
-  db: IDBDatabase,
-  stores: string | string[],
-  authority: DurableStorageAuthority,
-): Promise<IDBTransaction> {
-  const names = typeof stores === 'string' ? [stores] : stores;
-  const transaction = db.transaction(
-    [...new Set([...names, COORDINATION_STORE_NAME])],
-    'readwrite',
-  );
-  const record = await readCoordinationRecord(transaction);
-  if (!authorityMatches(record, authority)) {
-    transaction.abort();
+function storageStepError(step: string, cause: unknown): Error {
+  const detail = cause instanceof Error ? `${cause.name}: ${cause.message}` : String(cause);
+  return new Error(`IndexedDB ${step}: ${detail}`, { cause });
+}
+
+function mutateAfterReadingAuthority<T>(
+  transaction: IDBTransaction,
+  operation: string,
+  mutate: (record: CoordinationRecord, store: IDBObjectStore) => T,
+): Promise<T> {
+  return new Promise((resolve, reject) => {
+    let result: T;
+    let failure: Error | undefined;
+    transaction.oncomplete = () => resolve(result);
+    transaction.onabort = () =>
+      reject(
+        failure ??
+          storageStepError(
+            `${operation} commit`,
+            transaction.error ?? new Error('Transaction aborted'),
+          ),
+      );
+
+    let store: IDBObjectStore;
+    let request: IDBRequest;
     try {
-      await transactionComplete(transaction);
-    } catch {
-      // The abort is intentional: stale authority must not mutate any store.
+      store = transaction.objectStore(COORDINATION_STORE_NAME);
+      request = store.get(COORDINATION_RECORD_KEY);
+    } catch (error) {
+      reject(storageStepError(`${operation} authority read`, error));
+      return;
     }
-    throw new StorageAuthorityLostError();
-  }
-  const afterAuthorityCheck = afterNextAuthorityCheckForTests;
-  afterNextAuthorityCheckForTests = null;
-  afterAuthorityCheck?.();
-  return transaction;
+    request.onerror = () => {
+      failure = storageStepError(`${operation} authority read`, request.error);
+    };
+    request.onsuccess = () => {
+      // Queue dependent requests while IndexedDB is dispatching this event.
+      // The authority check and change must happen in the same transaction.
+      try {
+        result = mutate(decodeCoordinationRecord(request.result), store);
+      } catch (error) {
+        failure =
+          error instanceof StorageAuthorityLostError
+            ? error
+            : storageStepError(`${operation} after authority read`, error);
+        try {
+          transaction.abort();
+        } catch {
+          // Preserve the original failure if the transaction is already closed.
+          reject(failure);
+        }
+      }
+    };
+  });
 }
 
 async function claimAndReadDurableStorageRaw(ownerTabId: string): Promise<ClaimedStorageSnapshot> {
@@ -339,23 +365,22 @@ async function claimAndReadDurableStorageRaw(ownerTabId: string): Promise<Claime
       [COORDINATION_STORE_NAME, APPLICATION_STATE_STORE_NAME],
       'readwrite',
     );
-    const current = await readCoordinationRecord(transaction);
-    if (current.resetStatus === 'pending') {
-      transaction.abort();
-      throw new Error('A durable hard reset is pending');
-    }
-    const claimed: CoordinationRecord = {
-      ...current,
-      ownerTabId,
-      writeEpoch: current.writeEpoch + 1n,
-      resetStatus: 'active',
-    };
-    const applicationStateRaw = await requestResult(
+    const applicationStateRead = requestResult(
       transaction.objectStore(APPLICATION_STATE_STORE_NAME).get(APPLICATION_STATE_RECORD_KEY),
       'Failed to read application state while claiming storage authority',
     );
-    putCoordinationRecord(transaction, claimed);
-    await transactionComplete(transaction);
+    const claim = mutateAfterReadingAuthority(transaction, 'claim storage', (current, store) => {
+      if (current.resetStatus === 'pending') throw new Error('A durable hard reset is pending');
+      const claimed: CoordinationRecord = {
+        ...current,
+        ownerTabId,
+        writeEpoch: current.writeEpoch + 1n,
+        resetStatus: 'active',
+      };
+      store.put(claimed, COORDINATION_RECORD_KEY);
+      return claimed;
+    });
+    const [claimed, applicationStateRaw] = await Promise.all([claim, applicationStateRead]);
     const authority = {
       ownerTabId,
       writeEpoch: claimed.writeEpoch,
@@ -386,16 +411,21 @@ async function beginDurableHardResetRaw(ownerTabId: string): Promise<DurableStor
   const db = await openDatabase();
   try {
     const transaction = db.transaction(COORDINATION_STORE_NAME, 'readwrite');
-    const current = await readCoordinationRecord(transaction);
-    const reset: CoordinationRecord = {
-      ...current,
-      ownerTabId,
-      writeEpoch: current.writeEpoch + 1n,
-      resetEpoch: current.resetEpoch + 1n,
-      resetStatus: 'pending',
-    };
-    putCoordinationRecord(transaction, reset);
-    await transactionComplete(transaction);
+    const reset = await mutateAfterReadingAuthority(
+      transaction,
+      'begin hard reset',
+      (current, store) => {
+        const pending: CoordinationRecord = {
+          ...current,
+          ownerTabId,
+          writeEpoch: current.writeEpoch + 1n,
+          resetEpoch: current.resetEpoch + 1n,
+          resetStatus: 'pending',
+        };
+        store.put(pending, COORDINATION_RECORD_KEY);
+        return pending;
+      },
+    );
     return {
       ownerTabId,
       writeEpoch: reset.writeEpoch,
@@ -412,8 +442,10 @@ async function validatePendingHardResetAuthority(
   const db = await openDatabase();
   try {
     const transaction = db.transaction(COORDINATION_STORE_NAME, 'readonly');
-    const record = await readCoordinationRecord(transaction);
-    await transactionComplete(transaction);
+    const [record] = await Promise.all([
+      readCoordinationRecord(transaction),
+      transactionComplete(transaction),
+    ]);
     if (!authorityMatches(record, authority, 'pending')) {
       throw new StorageAuthorityLostError();
     }
@@ -435,12 +467,10 @@ export async function readApplicationState(): Promise<DurableApplicationState | 
     const request = transaction
       .objectStore(APPLICATION_STATE_STORE_NAME)
       .get(APPLICATION_STATE_RECORD_KEY);
-    const record = await new Promise<unknown>((resolve, reject) => {
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () =>
-        reject(request.error ?? new Error('Failed to read application state'));
-    });
-    await transactionComplete(transaction);
+    const [record] = await Promise.all([
+      requestResult(request, 'Failed to read application state'),
+      transactionComplete(transaction),
+    ]);
     return decodeRawApplicationState(record);
   } finally {
     db.close();
@@ -467,13 +497,24 @@ async function writeApplicationStateRaw(
     throw new Error('IndexedDB is unavailable; application state remains dirty');
   }
   const snapshot = decodeDurableApplicationState(structuredClone(record)).save;
-  const db = await openDatabase();
+  const encoded = obfuscateRecord(snapshot);
+  const db = await openDatabase().catch((error) => {
+    throw storageStepError('checkpoint open', error);
+  });
   try {
-    const transaction = await openValidatedMutation(db, APPLICATION_STATE_STORE_NAME, authority);
-    transaction
-      .objectStore(APPLICATION_STATE_STORE_NAME)
-      .put(obfuscateRecord(snapshot), APPLICATION_STATE_RECORD_KEY);
-    await transactionComplete(transaction);
+    const transaction = db.transaction(
+      [COORDINATION_STORE_NAME, APPLICATION_STATE_STORE_NAME],
+      'readwrite',
+    );
+    await mutateAfterReadingAuthority(transaction, 'checkpoint', (current) => {
+      if (!authorityMatches(current, authority)) throw new StorageAuthorityLostError();
+      const afterAuthorityCheck = afterNextAuthorityCheckForTests;
+      afterNextAuthorityCheckForTests = null;
+      afterAuthorityCheck?.();
+      transaction
+        .objectStore(APPLICATION_STATE_STORE_NAME)
+        .put(encoded, APPLICATION_STATE_RECORD_KEY);
+    });
   } finally {
     db.close();
   }

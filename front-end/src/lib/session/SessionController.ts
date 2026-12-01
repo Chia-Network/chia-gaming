@@ -494,7 +494,7 @@ export class SessionController implements PollingGameSession, ReliableCommitCoor
     this.published = this.presentation(this.state);
     this.subscribeFundingRuntime();
     this.beforeUnloadHandler = () => {
-      void this.flushPendingSave().catch((error) => this.reportBackgroundSaveError(error));
+      void this.flushPendingSave().catch(() => this.reportDurabilityError());
     };
     if (typeof window !== 'undefined') {
       window.addEventListener('beforeunload', this.beforeUnloadHandler);
@@ -936,20 +936,18 @@ export class SessionController implements PollingGameSession, ReliableCommitCoor
     this.cradle = undefined;
   }
 
-  reportDurabilityError(error: unknown): void {
+  reportDurabilityError(): void {
     if (this.durabilityFailureReported) return;
     this.durabilityFailureReported = true;
-    const detail = extractErrorMessage(error);
-    const warning = `Session storage failed: ${detail}. The session is continuing without a durable checkpoint; progress may be lost if this page closes before storage succeeds.`;
+    const warning =
+      'We couldn’t save your progress. You can keep playing, and the app will try again. ' +
+      'If you close this page before the next successful save, you could lose recent progress. ' +
+      'Technical details are in the Log tab.';
     this.receiveEvent({ type: 'durability-error', error: warning });
   }
 
   clearDurabilityError(): void {
     this.durabilityFailureReported = false;
-  }
-
-  private reportBackgroundSaveError(error: unknown): void {
-    this.reportDurabilityError(error);
   }
 
   notePeerActivity() {
@@ -2721,7 +2719,7 @@ export class SessionController implements PollingGameSession, ReliableCommitCoor
           activityDirtyBeforeFailure = this.durabilityDirty;
           this.durabilityDirty = true;
           this.durabilityDegraded = true;
-          this.reportDurabilityError(error);
+          this.reportDurabilityError();
           if (shouldProject) {
             try {
               this.render(projectedState);

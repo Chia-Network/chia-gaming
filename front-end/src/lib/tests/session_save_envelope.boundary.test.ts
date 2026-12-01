@@ -61,6 +61,71 @@ describe('application-state IndexedDB boundary', () => {
     expect(await readApplicationState()).toEqual(state);
   });
 
+  it('queues dependent writes during the authority request event', async () => {
+    const { authority } = await indexedDbStoragePort.claimAndRead('owner');
+    const state = activeSave();
+    const get = IDBObjectStore.prototype.get;
+    const put = IDBObjectStore.prototype.put;
+    let authorityEvent: Event | undefined;
+    const readSpy = jest.spyOn(IDBObjectStore.prototype, 'get').mockImplementation(function (
+      this: IDBObjectStore,
+      key,
+    ) {
+      const request = get.call(this, key);
+      if (this.name === 'coordination') {
+        request.addEventListener('success', (event) => (authorityEvent = event), { capture: true });
+      }
+      return request;
+    });
+    const writeSpy = jest.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (
+      this: IDBObjectStore,
+      value,
+      key,
+    ) {
+      expect(authorityEvent?.eventPhase).toBe(Event.AT_TARGET);
+      return put.call(this, value, key);
+    });
+    try {
+      await indexedDbStoragePort.writeApplicationState(state, authority);
+      expect((await indexedDbStoragePort.claimAndRead('next owner')).applicationState).toEqual(
+        state,
+      );
+      const pending = await indexedDbStoragePort.beginHardReset('next owner');
+      await indexedDbStoragePort.validatePendingHardReset(pending);
+      expect(writeSpy).toHaveBeenCalledTimes(3);
+    } finally {
+      writeSpy.mockRestore();
+      readSpy.mockRestore();
+    }
+    expect(await readApplicationState()).toEqual(state);
+  });
+
+  it('reports the checkpoint step and preserves the original IndexedDB error', async () => {
+    const { authority } = await indexedDbStoragePort.claimAndRead('owner');
+    const state = activeSave();
+    const failure = new DOMException(
+      'Transaction is already committing or done.',
+      'InvalidStateError',
+    );
+    const writeSpy = jest.spyOn(IDBObjectStore.prototype, 'put').mockImplementationOnce(() => {
+      throw failure;
+    });
+    try {
+      await expect(
+        indexedDbStoragePort.writeApplicationState(state, authority),
+      ).rejects.toMatchObject({
+        message:
+          'IndexedDB checkpoint after authority read: InvalidStateError: Transaction is already committing or done.',
+        cause: failure,
+      });
+    } finally {
+      writeSpy.mockRestore();
+    }
+    expect(await readApplicationState()).toBeNull();
+    await indexedDbStoragePort.writeApplicationState(state, authority);
+    expect(await readApplicationState()).toEqual(state);
+  });
+
   it('reports one aggregate corruption error without salvaging nested state', async () => {
     const claim = await indexedDbStoragePort.claimAndRead('writer');
     const state = activeSave();

@@ -1172,9 +1172,6 @@ it('returns the terminal result and tears down after an ordinary write failure',
   expect(events).toEqual(['controller-quiesce-and-seal', 'marker', 'teardown']);
   expect(teardown).toHaveBeenCalledTimes(1);
   expect(reportDurabilityError).toHaveBeenCalledTimes(1);
-  expect(reportDurabilityError).toHaveBeenCalledWith(
-    expect.objectContaining({ message: 'deferred IndexedDB write failed' }),
-  );
   expect(hasSavedSessionMarker()).toBe(true);
   const cached = storageRepository.loadState();
   expect(cached.session?.phase).toBe('terminal');
