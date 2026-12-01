@@ -318,6 +318,19 @@ describe('DurableApplicationState strict validation', () => {
     expectWholeRootRejection(mutate);
   });
 
+  it('keeps card decks only for games that offer them', () => {
+    const state: any = structuredClone(completeAggregate());
+    state.preferences.cardDecks = {
+      calpoker: 'pixel',
+      spacepoker: 'pixel',
+      krunk: 'icons',
+      'not-a-game': 'pixel',
+    };
+    expect(decodeDurableApplicationState(state).save.preferences.cardDecks).toEqual({
+      calpoker: 'pixel',
+    });
+  });
+
   it('keeps saved card decks, including ones the app no longer ships', () => {
     const source = completeAggregate();
     expect(source.preferences).not.toHaveProperty('cardDecks');

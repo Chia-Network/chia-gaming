@@ -24,6 +24,7 @@ import {
   peerProposalIdNeedsGameTabAttention,
 } from '../gameTabAttention';
 import { computeHubPresence, type HubPresence } from '../hubPresence';
+import { offersCardDeck } from '../gameRegistry';
 import {
   isAvailableForNewSessionPrompt as checkAvailableForNewSessionPrompt,
   deferredHubRemapEscalationAction,
@@ -2724,6 +2725,8 @@ export function createApplication() {
         publish();
         return;
       case 'card-deck':
+        // Each game keeps its own choice, and only from the decks it declares.
+        if (!offersCardDeck(intent.gameType, intent.deck)) return;
         storageRepository.updatePreference({
           key: 'cardDecks',
           value: { ...storageRepository.query('cardDecks'), [intent.gameType]: intent.deck },

@@ -33,6 +33,19 @@ export function isCatalogGameType(value: unknown): value is CatalogGameType {
   );
 }
 
+/** Whether a game declares card decks, so it keeps a deck choice of its own. */
+export function offersCardDecks(gameType: unknown): boolean {
+  return isCatalogGameType(gameType) && packageFor(gameType).cardDecks !== undefined;
+}
+
+/** Whether `deck` is one of the decks `gameType` declares. */
+export function offersCardDeck(gameType: unknown, deck: string): boolean {
+  return (
+    isCatalogGameType(gameType) &&
+    (packageFor(gameType).cardDecks?.some(({ id }) => id === deck) ?? false)
+  );
+}
+
 export const DEFAULT_CATALOG_GAME_TYPE = PRODUCTION_PACKAGE_KEYS[0];
 
 export const REGISTERED_GAMES = PRODUCTION_PACKAGE_KEYS.map((gameType) => ({

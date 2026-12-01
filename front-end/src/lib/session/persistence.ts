@@ -22,6 +22,7 @@ import {
 import {
   decodePersistedGameState,
   isCatalogGameType,
+  offersCardDecks,
   restoreRegisteredGameHandState,
 } from '../gameRegistry';
 import { isSettlementOutcome, type SettlementOutcome } from '../settlement';
@@ -222,7 +223,9 @@ function optionalCardDecks(value: unknown): Record<string, string> | undefined {
     if (!CARD_DECK_KEY.test(gameType) || !CARD_DECK_KEY.test(id)) {
       throw new Error('Garbled save: invalid preferences.cardDecks');
     }
-    decks[gameType] = id;
+    // A choice is kept only for a game that offers decks, so no other game
+    // inherits one. A deck id the game no longer ships falls back at render.
+    if (offersCardDecks(gameType)) decks[gameType] = id;
   }
   return decks;
 }
