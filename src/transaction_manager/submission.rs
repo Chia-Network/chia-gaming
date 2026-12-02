@@ -1008,18 +1008,15 @@ impl SubmissionBook {
             return;
         }
         let has_active_attempt = tx.active_attempt.is_some();
-        // A new chain snapshot or readiness notification does not end an
-        // in-flight wallet approval for this exact fee intent. Real process
-        // restore relinquishes abandoned consumers in restore_runtime instead.
+        // Routine refreshes cannot supersede an in-flight approval or broadcast.
+        // The existing attempt must record its reply. Real process restore
+        // relinquishes abandoned consumers in restore_runtime instead.
         if matches!(
             trigger,
             DeliveryTrigger::FreshChain | DeliveryTrigger::ProviderReadiness
-        ) && tx.unresolved_fee_intent().is_some()
-            && tx
-                .active_attempt
-                .as_ref()
-                .is_some_and(|attempt| attempt.finalized_variant_fingerprint.is_none())
-        {
+        ) && tx.active_attempt.as_ref().is_some_and(|attempt| {
+            attempt.finalized_variant_fingerprint.is_some() || tx.unresolved_fee_intent().is_some()
+        }) {
             return;
         }
         if has_active_attempt

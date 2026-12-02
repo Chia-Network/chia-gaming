@@ -1197,9 +1197,9 @@ impl<C> TransactionManager<C> {
         self.submission_book.drain_fee_retirements()
     }
 
-    /// Complete one coherent host chain snapshot. Fee-seeking intents become
-    /// mempool replacements; all other active retained intents are replayed
-    /// exactly. This is the sole fresh-sync submission boundary.
+    /// Complete one coherent host chain snapshot. Retry unacknowledged
+    /// broadcasts and request fee upgrades for acknowledged variants that
+    /// still need a fee. Leave in-flight broadcasts to record their replies.
     pub fn chain_snapshot_ready(&mut self) {
         let height = self.last_height;
         self.retain_submitted(|tx| {
@@ -4824,6 +4824,48 @@ mod tests {
         assert_eq!(replay.len(), 1);
         assert_eq!(replay[0].id, first[0].id);
         assert_eq!(replay[0].bundle.name.as_deref(), Some("tx-a"));
+    }
+
+    #[test]
+    fn fresh_snapshot_preserves_in_flight_broadcast_until_wallet_reply() {
+        for acknowledged in [true, false] {
+            let mut mgr = TransactionManager::new(PersistableMockGameSession);
+            mgr.pending_submissions.push(PendingSubmission {
+                id: None,
+                submission: test_submission("live-broadcast", None),
+                fee_intent: SubmissionFeeIntent::AlreadyPaid,
+            });
+            let first = mgr.drain_submissions().unwrap().submissions.remove(0);
+            let finalized = mgr
+                .finalize_submission_attempt(
+                    first.attempt_token,
+                    SubmissionFeeSource::NotRequested,
+                    &Hash::default(),
+                    1,
+                )
+                .unwrap()
+                .unwrap();
+            assert!(finalized.should_broadcast);
+
+            mgr.chain_snapshot_ready();
+            assert!(mgr.drain_submissions().unwrap().submissions.is_empty());
+
+            let outcome = if acknowledged {
+                mgr.acknowledge_submission_attempt(first.attempt_token)
+            } else {
+                mgr.stop_submission_attempt(first.attempt_token)
+            };
+            assert_eq!(outcome.unwrap(), SubmissionAttemptStatus::Applied);
+            mgr.chain_snapshot_ready();
+            let next = mgr.drain_submissions().unwrap().submissions;
+            if acknowledged {
+                assert!(next.is_empty());
+            } else {
+                assert_eq!(next.len(), 1);
+                assert_eq!(next[0].id, first.id);
+                assert_eq!(next[0].relationship, SubmissionAttemptRelationship::Exact);
+            }
+        }
     }
 
     #[test]
