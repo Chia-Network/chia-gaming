@@ -1772,10 +1772,12 @@ export function createApplication() {
       sessionFinishedCleanup = true;
       setSessionPhase('resolved');
       setSessionError(hasError);
-      hubConn?.setBusy(hubPresenceNow('resolved'));
       // Retire the live route. Any handshake rejection now replays independently
       // of the finished dashboard and its retired channel.
       resetPeerRelayState({ persistSession: false });
+      // Report presence only after the live peer is gone: a live peer with no
+      // in-progress save reads as 'starting', and nothing would clear it later.
+      hubConn?.setBusy(hubPresenceNow('resolved'));
       const rejection = storageRepository
         .loadState()
         .rejectionTransports.find(

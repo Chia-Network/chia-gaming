@@ -658,6 +658,68 @@ describe('setBusy', () => {
     jest.useRealTimers();
   });
 
+  it('resends presence on the keepalive tick when it drifted', async () => {
+    jest.useFakeTimers();
+    const cb = makeObserver();
+    const conn = makeConnection('http://t', 's1', cb);
+    await Promise.resolve();
+    const ws = MockWebSocket.instance!;
+    // The last explicit report said busy, but the app has since become free
+    // without reporting it.
+    conn.setBusy({ busy: true, reasons: ['starting'] });
+    ws.sentControl = [];
+
+    jest.advanceTimersByTime(15_000);
+    expect(ws.sentControl).toEqual([{ t: 'SB', b: false }, { t: 'K' }]);
+    jest.useRealTimers();
+  });
+
+  it('resends presence when only the busy reasons drifted', async () => {
+    jest.useFakeTimers();
+    const cb = makeObserver();
+    (cb.getPresence as jest.Mock).mockReturnValue({ busy: true, reasons: ['in-session'] });
+    const conn = makeConnection('http://t', 's1', cb);
+    await Promise.resolve();
+    const ws = MockWebSocket.instance!;
+    conn.setBusy({ busy: true, reasons: ['starting'] });
+    ws.sentControl = [];
+
+    jest.advanceTimersByTime(15_000);
+    expect(ws.sentControl).toEqual([{ t: 'SB', b: true, br: ['in-session'] }, { t: 'K' }]);
+    jest.useRealTimers();
+  });
+
+  it('does not resend unchanged presence on the keepalive tick', async () => {
+    jest.useFakeTimers();
+    const cb = makeObserver();
+    (cb.getPresence as jest.Mock).mockReturnValue({ busy: true, reasons: ['in-session'] });
+    const conn = makeConnection('http://t', 's1', cb);
+    await Promise.resolve();
+    const ws = MockWebSocket.instance!;
+    conn.setBusy({ busy: true, reasons: ['in-session'] });
+    ws.sentControl = [];
+
+    jest.advanceTimersByTime(15_000);
+    expect(ws.sentControl).toEqual([{ t: 'K' }]);
+    jest.useRealTimers();
+  });
+
+  it('still sends keepalive when reading presence fails', async () => {
+    jest.useFakeTimers();
+    const cb = makeObserver();
+    makeConnection('http://t', 's1', cb);
+    await Promise.resolve();
+    const ws = MockWebSocket.instance!;
+    ws.sentControl = [];
+    (cb.getPresence as jest.Mock).mockImplementation(() => {
+      throw new Error('storage unavailable');
+    });
+
+    jest.advanceTimersByTime(15_000);
+    expect(ws.sentControl).toEqual([{ t: 'K' }]);
+    jest.useRealTimers();
+  });
+
   it('uses getPresence for identify on reconnect', async () => {
     jest.useFakeTimers();
     const cb = makeObserver();
