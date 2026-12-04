@@ -63,3 +63,29 @@ export function peerProposalIdNeedsGameTabAttention(
 ): boolean {
   return nextId != null && nextId !== prevId;
 }
+
+/** Channel states in which per-game turns are not yet settled by the unroll. */
+const UNROLL_PENDING_STATES = new Set<ChannelStatus>(['GoingOnChain', 'Unrolling']);
+
+/**
+ * True while one of the active games is waiting for our move. Turn
+ * classifications are ignored while an unroll is still in flight, since they
+ * are not authoritative until the unroll coin resolves.
+ */
+export function sessionAwaitsOurMove(model: SessionModel): boolean {
+  if (UNROLL_PENDING_STATES.has(model.channel.status.state)) return false;
+  return model.game.activeIds.some((id) => {
+    const instance = model.game.instances[id];
+    return (
+      instance !== undefined &&
+      instance.terminal.type === 'none' &&
+      (instance.presentation === 'off-chain-my-turn' ||
+        instance.presentation === 'on-chain-my-turn')
+    );
+  });
+}
+
+/** Browser tab title: prefixed while a move is waiting so it shows in the tab strip. */
+export function documentTitleFor(baseTitle: string, awaitingOurMove: boolean): string {
+  return awaitingOurMove ? `(1) Your move \u00b7 ${baseTitle}` : baseTitle;
+}

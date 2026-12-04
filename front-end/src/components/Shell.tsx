@@ -4,6 +4,7 @@ import QRCode from 'qrcode';
 import { getCurrencyLabels } from '../constants/currency';
 import { useCopyToClipboard } from '../hooks/useCopyToClipboard';
 import { shouldSuppressPhaseReporting } from '../lib/restoreLifecycle';
+import { documentTitleFor, sessionAwaitsOurMove } from '../lib/gameTabAttention';
 import { shouldSynthesizeSetupPending } from '../lib/session/acceptLifecycle';
 import { sessionModelForReactProps } from '../lib/session/finishedSessionDisplay';
 import { selectGamePaneKind } from '../lib/session/gamePane';
@@ -558,6 +559,17 @@ const Shell = ({ application }: { application: ApplicationFrontend }) => {
       .then(setQrDataUrl)
       .catch((err: unknown) => console.error('[Shell] QR generation failed', err));
   }, [connectionSetup?.qrUri]);
+  const [baseDocumentTitle] = useState(() => document.title);
+  const awaitingOurMove =
+    dashboardSessionModel !== null &&
+    sessionPhase !== 'resolved' &&
+    sessionAwaitsOurMove(dashboardSessionModel);
+  useEffect(() => {
+    document.title = documentTitleFor(baseDocumentTitle, awaitingOurMove);
+    return () => {
+      document.title = baseDocumentTitle;
+    };
+  }, [baseDocumentTitle, awaitingOurMove]);
   useEffect(() => {
     if (hubOrigin === null || !sessionId || iframeUrl === 'about:blank') return;
     const iframe = document.getElementById('hub-iframe') as HTMLIFrameElement | null;
