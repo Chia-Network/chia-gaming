@@ -659,7 +659,9 @@ describe('setBusy', () => {
   });
 
   it('resends presence on the keepalive tick when it drifted', async () => {
-    jest.useFakeTimers();
+    // Keep the mock socket's open microtask real so the connection is open
+    // (and has sent identify) before the test sets up drift.
+    jest.useFakeTimers({ doNotFake: ['queueMicrotask'] });
     const cb = makeObserver();
     const conn = makeConnection('http://t', 's1', cb);
     await Promise.resolve();
@@ -675,7 +677,9 @@ describe('setBusy', () => {
   });
 
   it('resends presence when only the busy reasons drifted', async () => {
-    jest.useFakeTimers();
+    // Keep the mock socket's open microtask real so the connection is open
+    // (and has sent identify) before the test sets up drift.
+    jest.useFakeTimers({ doNotFake: ['queueMicrotask'] });
     const cb = makeObserver();
     (cb.getPresence as jest.Mock).mockReturnValue({ busy: true, reasons: ['in-session'] });
     const conn = makeConnection('http://t', 's1', cb);
@@ -690,7 +694,9 @@ describe('setBusy', () => {
   });
 
   it('does not resend unchanged presence on the keepalive tick', async () => {
-    jest.useFakeTimers();
+    // Keep the mock socket's open microtask real so the connection is open
+    // (and has sent identify) before the test sets up drift.
+    jest.useFakeTimers({ doNotFake: ['queueMicrotask'] });
     const cb = makeObserver();
     (cb.getPresence as jest.Mock).mockReturnValue({ busy: true, reasons: ['in-session'] });
     const conn = makeConnection('http://t', 's1', cb);
@@ -705,7 +711,9 @@ describe('setBusy', () => {
   });
 
   it('still sends keepalive when reading presence fails', async () => {
-    jest.useFakeTimers();
+    // Keep the mock socket's open microtask real so the connection is open
+    // (and has sent identify) before the test sets up drift.
+    jest.useFakeTimers({ doNotFake: ['queueMicrotask'] });
     const cb = makeObserver();
     makeConnection('http://t', 's1', cb);
     await Promise.resolve();
