@@ -185,6 +185,10 @@ function savedOpponentAlias(save: DurableApplicationState | null | undefined): s
   if (save?.session?.phase === 'terminal') return save.session.terminal.opponentAlias ?? undefined;
   return undefined;
 }
+/** A finished (terminal) session is display-only; only an unresolved one needs its hub back. */
+function savedSessionNeedsHub(save: DurableApplicationState): boolean {
+  return save.session?.phase === 'live' || save.session?.phase === 'pre-handshake';
+}
 const GRACE_DELAY_MS = 10_000n;
 const ABANDON_DELAY_MS = 120_000n;
 export type ApplicationIntent =
@@ -1516,11 +1520,12 @@ export function createApplication() {
           // getPresence and would otherwise undo explicit setBusy.
           return hubPresenceNow();
         },
-        // A saved session needs its hub back however long that takes; otherwise
-        // a hub that is missing or silent should be reported promptly.
+        // A live saved session needs its hub back however long that takes;
+        // otherwise (no session, or only a finished one on display) a hub that
+        // is missing or silent should be reported promptly.
         {
           failFastFirstConnect:
-            options.resetSession === true || storageRepository.loadState().session === null,
+            options.resetSession === true || !savedSessionNeedsHub(storageRepository.loadState()),
         },
       );
     } catch (err) {
