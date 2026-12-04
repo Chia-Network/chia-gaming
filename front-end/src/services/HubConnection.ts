@@ -209,6 +209,14 @@ function decodeGameEnvelope(input: ArrayBuffer): HubEnvelope | null {
   }
 }
 
+function samePresence(a: HubPresence, b: HubPresence): boolean {
+  if (!a.busy || !b.busy) return a.busy === b.busy;
+  return (
+    a.reasons.length === b.reasons.length &&
+    a.reasons.every((reason, index) => reason === b.reasons[index])
+  );
+}
+
 export class HubConnection {
   private hubUrl: string;
   private sessionId: string;
@@ -526,6 +534,26 @@ export class HubConnection {
     this.ws = null;
   }
 
+  /**
+   * Re-derive presence and resend it if it drifted from what the hub last
+   * heard. The hub only reflects what we report, so a missed setBusy after
+   * some state change would otherwise leave us stuck busy (or free) until the
+   * next reconnect.
+   */
+  private reconcilePresence(): void {
+    let next: HubPresence;
+    try {
+      next = this.getPresence();
+    } catch (error) {
+      // Never let a presence read failure stop the keepalive.
+      log(`[hub] presence reconcile skipped: ${String(error)}`);
+      return;
+    }
+    if (samePresence(next, this.presence)) return;
+    log(`[hub] presence drift corrected busy=${String(next.busy)}`);
+    this.setBusy(next);
+  }
+
   setBusy(presence: HubPresence) {
     this.presence = presence;
     this.sendWs(this.presencePayload('set_busy'));
@@ -565,6 +593,7 @@ export class HubConnection {
   private startKeepaliveTimer() {
     this.stopKeepaliveTimer();
     this.keepaliveTimer = setInterval(() => {
+      this.reconcilePresence();
       this.sendWs({ type: 'keepalive' });
     }, 15_000);
     if (typeof this.keepaliveTimer === 'object' && 'unref' in this.keepaliveTimer)
