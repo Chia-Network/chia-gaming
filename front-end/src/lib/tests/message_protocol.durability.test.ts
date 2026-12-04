@@ -143,7 +143,7 @@ describe('WASM command persistence', () => {
 });
 
 describe('durability failures', () => {
-  it('emits once for differing failures until a successful checkpoint re-arms reporting', () => {
+  it('emits once until a successful checkpoint re-arms reporting', () => {
     const { blob } = createReadyBlob();
     const warnings: string[] = [];
     const retry = jest.fn();
@@ -154,16 +154,14 @@ describe('durability failures', () => {
       if (event.type === 'durability-error') warnings.push(event.error);
     });
 
-    blob.reportDurabilityError(new Error('first failure'));
-    blob.reportDurabilityError(new Error('different failure'));
+    blob.reportDurabilityError();
+    blob.reportDurabilityError();
     expect(warnings).toHaveLength(1);
-    expect(warnings[0]).toContain('first failure');
 
     blob.clearDurabilityError();
     expect(retry).not.toHaveBeenCalled();
-    blob.reportDurabilityError(new Error('later episode'));
+    blob.reportDurabilityError();
     expect(warnings).toHaveLength(2);
-    expect(warnings[1]).toContain('later episode');
     unsubscribeRetry();
     sub.unsubscribe();
   });
@@ -186,7 +184,7 @@ describe('durability failures', () => {
       blob.makeMove('7', null);
       await jest.advanceTimersByTimeAsync(0);
       expect(warnings).toEqual([
-        'Session storage failed: background write failed. The session is continuing without a durable checkpoint; progress may be lost if this page closes before storage succeeds.',
+        'We couldn’t save your progress. You can keep playing, and the app will try again. If you close this page before the next successful save, you could lose recent progress. Technical details are in the Log tab.',
       ]);
       fail = false;
     } finally {
@@ -227,7 +225,7 @@ describe('durability failures', () => {
     try {
       await expect(blob.flushPendingWork()).rejects.toThrow('permanent write failure');
       expect(warnings).toHaveLength(1);
-      expect(warnings[0]).toContain('continuing without a durable checkpoint');
+      expect(warnings[0]).toContain('You can keep playing');
       expect(cradle.serialize()).toEqual(after);
       expect(sentMessages).toEqual([{ msgno: 2, msg: outbound }]);
       expect(blob.unackedMessages).toContainEqual({ msgno: 2n, msg: outbound });

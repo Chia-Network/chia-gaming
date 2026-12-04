@@ -1,3 +1,4 @@
+import { subscribeLog } from '../../services/log';
 import { buildDurableApplicationState } from '../session/sessionMachinePersist';
 import type { SessionController } from '../session/SessionController';
 import type { ChannelFundingEntry } from '../session/channelFundingStore';
@@ -51,24 +52,39 @@ describe('aggregate checkpoints', () => {
     expect(storageRepository.loadState()).toEqual(installed);
   });
 
-  it('logs ordinary aggregate write failures with a stack', async () => {
-    const failure = new Error('disk unavailable');
+  it('logs checkpoint failures and their cause without requesting another checkpoint', async () => {
+    const cause = new DOMException(
+      'Transaction is already committing or done.',
+      'InvalidStateError',
+    );
+    const failure = new Error('disk unavailable', { cause });
     const write = jest
       .spyOn(indexedDbStoragePort, 'writeApplicationState')
       .mockRejectedValueOnce(failure);
     const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const liveLog = jest.fn();
+    const stopLiveLog = subscribeLog(liveLog);
 
-    await expect(
-      storageRepository.write(storageRepository.patchApplicationState(() => activeSave())),
-    ).rejects.toBe(failure);
+    try {
+      await expect(
+        storageRepository.write(storageRepository.patchApplicationState(() => activeSave())),
+      ).rejects.toBe(failure);
 
-    expect(consoleError).toHaveBeenCalledTimes(1);
-    expect(consoleError.mock.calls[0][0]).toContain(
-      '[error] aggregate checkpoint failed: Error: disk unavailable',
-    );
-    expect(consoleError.mock.calls[0][0]).toContain(failure.stack);
-    write.mockRestore();
-    consoleError.mockRestore();
+      expect(consoleError).toHaveBeenCalledTimes(1);
+      const report = consoleError.mock.calls[0][0];
+      expect(report).toContain('[error] aggregate checkpoint failed: Error: disk unavailable');
+      expect(report).toContain(failure.stack);
+      expect(report).toContain(`Caused by: ${cause.stack}`);
+      expect(liveLog).toHaveBeenCalledWith(expect.stringContaining(report), false);
+
+      const bufferedLog = jest.fn();
+      subscribeLog(bufferedLog)();
+      expect(bufferedLog).toHaveBeenCalledWith(expect.stringContaining(report), false);
+    } finally {
+      stopLiveLog();
+      write.mockRestore();
+      consoleError.mockRestore();
+    }
   });
 
   it('writes session and wallet obligations as one application state', async () => {

@@ -2770,10 +2770,12 @@ export function createApplication() {
       const cleanup = [
         walletOwner.start(),
         recovery.start(),
-        subscribeLog((line) =>
+        subscribeLog((line, requestCheckpoint) =>
           deferStateUpdate(() => {
             const next = appendDiagnosticEntry(state.logLines, line);
             update('logLines', next);
+            // A checkpoint failure must be visible without scheduling another write.
+            if (!requestCheckpoint) return;
             if (
               !line.includes('[clvm-diagnostic token=') ||
               !sessionController?.recordClvmDiagnostic(line)

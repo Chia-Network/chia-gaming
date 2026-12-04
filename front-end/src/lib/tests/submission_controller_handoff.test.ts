@@ -123,7 +123,7 @@ describe('submission controller handoff and quiescence', () => {
     const failure = new Error('terminal checkpoint failed');
     const reportDurabilityError = jest.spyOn(controller, 'reportDurabilityError');
     const flush = jest.spyOn(runtime, 'flush').mockImplementation(async () => {
-      controller.reportDurabilityError(failure);
+      controller.reportDurabilityError();
       throw failure;
     });
     const persistTerminal = jest.fn().mockResolvedValue(undefined);

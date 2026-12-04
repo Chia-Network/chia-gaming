@@ -215,7 +215,7 @@ class StorageRepository {
         !(error instanceof StorageAuthorityLostError) &&
         !(error instanceof StorageAuthorityRequiredError)
       ) {
-        diagStack('aggregate checkpoint failed', error);
+        diagStack('aggregate checkpoint failed', error, { inApp: true });
       }
       throw error;
     });

@@ -86,7 +86,7 @@ export function finalizeTerminalSession(
       ) {
         throw error;
       }
-      args.controller.reportDurabilityError(error);
+      args.controller.reportDurabilityError();
     }
     dependencies.updateMarker();
     dependencies.teardown(args.controller);
