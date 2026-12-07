@@ -20,9 +20,8 @@
     "bech32": "^2.0.0",
     "chia-gaming-bencodex": "workspace:*",
     "chia-gaming-protocol-constants": "workspace:*",
-    "class-variance-authority": "0.7.1",
+    "chia-gaming-ui": "workspace:*",
     "clvm-lib": "1.0.1",
-    "cn": "0.5.2",
     "framer-motion": "14.14.0",
     "lucide-react": "1.74.0",
     "qrcode": "1.5.4",
@@ -84,6 +83,7 @@
       "^radix-ui$": "<rootDir>/node_modules/radix-ui",
       "^@/(.*)$": "<rootDir>/src/$1",
       "^@games/(.*)$": "<rootDir>/../games/$1",
+      "^chia-gaming-ui/(.*)$": "<rootDir>/../shared/ui/src/$1",
       "\\.(jpg|jpeg|png|gif|eot|otf|webp|svg|ttf|woff|woff2|mp4|webm|wav|mp3|m4a|aac|oga)$": "<rootDir>/scripts/testMock.js",
       "\\.(css|less)$": "<rootDir>/scripts/testMock.js"
     },

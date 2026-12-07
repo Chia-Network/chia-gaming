@@ -7,7 +7,7 @@ import {
   type Setup2048Board,
   type Setup2048Direction,
 } from '../lib/setup2048';
-import { Button } from './ui/button';
+import { Button } from 'chia-gaming-ui/components/button';
 
 export const SETUP_2048_SLIDE_MS = 150;
 type Tile = { id: number; index: number; value: number; appearance?: 'new' | 'merged' };

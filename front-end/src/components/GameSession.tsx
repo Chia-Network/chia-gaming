@@ -25,7 +25,7 @@ import { COPY_FAILED_TITLE, CopyIcon } from './CopyIcon';
 import { SessionTransitionSurface } from './SessionTransitionSurface';
 
 import { motion, useMotionValue, useDragControls } from 'framer-motion';
-import { Button } from './ui/button';
+import { Button } from 'chia-gaming-ui/components/button';
 import {
   browserErrorReport,
   markClientErrorReported,
@@ -34,8 +34,8 @@ import {
 import { log, recentLogText } from '../services/log';
 import { ComposeProposalDialog, ReviewProposalDialog } from './GameProposalDialogs';
 import { bindNotificationOverlayDismissKeys } from './notificationOverlayKeyboard';
-import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
-import { Separator } from './ui/separator';
+import { Card, CardContent, CardHeader, CardTitle } from 'chia-gaming-ui/components/card';
+import { Separator } from 'chia-gaming-ui/components/separator';
 
 const FOCUSABLE_SELECTOR =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';

@@ -1,8 +1,8 @@
 import { useState, useCallback } from 'react';
 import { Autocomplete } from '@base-ui/react/autocomplete';
 import { ChevronDownIcon } from 'lucide-react';
-import { Button } from './ui/button';
-import { Input } from './ui/input';
+import { Button } from 'chia-gaming-ui/components/button';
+import { Input } from 'chia-gaming-ui/components/input';
 
 // Suggested hubs; the first one prefills the field.
 const KNOWN_HUBS = ['https://hub.nokitlan.com'];

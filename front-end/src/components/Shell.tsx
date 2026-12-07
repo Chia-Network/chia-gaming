@@ -23,7 +23,7 @@ import { parseOptionalBigInt } from '../lib/session/peerSessionParams';
 import { installHubIframeAuthentication } from '../services/hubIframeAuthentication';
 import { CoinOfInterestEntry, HubLiveness, WalletIdentity } from '../types/ChiaGaming';
 import { formatMojos } from '../util';
-import { Button } from './ui/button';
+import { Button } from 'chia-gaming-ui/components/button';
 import CloudWalletApprovalNotice from './CloudWalletApprovalNotice';
 import CloudWalletCancellationNotice from './CloudWalletCancellationNotice';
 import { ConnectionSetupModal } from './ConnectionSetupModal';
@@ -35,13 +35,17 @@ import { SessionTransitionSurface } from './SessionTransitionSurface';
 import { Setup2048Provider } from './Setup2048';
 import { WalletTopUp } from './WalletTopUp';
 import WalletRecoveryNotice from './WalletRecoveryNotice';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collapsible';
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from 'chia-gaming-ui/components/collapsible';
 import { ChevronDownIcon } from 'lucide-react';
 
 import { HubPicker } from './HubPicker';
-import { Input } from './ui/input';
-import { Tabs, TabsList, TabsTrigger } from './ui/tabs';
-import { ToggleGroup, ToggleGroupItem } from './ui/toggle-group';
+import { Input } from 'chia-gaming-ui/components/input';
+import { Tabs, TabsList, TabsTrigger } from 'chia-gaming-ui/components/tabs';
+import { ToggleGroup, ToggleGroupItem } from 'chia-gaming-ui/components/toggle-group';
 
 type TabId = 'wallet' | 'hub' | 'game' | 'history' | 'log';
 

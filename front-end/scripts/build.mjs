@@ -32,6 +32,7 @@ const result = await build({
   alias: {
     '@': './src',
     '@games': '../games',
+    'chia-gaming-ui': '../shared/ui/src',
     react: './node_modules/react',
     'clvm-lib': './node_modules/clvm-lib',
     'radix-ui': './node_modules/radix-ui',

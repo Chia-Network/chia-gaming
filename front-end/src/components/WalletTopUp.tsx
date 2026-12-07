@@ -5,7 +5,7 @@ import { getCurrencyLabels } from '../constants/currency';
 import { desktopCloudWalletBridge } from '../lib/wallet/cloudWalletOAuth';
 import { useCopyToClipboard } from '../hooks/useCopyToClipboard';
 import { WalletTopUpOptions } from '../types/ChiaGaming';
-import { Button } from './ui/button';
+import { Button } from 'chia-gaming-ui/components/button';
 
 const BUY_ORDER_MESSAGE_TYPE = 'chia-cloud-wallet/buy-order';
 
