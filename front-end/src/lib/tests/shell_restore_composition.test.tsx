@@ -818,7 +818,9 @@ describe('Shell production restore composition', () => {
     });
     await waitForText(renderer!, 'Connecting wallet…');
     expect(begin.mock.calls.at(-1)?.[1]).toBe(true);
-    expect(renderer!.root.findByProps({ value: 'wc:new' }).type).toBe('textarea');
+    expect(
+      renderer!.root.findAll((node) => node.type === 'textarea' && node.props.value === 'wc:new'),
+    ).toHaveLength(1);
     expect(renderer!.root.findAllByProps({ children: 'QR code expired' })).toHaveLength(0);
     await act(async () => {
       await application.dispatch({ type: 'wallet-cancel' });

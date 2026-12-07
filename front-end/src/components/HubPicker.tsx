@@ -149,13 +149,14 @@ export function HubPicker({ onConnect, connectionError, defaultHubUrl }: HubPick
         </div>
 
         {__DEV_BUILD__ && (
-          <button
-            type="button"
+          <Button
             onClick={() => onConnect('http://localhost:3003')}
-            className="text-xs text-canvas-solid underline hover:text-canvas-text"
+            variant="link"
+            size="sm"
+            className="h-auto p-0 text-xs text-muted-foreground"
           >
             dev: connect to local hub (localhost:3003)
-          </button>
+          </Button>
         )}
       </div>
     </div>

@@ -176,12 +176,7 @@ export class GameSessionErrorBoundary extends Component<ErrorBoundaryProps, Erro
             componentStack={this.state.componentStack}
             onReload={() => window.location.reload()}
           />
-          <button
-            className="px-4 py-2 rounded bg-canvas-solid text-canvas-bg-subtle hover:opacity-90"
-            onClick={() => window.location.reload()}
-          >
-            Reload
-          </button>
+          <Button onClick={() => window.location.reload()}>Reload</Button>
         </div>
       );
     }
@@ -247,13 +242,14 @@ function CoinId({ hex }: { hex: string }) {
   return (
     <span className="inline-flex items-center gap-1">
       <span className="font-mono text-[11px] select-all text-canvas-text-contrast">0x{hex}</span>
-      <button
+      <Button
         onClick={() => void copy(`0x${hex}`)}
-        className="inline-flex items-center p-0.5 rounded hover:bg-canvas-bg-hover transition-colors text-canvas-solid hover:text-canvas-text-contrast"
+        variant="ghost"
+        size="icon-xs"
         title={state === 'failed' ? COPY_FAILED_TITLE : 'Copy coin ID'}
       >
         <CopyIcon state={state} className="w-3.5 h-3.5" />
-      </button>
+      </Button>
     </span>
   );
 }

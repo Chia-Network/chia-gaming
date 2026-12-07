@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { Button } from 'chia-gaming-ui/components/button';
+import { NativeSelect, NativeSelectOption } from 'chia-gaming-ui/components/native-select';
 import { Popover } from 'radix-ui';
 import type { CardDeckChoice } from '../../host';
 import { CARD_DECKS, type CardDeck, type CardDeckCredit } from './decks';
@@ -13,21 +15,19 @@ export function CardDeckPicker({ deck, choice }: { deck: CardDeck; choice: CardD
     <div className="flex items-center gap-1 text-xs text-canvas-text">
       <label className="flex items-center gap-1">
         Deck
-        {/* Styled like the Rules? button beside it, with a chevron of its own. */}
-        <span className="relative flex items-center">
-          <select
-            className="appearance-none rounded border border-canvas-line bg-canvas-bg-subtle py-0.5 pr-6 pl-2 text-xs text-canvas-text-contrast hover:bg-canvas-bg-hover"
-            value={deck.id}
-            onChange={(event) => choice.choose(event.target.value)}
-          >
-            {CARD_DECKS.map(({ id, name }) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </select>
-          <ChevronIcon />
-        </span>
+        {/* Sized like the Rules? button beside it. */}
+        <NativeSelect
+          size="sm"
+          className="h-6 py-0 pr-7 pl-2 text-xs data-[size=sm]:h-6 data-[size=sm]:py-0"
+          value={deck.id}
+          onChange={(event) => choice.choose(event.target.value)}
+        >
+          {CARD_DECKS.map(({ id, name }) => (
+            <NativeSelectOption key={id} value={id}>
+              {name}
+            </NativeSelectOption>
+          ))}
+        </NativeSelect>
       </label>
       {deck.credit && <CreditInfo deckName={deck.name} credit={deck.credit} />}
     </div>
@@ -62,8 +62,8 @@ function CreditInfo({ deckName, credit }: { deckName: string; credit: CardDeckCr
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger
+        asChild
         aria-label={`About the ${deckName} cards`}
-        className="rounded-full p-0.5 text-canvas-text hover:text-canvas-text-contrast"
         onPointerEnter={hover(true)}
         onPointerLeave={hover(false)}
         onClick={(event) => {
@@ -72,7 +72,9 @@ function CreditInfo({ deckName, credit }: { deckName: string; credit: CardDeckCr
           if (!open || !pinned.current) pinned.current = true;
         }}
       >
-        <InfoIcon />
+        <Button variant="ghost" size="icon-xs" className="rounded-full">
+          <InfoIcon />
+        </Button>
       </Popover.Trigger>
       <Popover.Content
         align="end"
@@ -121,23 +123,6 @@ function InfoIcon() {
       <circle cx="12" cy="12" r="10" />
       <path d="M12 16v-4" />
       <path d="M12 8h.01" />
-    </svg>
-  );
-}
-
-function ChevronIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      className="pointer-events-none absolute right-1.5 size-3 text-canvas-text"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="m6 9 6 6 6-6" />
     </svg>
   );
 }
