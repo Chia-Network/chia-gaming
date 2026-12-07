@@ -64,6 +64,18 @@ describe('shared AmountInput block', () => {
     expect(field.value()).toBe('200000000');
   });
 
+  it('reports text that becomes valid when the unit switches', () => {
+    const field = renderField(10n);
+    field.type('1.5');
+    expect(field.value()).toBe('10');
+    expect(field.text()).toContain('Enter a positive amount.');
+
+    field.click(field.unitButton());
+    expect(field.input().props.value).toBe('1.5');
+    expect(field.value()).toBe('1500000000000');
+    expect(field.input().props['aria-invalid']).toBeUndefined();
+  });
+
   it('offers Use max above the reserve and shows the capped value', () => {
     const field = renderField(10n, 50n);
     field.type('80');

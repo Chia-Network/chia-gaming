@@ -96,6 +96,19 @@ export function AmountInput({
   const otherUnit: AmountUnit = unit === 'mojo' ? 'xch' : 'mojo';
   const invalid = !valid || exceeds || !!error;
 
+  // Show the text and report what it means in `nextUnit`, so the caller's
+  // amount always matches what the field displays as valid.
+  const showText = (nextRaw: string, nextUnit: AmountUnit) => {
+    setRaw(nextRaw);
+    const mojos = parseAmount(nextRaw, nextUnit);
+    const nextValid = isValidAmount(mojos);
+    onDraftChange?.(nextValid ? mojos : null);
+    if (nextValid) {
+      lastReported.current = mojos;
+      onChange(mojos);
+    }
+  };
+
   return (
     <Field data-invalid={invalid || undefined}>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
@@ -107,17 +120,7 @@ export function AmountInput({
           value={raw}
           disabled={disabled}
           aria-invalid={invalid || undefined}
-          onChange={(event) => {
-            const next = event.target.value;
-            setRaw(next);
-            const mojos = parseAmount(next, unit);
-            const nextValid = isValidAmount(mojos);
-            onDraftChange?.(nextValid ? mojos : null);
-            if (nextValid) {
-              lastReported.current = mojos;
-              onChange(mojos);
-            }
-          }}
+          onChange={(event) => showText(event.target.value, unit)}
           onBlur={onBlur}
           onKeyDown={(event) => {
             if (event.key === 'Enter') onEnter?.();
@@ -134,10 +137,15 @@ export function AmountInput({
             aria-label={`Enter in ${unitLabels[otherUnit]}`}
             title={`Enter in ${unitLabels[otherUnit]}`}
             onClick={() => {
-              if (parsed !== null) {
-                setRaw(otherUnit === 'xch' ? mojosToXch(parsed) : parsed.toString());
-              }
+              // Text that was invalid in the old unit may be valid in the new one.
+              const nextRaw =
+                parsed === null
+                  ? raw
+                  : otherUnit === 'xch'
+                    ? mojosToXch(parsed)
+                    : parsed.toString();
               setUnit(otherUnit);
+              showText(nextRaw, otherUnit);
             }}
           >
             {unitLabels[unit]}
