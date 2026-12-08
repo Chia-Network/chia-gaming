@@ -1710,6 +1710,7 @@ export function createApplication() {
     sessionController?.abandon();
   };
   const finishResolvedSessionDisplay = async (hasError: boolean): Promise<boolean> => {
+    const switchHub = shouldSwitchToHubOnResolved(sessions.state.sessionPhase, hasError);
     const controller = sessionController;
     if (!controller) {
       setSessionError(true);
@@ -1767,6 +1768,7 @@ export function createApplication() {
         myName: terminal.identity.myName,
         opponentName: terminal.identity.opponentName,
         iStarted: terminal.identity.iStarted,
+        saveFailed: terminal.saveFailed,
       });
       abandonPending = false;
       sessionFinishedCleanup = true;
@@ -1800,6 +1802,7 @@ export function createApplication() {
       }
       setRestoreStatus(restoreGate.restoreStatus);
       setRestoreError(null);
+      if (switchHub && !terminal.saveFailed) setActiveTab('hub');
       return true;
     });
   };
@@ -1809,14 +1812,9 @@ export function createApplication() {
   ): void | Promise<boolean> => {
     if (phase === 'resolved') {
       if (sessionFinishedCleanup) return Promise.resolve(true);
-      const previousPhase = sessions.state.sessionPhase;
-      const switchHub = shouldSwitchToHubOnResolved(previousPhase, !!hasError);
       const bcType = state.walletView.walletType;
       if (bcType) walletOwner.watchBalance();
-      return finishResolvedSessionDisplay(!!hasError).then((finished) => {
-        if (finished && switchHub) setActiveTab('hub');
-        return finished;
-      });
+      return finishResolvedSessionDisplay(!!hasError);
     }
     setSessionPhase(phase);
     setSessionError(!!hasError);
@@ -2772,10 +2770,12 @@ export function createApplication() {
       const cleanup = [
         walletOwner.start(),
         recovery.start(),
-        subscribeLog((line) =>
+        subscribeLog((line, requestCheckpoint) =>
           deferStateUpdate(() => {
             const next = appendDiagnosticEntry(state.logLines, line);
             update('logLines', next);
+            // A checkpoint failure must be visible without scheduling another write.
+            if (!requestCheckpoint) return;
             if (
               !line.includes('[clvm-diagnostic token=') ||
               !sessionController?.recordClvmDiagnostic(line)

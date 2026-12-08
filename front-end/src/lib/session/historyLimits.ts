@@ -21,14 +21,18 @@ export function diagnosticLogUtf8Bytes(entries: readonly string[]): number {
  * Keep the newest contiguous complete diagnostics that fit the byte budget.
  * An entry that cannot fit by itself is dropped; strings are never split.
  */
-export function recentDiagnosticEntries(entries: readonly string[]): string[] {
+export function recentDiagnosticEntries<T extends string | { line: string }>(
+  entries: readonly T[],
+): T[] {
   const countBounded = recentEntries(entries, DIAGNOSTIC_LOG_LIMIT);
-  const retained: string[] = [];
+  const retained: T[] = [];
   let bytes = 0;
 
   for (let index = countBounded.length - 1; index >= 0; index -= 1) {
     const entry = countBounded[index];
-    const entryBytes = utf8Encoder.encode(entry).byteLength;
+    const entryBytes = utf8Encoder.encode(
+      typeof entry === 'string' ? entry : entry.line,
+    ).byteLength;
     if (entryBytes > DIAGNOSTIC_LOG_UTF8_BYTE_LIMIT) continue;
     if (bytes + entryBytes > DIAGNOSTIC_LOG_UTF8_BYTE_LIMIT) break;
     retained.push(entry);
@@ -39,6 +43,9 @@ export function recentDiagnosticEntries(entries: readonly string[]): string[] {
   return retained;
 }
 
-export function appendDiagnosticEntry(entries: readonly string[], entry: string): string[] {
+export function appendDiagnosticEntry<T extends string | { line: string }>(
+  entries: readonly T[],
+  entry: T,
+): T[] {
   return recentDiagnosticEntries([...entries, entry]);
 }

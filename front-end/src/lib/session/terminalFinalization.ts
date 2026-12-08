@@ -47,6 +47,7 @@ export interface TerminalFinalizationResult {
   model: SessionModel;
   identity: TerminalSessionIdentity;
   coins: CoinOfInterestEntry[];
+  saveFailed: boolean;
 }
 
 export function finalizeTerminalSession(
@@ -77,6 +78,7 @@ export function finalizeTerminalSession(
       },
       coinsOfInterest: coins,
     };
+    let saveFailed = false;
     try {
       await dependencies.persistTerminal(capture);
     } catch (error) {
@@ -86,11 +88,11 @@ export function finalizeTerminalSession(
       ) {
         throw error;
       }
-      args.controller.reportDurabilityError(error);
+      saveFailed = true;
     }
     dependencies.updateMarker();
     dependencies.teardown(args.controller);
-    return { model, identity, coins };
+    return { model, identity, coins, saveFailed };
   })();
   pendingFinalizations.set(args.controller, finalization);
   void finalization.then(

@@ -1,3 +1,4 @@
+import { PendingHardResetError } from '../session/indexedDb';
 import { isLeaseConflict, markSavedSession } from '../session/saveCoordination';
 import type { DurableApplicationState } from '../session/saveEnvelope';
 import {
@@ -31,7 +32,11 @@ export interface BootRecoveryBoundaryDependencies {
   reload?: () => void;
 }
 
+const pendingHardResetMessage =
+  'A pending hard reset is still blocked. Close other app tabs and wallet connections, then retry.';
+
 function errorMessage(error: unknown): string {
+  if (error instanceof PendingHardResetError) return pendingHardResetMessage;
   return error instanceof Error ? error.message : String(error);
 }
 
@@ -88,8 +93,7 @@ export class Recovery {
         this.setState({
           kind: 'loadFailed',
           resetAlreadyApproved: true,
-          loadError:
-            'A pending hard reset is still blocked. Close other app tabs and wallet connections, then retry.',
+          loadError: pendingHardResetMessage,
         });
         return;
       }

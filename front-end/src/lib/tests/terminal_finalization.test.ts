@@ -297,7 +297,7 @@ it('blocks teardown on a deferred IndexedDB write and coalesces duplicate finali
   ).toEqual(liveCradle);
 
   releaseWrite();
-  await first;
+  await expect(first).resolves.toMatchObject({ saveFailed: false });
 
   expect(events).toEqual([
     'controller-quiesce-and-seal',
@@ -1144,18 +1144,7 @@ it('freezes both role-aware Krunk timeout boards after queued terminal reduction
 
 it('returns the terminal result and tears down after an ordinary write failure', async () => {
   const events: string[] = [];
-  const reportDurabilityError = jest.fn();
-  const controller = {
-    getWalletProviderScope: () => walletProviderScope,
-    quiesceAndSealForTerminalFinalization: async () => {
-      events.push('controller-quiesce-and-seal');
-      return {
-        model: structuredClone(model),
-        coinsOfInterest: [{ label: 'Reward coin', id: 'coin-1' }],
-      };
-    },
-    reportDurabilityError,
-  } as unknown as SessionController;
+  const controller = makeController(events);
   const teardown = jest.fn(() => events.push('teardown'));
   const dependencies: TerminalFinalizationDependencies = {
     persistTerminal: async (capture) => {
@@ -1169,12 +1158,9 @@ it('returns the terminal result and tears down after an ordinary write failure',
   const terminal = await finalizeTerminalSession(finalizationArgs(controller), dependencies);
 
   expect(terminal.model).toEqual(model);
+  expect(terminal.saveFailed).toBe(true);
   expect(events).toEqual(['controller-quiesce-and-seal', 'marker', 'teardown']);
   expect(teardown).toHaveBeenCalledTimes(1);
-  expect(reportDurabilityError).toHaveBeenCalledTimes(1);
-  expect(reportDurabilityError).toHaveBeenCalledWith(
-    expect.objectContaining({ message: 'deferred IndexedDB write failed' }),
-  );
   expect(hasSavedSessionMarker()).toBe(true);
   const cached = storageRepository.loadState();
   expect(cached.session?.phase).toBe('terminal');
@@ -1190,7 +1176,6 @@ it('returns the terminal result and tears down after an ordinary write failure',
 
   expect(events).toEqual(['controller-quiesce-and-seal', 'marker', 'teardown']);
   expect(teardown).toHaveBeenCalledTimes(1);
-  expect(reportDurabilityError).toHaveBeenCalledTimes(1);
   storageRepository._resetForTests();
   const restored = await storageRepository.readCurrentState();
   expect(restored?.session).not.toHaveProperty('live');

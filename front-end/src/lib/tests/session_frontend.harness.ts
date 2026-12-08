@@ -47,8 +47,8 @@ export function stubApplicationSession(model: import('../session/model').Session
       sendPeerKeepalive: jest.fn(),
       setWallet: jest.fn(),
     } as unknown as import('../session/SessionController').SessionController,
-    publish(next: import('../session/model').SessionModel) {
-      presentation = { ...presentation, model: next };
+    publish(next: import('../session/model').SessionModel, phase = presentation.phase) {
+      presentation = { ...presentation, model: next, phase };
       for (const listener of listeners) listener({ type: 'batch-complete', presentation });
     },
   };
