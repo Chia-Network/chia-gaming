@@ -421,6 +421,25 @@ describe('SageBlockchainInterface', () => {
     expect(JSON.parse(mockBuildWalletSpend.mock.calls.at(-1)![0]).coins).toEqual([]);
   });
 
+  it('reports an empty Sage signature and makes the fee input available again', async () => {
+    jest.mocked(sageRpc.getAssetCoins).mockResolvedValue([walletCoin('bb', 900n)] as never);
+    jest.mocked(sageRpc.signCoinSpends).mockResolvedValueOnce(null);
+    const sage = await connectedSage();
+    const provider = sage.getWalletOfferProvider()!;
+    const owner = { installationPlayerId: 'p', peerSessionId: 's', providerScope: provider.scope };
+    const operation = { owner, purpose: { kind: 'fee' as const, operationId: 'fee' } };
+
+    await expect(provider.beginCreation(operation, feeRequest)).resolves.toEqual({
+      kind: 'failure',
+      reason:
+        'Sage could not sign spend: No signature was returned. Approve the signing request in Sage if prompted',
+    });
+    await expect(provider.beginCreation(operation, feeRequest)).resolves.toMatchObject({
+      kind: 'created-reserved',
+    });
+    expect(JSON.parse(mockBuildWalletSpend.mock.calls[1][0]).coins).toHaveLength(1);
+  });
+
   it('reports a lost WalletConnect signing call as unavailable', async () => {
     jest.mocked(sageRpc.getAssetCoins).mockResolvedValue([walletCoin('bb', 900n)] as never);
     jest
