@@ -754,8 +754,15 @@ const Shell = ({ application }: { application: ApplicationFrontend }) => {
   const sessionPaneTransition =
     transition.kind === 'pending' && transition.scope === 'session-pane';
   const hasLiveSessionModel = dashboardSessionModel !== null && sessionPhase !== 'resolved';
-  const dashboardView: GameDashboardViewModel = selectGameDashboardView(dashboardSessionModel, {
-    hasSession: dashboardSessionModel !== null,
+  // A finished session's frozen model stays mounted until a new session
+  // replaces it. While a new session prompt is up, its stale channel status
+  // (e.g. "Failed") and balances would read as belonging to the new session.
+  const statusBarModel =
+    sessionPhase === 'resolved' && (pendingAdvisory !== null || pendingProposal !== null)
+      ? null
+      : dashboardSessionModel;
+  const dashboardView: GameDashboardViewModel = selectGameDashboardView(statusBarModel, {
+    hasSession: statusBarModel !== null,
     sessionFinalized: sessionPhase === 'resolved',
     setupPending: shouldSynthesizeSetupPending(sessionPaneTransition, hasLiveSessionModel),
     actionsBlocked: bootState.kind !== 'ready',
@@ -763,10 +770,8 @@ const Shell = ({ application }: { application: ApplicationFrontend }) => {
     abandonEnabled,
     peerLiveness,
   });
-  const statusBarBalances = selectStatusBarBalances(dashboardSessionModel);
-  const dashboardCoins = dashboardSessionModel
-    ? selectDashboardCoins(dashboardSessionModel, coins)
-    : coins;
+  const statusBarBalances = selectStatusBarBalances(statusBarModel);
+  const dashboardCoins = statusBarModel ? selectDashboardCoins(statusBarModel, coins) : coins;
   const sessionConsentOverlay = pendingAdvisory ? (
     <div className="absolute inset-0 flex items-center justify-center bg-canvas-bg/80 backdrop-blur-sm z-50">
       <div className="bg-canvas-bg border border-canvas-border rounded-lg p-6 shadow-lg max-w-sm text-center">
