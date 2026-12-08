@@ -107,6 +107,7 @@ const PREFERENCE_FIELDS = new Set([
   'feeUnit',
   'hubUrl',
   'lastHubUrl',
+  'knownHubUrls',
   'activeTab',
   'unreadGame',
   'walletAlert',
@@ -269,6 +270,10 @@ function parsePreferences(value: unknown): SessionPreferencesSave {
     feeUnit,
     hubUrl: optionalString(fields.hubUrl, 'preferences.hubUrl'),
     lastHubUrl: optionalString(fields.lastHubUrl, 'preferences.lastHubUrl'),
+    knownHubUrls:
+      fields.knownHubUrls === undefined
+        ? undefined
+        : parseStringArray(fields.knownHubUrls, 'preferences.knownHubUrls'),
     activeTab: optionalString(fields.activeTab, 'preferences.activeTab'),
     unreadGame:
       fields.unreadGame === undefined

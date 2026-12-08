@@ -812,9 +812,13 @@ describe('first connection fail-fast', () => {
     MockWebSocket.autoOpen = false;
   });
 
-  function makeFailFastConnection(observer: ReturnType<typeof makeObserver>): HubConnection {
+  function makeFailFastConnection(
+    observer: ReturnType<typeof makeObserver>,
+    options: { newHub?: boolean } = {},
+  ): HubConnection {
     const conn = new HubConnection('http://t', SESSION_ID, observer.emit, observer.getPresence, {
       failFastFirstConnect: true,
+      ...options,
     });
     activeConnections.add(conn);
     return conn;
@@ -910,6 +914,32 @@ describe('first connection fail-fast', () => {
     jest.advanceTimersByTime(7500);
     expect(MockWebSocket.instance).not.toBe(first);
     expect(cb.events('closed')).toHaveLength(0);
+  });
+
+  it('gives up after 3 seconds when a never-registered hub keeps refusing', () => {
+    jest.useFakeTimers();
+    expectedHubDisconnects = 1;
+    const cb = makeObserver();
+    makeFailFastConnection(cb, { newHub: true });
+    refuse();
+    // The only retry lands on the 3 second deadline.
+    jest.advanceTimersByTime(2999);
+    expect(cb.events('closed')).toHaveLength(0);
+    jest.advanceTimersByTime(1);
+    refuse();
+    expect(cb.events('closed')).toHaveLength(1);
+  });
+
+  it('gives up after 5 seconds when a never-registered hub does not answer', () => {
+    jest.useFakeTimers();
+    const cb = makeObserver();
+    makeFailFastConnection(cb, { newHub: true });
+    open();
+
+    jest.advanceTimersByTime(4999);
+    expect(cb.events('closed')).toHaveLength(0);
+    jest.advanceTimersByTime(1);
+    expect(cb.events('closed')).toHaveLength(1);
   });
 
   it('keeps retrying an unreachable hub when fail-fast is not requested', () => {
