@@ -617,6 +617,59 @@ describe('Shell production restore composition', () => {
     expect(gamePanel.findAllByProps({ role: 'alert' })).not.toContain(warning);
   });
 
+  it.each([
+    { saveFailed: true, expectedTab: 'game' },
+    { saveFailed: false, expectedTab: 'hub' },
+  ] as const)(
+    'selects $expectedTab after a clean finish (save failed: $saveFailed)',
+    async ({ saveFailed, expectedTab }) => {
+      const save = activeSave({ activeTab: 'game', channelStatus: { state: 'Active' } });
+      const liveModel = createSessionModel({
+        channel: { status: { ...INITIAL_CHANNEL_STATUS_MODEL, state: 'Active' } },
+        restore: { status: 'restored', error: null },
+      });
+      const terminalModel = createSessionModel({
+        channel: { status: { ...INITIAL_CHANNEL_STATUS_MODEL, state: 'ResolvedClean' } },
+        restore: liveModel.restore,
+      });
+      const session = stubApplicationSession(liveModel);
+      session.controller.getWalletProviderScope = () => save.walletContext!;
+      session.controller.quiesceAndSealForTerminalFinalization = async () => ({
+        model: terminalModel,
+        coinsOfInterest: [],
+      });
+      jest.mocked(sessionHost.createSessionController).mockReturnValue(session.controller);
+      await storageRepository.claimApplicationState();
+      await storageRepository.write(storageRepository.patchApplicationState(() => save));
+      markSavedSession();
+      releaseLeaseIfOwner();
+      storageRepository._resetForTests();
+
+      const application = createApplication();
+      act(() => {
+        renderer = create(React.createElement(Shell, { application }));
+        stop = application.start();
+      });
+      await waitForAutoResume(application);
+      expect(application.snapshot().sessionPhase).toBe('off-chain');
+
+      const write = storageRepository.write.bind(storageRepository);
+      jest.spyOn(storageRepository, 'write').mockImplementation(async (snapshot) => {
+        if (saveFailed && snapshot.session?.phase === 'terminal') {
+          throw new Error('Terminal save failed');
+        }
+        await write(snapshot);
+      });
+      act(() => session.publish(terminalModel, 'resolved'));
+      await waitForText(renderer!, 'Clean shutdown successful');
+
+      expect(application.snapshot().terminalFinalizationBlocker).toBeNull();
+      expect(application.snapshot().sessionPhase).toBe('resolved');
+      expect(application.snapshot().terminalPresentation?.saveFailed).toBe(saveFailed);
+      expect(application.snapshot().activeTab).toBe(expectedTab);
+    },
+  );
+
   it('can select another Cloud vault after reloading a resolved channel', async () => {
     const first = { id: 'first', name: 'First vault', address: null };
     const second = { id: 'second', name: 'Second vault', address: null };
