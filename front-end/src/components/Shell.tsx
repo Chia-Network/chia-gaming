@@ -1508,6 +1508,15 @@ const Shell = ({ application }: { application: ApplicationFrontend }) => {
                 {terminalFinalizationBlocker}
               </div>
             )}
+            {terminalPresentation?.saveFailed && (
+              <div
+                role="alert"
+                className="px-4 py-2 text-sm text-alert-text bg-canvas-bg-subtle border-b border-canvas-border"
+              >
+                We couldn’t save the finished session. If you reload, the app may restore an earlier
+                checkpoint.
+              </div>
+            )}
             <GameDashboard
               view={dashboardView}
               balances={statusBarBalances}

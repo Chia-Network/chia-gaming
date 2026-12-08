@@ -1755,6 +1755,7 @@ export function createApplication() {
         myName: terminal.identity.myName,
         opponentName: terminal.identity.opponentName,
         iStarted: terminal.identity.iStarted,
+        saveFailed: terminal.saveFailed,
       });
       abandonPending = false;
       sessionFinishedCleanup = true;

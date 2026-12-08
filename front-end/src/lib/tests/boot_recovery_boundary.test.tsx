@@ -330,6 +330,25 @@ describe('BootRecoveryBoundary composed Shell recovery', () => {
     claim.mockRestore();
   });
 
+  it('shows the existing recovery message when a pending hard reset blocks the claim', async () => {
+    await indexedDbStoragePort.beginHardReset('other-tab');
+
+    act(() => {
+      renderer = create(
+        createElement(ShellBootHarness, {
+          externalHub: Promise.resolve(),
+          externalWallet: Promise.resolve(),
+          reload: jest.fn(),
+        }),
+      );
+    });
+
+    await waitForRender(
+      renderer!,
+      'A pending hard reset is still blocked. Close other app tabs and wallet connections, then retry.',
+    );
+  });
+
   it('reloads to finish a retried hard reset that is only blocked', async () => {
     const originalIndexedDb = indexedDB;
     localStorage.setItem('appState_pendingWipe', '1');

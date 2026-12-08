@@ -56,6 +56,13 @@ export class StorageAuthorityRequiredError extends Error {
   }
 }
 
+export class PendingHardResetError extends Error {
+  constructor() {
+    super('A durable hard reset is pending');
+    this.name = 'PendingHardResetError';
+  }
+}
+
 export interface ClaimedStorageSnapshot {
   authority: DurableStorageAuthority;
   applicationState: DurableApplicationState | null;
@@ -341,7 +348,7 @@ function mutateAfterReadingAuthority<T>(
         result = mutate(decodeCoordinationRecord(request.result), store);
       } catch (error) {
         failure =
-          error instanceof StorageAuthorityLostError
+          error instanceof StorageAuthorityLostError || error instanceof PendingHardResetError
             ? error
             : storageStepError(`${operation} after authority read`, error);
         try {
@@ -370,7 +377,7 @@ async function claimAndReadDurableStorageRaw(ownerTabId: string): Promise<Claime
       'Failed to read application state while claiming storage authority',
     );
     const claim = mutateAfterReadingAuthority(transaction, 'claim storage', (current, store) => {
-      if (current.resetStatus === 'pending') throw new Error('A durable hard reset is pending');
+      if (current.resetStatus === 'pending') throw new PendingHardResetError();
       const claimed: CoordinationRecord = {
         ...current,
         ownerTabId,

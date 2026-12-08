@@ -53,4 +53,5 @@ export interface TerminalSessionPresentation {
   myName?: string;
   opponentName?: string;
   iStarted: boolean;
+  saveFailed?: boolean;
 }
