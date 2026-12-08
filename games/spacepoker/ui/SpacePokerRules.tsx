@@ -1,3 +1,4 @@
+import { Button } from 'chia-gaming-ui/components/button';
 import { Popover } from 'radix-ui';
 
 /**
@@ -8,8 +9,10 @@ import { Popover } from 'radix-ui';
 export function SpacePokerRules() {
   return (
     <Popover.Root>
-      <Popover.Trigger className="rounded border border-canvas-line px-2 py-0.5 text-canvas-text-contrast hover:bg-canvas-bg-hover">
-        Rules?
+      <Popover.Trigger asChild>
+        <Button variant="outline" size="xs">
+          Rules?
+        </Button>
       </Popover.Trigger>
       <Popover.Content
         align="end"

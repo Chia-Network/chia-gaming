@@ -357,9 +357,15 @@ export class SageBlockchainInterface implements InternalBlockchainInterface {
     let signature: string;
     try {
       const spends = unsigned.coin_spends.map(toSageCoinSpend);
-      signature = await (request.kind === 'fee'
+      const signed = await (request.kind === 'fee'
         ? sageRpc.signCoinSpends(spends, { releaseQueueOnContextChange: true })
         : sageRpc.signCoinSpends(spends));
+      signature = normalizeHexString(signed ?? '');
+      if (!signature) {
+        throw new Error(
+          'No signature was returned. Approve the signing request in Sage if prompted',
+        );
+      }
     } catch (error) {
       this.ledger.release(reservationId);
       return this.walletCallFailure('sign spend', error);
@@ -374,7 +380,7 @@ export class SageBlockchainInterface implements InternalBlockchainInterface {
         kind: 'bundle',
         bundle: {
           coin_spends: unsigned.coin_spends,
-          aggregated_signature: `0x${normalizeHexString(signature)}`,
+          aggregated_signature: `0x${signature}`,
         },
       },
       tradeId: reservationId,

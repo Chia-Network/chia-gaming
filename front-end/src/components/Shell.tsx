@@ -4,6 +4,7 @@ import QRCode from 'qrcode';
 import { getCurrencyLabels } from '../constants/currency';
 import { useCopyToClipboard } from '../hooks/useCopyToClipboard';
 import { shouldSuppressPhaseReporting } from '../lib/restoreLifecycle';
+import { documentTitleFor, sessionAwaitsOurMove } from '../lib/gameTabAttention';
 import { shouldSynthesizeSetupPending } from '../lib/session/acceptLifecycle';
 import { sessionModelForReactProps } from '../lib/session/finishedSessionDisplay';
 import { selectGamePaneKind } from '../lib/session/gamePane';
@@ -23,7 +24,7 @@ import { parseOptionalBigInt } from '../lib/session/peerSessionParams';
 import { installHubIframeAuthentication } from '../services/hubIframeAuthentication';
 import { CoinOfInterestEntry, HubLiveness, WalletIdentity } from '../types/ChiaGaming';
 import { formatMojos } from '../util';
-import { Button } from './ui/button';
+import { Button } from 'chia-gaming-ui/components/button';
 import CloudWalletApprovalNotice from './CloudWalletApprovalNotice';
 import CloudWalletCancellationNotice from './CloudWalletCancellationNotice';
 import { ConnectionSetupModal } from './ConnectionSetupModal';
@@ -35,13 +36,19 @@ import { SessionTransitionSurface } from './SessionTransitionSurface';
 import { Setup2048Provider } from './Setup2048';
 import { WalletTopUp } from './WalletTopUp';
 import WalletRecoveryNotice from './WalletRecoveryNotice';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collapsible';
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from 'chia-gaming-ui/components/collapsible';
 import { ChevronDownIcon } from 'lucide-react';
 
 import { HubPicker } from './HubPicker';
-import { Input } from './ui/input';
-import { Tabs, TabsList, TabsTrigger } from './ui/tabs';
-import { ToggleGroup, ToggleGroupItem } from './ui/toggle-group';
+import { Input } from 'chia-gaming-ui/components/input';
+import { NativeSelect, NativeSelectOption } from 'chia-gaming-ui/components/native-select';
+import { Textarea } from 'chia-gaming-ui/components/textarea';
+import { Tabs, TabsList, TabsTrigger } from 'chia-gaming-ui/components/tabs';
+import { ToggleGroup, ToggleGroupItem } from 'chia-gaming-ui/components/toggle-group';
 
 type TabId = 'wallet' | 'hub' | 'game' | 'history' | 'log';
 
@@ -155,12 +162,13 @@ function GameDashboard({
       <div className="min-w-0 flex-1 px-4 py-2 sm:px-6 md:px-8">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 items-center gap-2 text-sm">
-            <button
-              type="button"
+            <Button
               onClick={() => setExpanded((prev) => !prev)}
               aria-expanded={expanded}
               aria-label={expanded ? 'Hide dashboard details' : 'Show dashboard details'}
-              className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-canvas-text transition-colors hover:bg-canvas-bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              variant="ghost"
+              size="icon-xs"
+              className="shrink-0"
             >
               <span
                 aria-hidden="true"
@@ -168,7 +176,7 @@ function GameDashboard({
               >
                 ▶
               </span>
-            </button>
+            </Button>
             <div className="flex min-w-0 flex-col gap-y-0.5">
               <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5">
                 <span className="flex min-w-0 flex-wrap gap-x-1">
@@ -278,12 +286,12 @@ function HistoryPanel({ lines }: { lines: string[] }) {
   }, [lines]);
 
   return (
-    <textarea
+    <Textarea
       ref={ref}
       readOnly
       value={lines.join('\n')}
       onScroll={handleScroll}
-      className="w-full h-full resize-none rounded-md border border-canvas-border bg-canvas-bg p-3 text-xs font-mono text-canvas-text focus:outline-none"
+      className="h-full resize-none field-sizing-fixed bg-canvas-bg p-3 font-mono text-xs text-canvas-text md:text-xs"
     />
   );
 }
@@ -327,20 +335,21 @@ function LogPanel({ lines }: { lines: string[] }) {
             {filtered.length}/{lines.length}
           </span>
         )}
-        <button
+        <Button
           onClick={() => void copy(filtered.join('\n'))}
-          className="p-1.5 rounded-md border border-canvas-border text-canvas-text hover:bg-canvas-bg-hover transition-colors"
+          variant="outline"
+          size="icon-sm"
           title={copyState === 'failed' ? COPY_FAILED_TITLE : 'Copy to clipboard'}
         >
           <CopyIcon state={copyState} className="w-4 h-4" />
-        </button>
+        </Button>
       </div>
-      <textarea
+      <Textarea
         ref={ref}
         readOnly
         value={filtered.join('\n')}
         onScroll={handleScroll}
-        className="flex-1 min-h-0 resize-none rounded-md border border-canvas-border bg-canvas-bg p-3 text-xs font-mono text-canvas-text focus:outline-none"
+        className="min-h-0 flex-1 resize-none field-sizing-fixed bg-canvas-bg p-3 font-mono text-xs text-canvas-text md:text-xs"
       />
     </div>
   );
@@ -558,6 +567,17 @@ const Shell = ({ application }: { application: ApplicationFrontend }) => {
       .then(setQrDataUrl)
       .catch((err: unknown) => console.error('[Shell] QR generation failed', err));
   }, [connectionSetup?.qrUri]);
+  const [baseDocumentTitle] = useState(() => document.title);
+  const awaitingOurMove =
+    dashboardSessionModel !== null &&
+    sessionPhase !== 'resolved' &&
+    sessionAwaitsOurMove(dashboardSessionModel);
+  useEffect(() => {
+    document.title = documentTitleFor(baseDocumentTitle, awaitingOurMove);
+    return () => {
+      document.title = baseDocumentTitle;
+    };
+  }, [baseDocumentTitle, awaitingOurMove]);
   useEffect(() => {
     if (hubOrigin === null || !sessionId || iframeUrl === 'about:blank') return;
     const iframe = document.getElementById('hub-iframe') as HTMLIFrameElement | null;
@@ -648,29 +668,32 @@ const Shell = ({ application }: { application: ApplicationFrontend }) => {
             {bootState.resetAlreadyApproved && ' Retry Hard Reset when the blockers are closed.'}
           </p>
           {bootState.resetAlreadyApproved ? (
-            <button
+            <Button
               onClick={() => dispatch({ type: 'reset' })}
               disabled={startingOver}
-              className="w-full px-4 py-2 rounded-md font-medium text-sm border border-canvas-border text-canvas-text hover:bg-canvas-bg-hover transition-colors disabled:opacity-50"
+              variant="outline"
+              className="w-full"
             >
               {startingOver ? 'Starting over\u2026' : 'Retry Hard Reset'}
-            </button>
+            </Button>
           ) : (
             <>
-              <button
+              <Button
                 onClick={() => dispatch({ type: 'reload' })}
                 disabled={startingOver}
-                className="w-full px-4 py-2 rounded-md font-medium text-sm border border-canvas-border text-canvas-text hover:bg-canvas-bg-hover transition-colors disabled:opacity-50"
+                variant="outline"
+                className="w-full"
               >
                 Reload
-              </button>
-              <button
+              </Button>
+              <Button
                 onClick={() => dispatch({ type: 'reset' })}
                 disabled={startingOver}
-                className="w-full px-4 py-2 rounded-md font-medium text-sm border border-canvas-border text-canvas-text hover:bg-canvas-bg-hover transition-colors disabled:opacity-50"
+                variant="outline"
+                className="w-full"
               >
                 Erase local data
-              </button>
+              </Button>
             </>
           )}
         </div>
@@ -681,18 +704,16 @@ const Shell = ({ application }: { application: ApplicationFrontend }) => {
                 {confirmDialog.title}
               </p>
               <p className="text-canvas-text text-sm text-center">{confirmDialog.body}</p>
-              <button
-                onClick={() => dispatch({ type: 'confirm' })}
-                className="w-full px-4 py-2 rounded-md font-medium text-sm bg-primary-solid text-primary-on-primary hover:bg-primary-solid-hover transition-colors"
-              >
+              <Button onClick={() => dispatch({ type: 'confirm' })} className="w-full">
                 {confirmDialog.confirmLabel ?? 'Proceed'}
-              </button>
-              <button
+              </Button>
+              <Button
                 onClick={() => dispatch({ type: 'cancel-confirmation' })}
-                className="w-full px-4 py-2 rounded-md font-medium text-sm border border-canvas-border text-canvas-text hover:bg-canvas-bg-hover transition-colors"
+                variant="outline"
+                className="w-full"
               >
                 Cancel
-              </button>
+              </Button>
             </div>
           </div>
         )}
@@ -735,18 +756,16 @@ const Shell = ({ application }: { application: ApplicationFrontend }) => {
               : 'It looks like another tab is already running.'}{' '}
             Would you like this tab to take over, or close it?
           </p>
-          <button
-            onClick={() => dispatch({ type: 'takeover' })}
-            className="w-full px-4 py-2 rounded-md font-medium text-sm bg-primary-solid text-primary-on-primary hover:bg-primary-solid-hover transition-colors"
-          >
+          <Button onClick={() => dispatch({ type: 'takeover' })} className="w-full">
             {isMidSession ? 'Take back control' : 'Take over'}
-          </button>
-          <button
+          </Button>
+          <Button
             onClick={() => dispatch({ type: 'close-tab' })}
-            className="w-full px-4 py-2 rounded-md font-medium text-sm border border-canvas-border text-canvas-text hover:bg-canvas-bg-hover transition-colors"
+            variant="outline"
+            className="w-full"
           >
             Close this tab
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -754,8 +773,15 @@ const Shell = ({ application }: { application: ApplicationFrontend }) => {
   const sessionPaneTransition =
     transition.kind === 'pending' && transition.scope === 'session-pane';
   const hasLiveSessionModel = dashboardSessionModel !== null && sessionPhase !== 'resolved';
-  const dashboardView: GameDashboardViewModel = selectGameDashboardView(dashboardSessionModel, {
-    hasSession: dashboardSessionModel !== null,
+  // A finished session's frozen model stays mounted until a new session
+  // replaces it. While a new session prompt is up, its stale channel status
+  // (e.g. "Failed") and balances would read as belonging to the new session.
+  const statusBarModel =
+    sessionPhase === 'resolved' && (pendingAdvisory !== null || pendingProposal !== null)
+      ? null
+      : dashboardSessionModel;
+  const dashboardView: GameDashboardViewModel = selectGameDashboardView(statusBarModel, {
+    hasSession: statusBarModel !== null,
     sessionFinalized: sessionPhase === 'resolved',
     setupPending: shouldSynthesizeSetupPending(sessionPaneTransition, hasLiveSessionModel),
     actionsBlocked: bootState.kind !== 'ready',
@@ -763,10 +789,8 @@ const Shell = ({ application }: { application: ApplicationFrontend }) => {
     abandonEnabled,
     peerLiveness,
   });
-  const statusBarBalances = selectStatusBarBalances(dashboardSessionModel);
-  const dashboardCoins = dashboardSessionModel
-    ? selectDashboardCoins(dashboardSessionModel, coins)
-    : coins;
+  const statusBarBalances = selectStatusBarBalances(statusBarModel);
+  const dashboardCoins = statusBarModel ? selectDashboardCoins(statusBarModel, coins) : coins;
   const sessionConsentOverlay = pendingAdvisory ? (
     <div className="absolute inset-0 flex items-center justify-center bg-canvas-bg/80 backdrop-blur-sm z-50">
       <div className="bg-canvas-bg border border-canvas-border rounded-lg p-6 shadow-lg max-w-sm text-center">
@@ -787,7 +811,7 @@ const Shell = ({ application }: { application: ApplicationFrontend }) => {
           </div>
         )}
         <div className="flex gap-3 justify-center">
-          <button
+          <Button
             onClick={() => dispatch({ type: 'accept-session' })}
             disabled={
               !walletConnected ||
@@ -797,16 +821,12 @@ const Shell = ({ application }: { application: ApplicationFrontend }) => {
               switchingWallet ||
               checkingFunds
             }
-            className="px-4 py-2 rounded-md font-medium text-sm bg-primary-solid text-primary-on-primary hover:bg-primary-solid-hover transition-colors disabled:opacity-50 disabled:cursor-default disabled:hover:bg-primary-solid"
           >
             {checkingFunds ? 'Checking funds…' : 'Accept'}
-          </button>
-          <button
-            onClick={() => dispatch({ type: 'decline-session' })}
-            className="px-4 py-2 rounded-md font-medium text-sm border border-canvas-border text-canvas-text hover:bg-canvas-bg-hover transition-colors"
-          >
+          </Button>
+          <Button onClick={() => dispatch({ type: 'decline-session' })} variant="outline">
             Decline
-          </button>
+          </Button>
         </div>
       </div>
     </div>
@@ -830,7 +850,7 @@ const Shell = ({ application }: { application: ApplicationFrontend }) => {
           </div>
         )}
         <div className="flex gap-3 justify-center">
-          <button
+          <Button
             onClick={() => dispatch({ type: 'accept-session' })}
             disabled={
               !walletConnected ||
@@ -840,16 +860,12 @@ const Shell = ({ application }: { application: ApplicationFrontend }) => {
               switchingWallet ||
               checkingFunds
             }
-            className="px-4 py-2 rounded-md font-medium text-sm bg-primary-solid text-primary-on-primary hover:bg-primary-solid-hover transition-colors disabled:opacity-50 disabled:cursor-default disabled:hover:bg-primary-solid"
           >
             {checkingFunds ? 'Checking funds…' : 'Accept'}
-          </button>
-          <button
-            onClick={() => dispatch({ type: 'decline-session' })}
-            className="px-4 py-2 rounded-md font-medium text-sm border border-canvas-border text-canvas-text hover:bg-canvas-bg-hover transition-colors"
-          >
+          </Button>
+          <Button onClick={() => dispatch({ type: 'decline-session' })} variant="outline">
             Decline
-          </button>
+          </Button>
         </div>
       </div>
     </div>
@@ -997,14 +1013,16 @@ const Shell = ({ application }: { application: ApplicationFrontend }) => {
                 WebkitMask: 'url(images/chia-wordmark.svg) center / contain no-repeat',
               }}
             />
-            <button
+            <Button
               onClick={() => dispatch({ type: 'theme', theme: isDark ? 'light' : 'dark' })}
-              className={`p-1 border border-canvas-border rounded ${isDark ? 'text-warning-solid' : 'text-canvas-text'} hover:bg-canvas-bg-hover`}
+              variant="outline"
+              size="icon-xs"
+              className={isDark ? 'text-warning-solid' : 'text-canvas-text'}
               aria-label="toggle theme"
               title="Toggle theme"
             >
               <span className="text-sm leading-none">{isDark ? '\u2600' : '\u263E'}</span>
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -1065,32 +1083,22 @@ const Shell = ({ application }: { application: ApplicationFrontend }) => {
                   <span className="text-lg font-semibold text-canvas-text-contrast">Connected</span>
                 </div>
                 {walletIdentity && grantedWallets.length > 1 ? (
-                  <label className="flex flex-col gap-1 w-full max-w-xs text-sm text-canvas-text">
+                  <label className="flex flex-col gap-1 w-full max-w-xs text-sm text-canvas-text [&_[data-slot=native-select-wrapper]]:w-full">
                     <span>Play with</span>
-                    {/* appearance-none drops the platform chrome, which ignores padding, so
-                        the select sizes like the inputs; the chevron replaces its arrow. */}
-                    <div className="relative">
-                      <select
-                        value={walletIdentity.id}
-                        disabled={!walletSwitchAllowed}
-                        onChange={(event) =>
-                          dispatch({ type: 'wallet-switch', walletId: event.target.value })
-                        }
-                        className="w-full appearance-none pl-3 pr-8 py-2 rounded-md bg-canvas-bg-subtle text-canvas-text border border-canvas-border outline-none disabled:opacity-50 disabled:cursor-not-allowed"
-                      >
-                        {grantedWallets.map((wallet) => (
-                          <option key={wallet.id} value={wallet.id}>
-                            {walletLabel(wallet)}
-                          </option>
-                        ))}
-                      </select>
-                      <span
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-canvas-text"
-                      >
-                        ▾
-                      </span>
-                    </div>
+                    <NativeSelect
+                      value={walletIdentity.id}
+                      disabled={!walletSwitchAllowed}
+                      onChange={(event) =>
+                        dispatch({ type: 'wallet-switch', walletId: event.target.value })
+                      }
+                      className="bg-canvas-bg-subtle text-canvas-text"
+                    >
+                      {grantedWallets.map((wallet) => (
+                        <NativeSelectOption key={wallet.id} value={wallet.id}>
+                          {walletLabel(wallet)}
+                        </NativeSelectOption>
+                      ))}
+                    </NativeSelect>
                     {!walletSwitchAllowed && (
                       <span className="text-xs">
                         {switchingWallet
@@ -1156,31 +1164,25 @@ const Shell = ({ application }: { application: ApplicationFrontend }) => {
                           }}
                           className="flex-1"
                         />
-                        <button
-                          onClick={commitFee}
-                          disabled={!feeInputValid}
-                          className="px-3 py-2 text-sm font-medium rounded-md border border-canvas-border text-canvas-text hover:bg-canvas-bg-hover transition-colors disabled:opacity-40 disabled:cursor-default"
-                        >
+                        <Button onClick={commitFee} disabled={!feeInputValid} variant="outline">
                           Set
-                        </button>
-                        <button
-                          onClick={cancelEditFee}
-                          className="px-3 py-2 text-sm font-medium rounded-md border border-canvas-border text-canvas-text hover:bg-canvas-bg-hover transition-colors"
-                        >
+                        </Button>
+                        <Button onClick={cancelEditFee} variant="outline">
                           ✕
-                        </button>
+                        </Button>
                       </div>
                       {feeInputError && feeInput.trim() !== '' ? (
                         <p className="text-xs text-alert-text mt-1 break-words">{feeInputError}</p>
                       ) : null}
                     </>
                   ) : (
-                    <button
+                    <Button
                       onClick={startEditingFee}
-                      className="w-full text-left px-3 py-2 rounded-md bg-canvas-bg-subtle text-canvas-text border border-canvas-border hover:bg-canvas-bg-hover transition-colors cursor-pointer"
+                      variant="outline"
+                      className="w-full justify-start font-normal"
                     >
                       {feeDisplayText()} {feeUnit === 'xch' ? currency.xch : currency.mojos}
-                    </button>
+                    </Button>
                   )}
                 </div>
                 <Button onClick={() => dispatch({ type: 'wallet-disconnect' })}>Disconnect</Button>
@@ -1230,19 +1232,21 @@ const Shell = ({ application }: { application: ApplicationFrontend }) => {
                   )}
                 </div>
                 <div className="w-full max-w-sm flex gap-2">
-                  <textarea
+                  <Textarea
                     readOnly
                     value={connectionSetup.qrUri}
                     rows={3}
-                    className="flex-1 text-xs font-mono rounded-md p-2 border border-canvas-border bg-canvas-bg-subtle text-canvas-text resize-none"
+                    className="min-h-0 flex-1 resize-none field-sizing-fixed bg-canvas-bg-subtle p-2 font-mono text-xs text-canvas-text md:text-xs"
                   />
-                  <button
+                  <Button
                     onClick={() => void copy(connectionSetup.qrUri)}
-                    className="self-center p-2 rounded-md border border-canvas-border text-canvas-text hover:bg-canvas-bg-hover transition-colors"
+                    variant="outline"
+                    size="icon"
+                    className="self-center"
                     title={copyState === 'failed' ? COPY_FAILED_TITLE : 'Copy URI to clipboard'}
                   >
                     <CopyIcon state={copyState} className="w-4 h-4" />
-                  </button>
+                  </Button>
                 </div>
                 <div className="w-full max-w-sm text-sm text-canvas-text">
                   <div className="flex items-center gap-2 mb-1">
@@ -1279,31 +1283,25 @@ const Shell = ({ application }: { application: ApplicationFrontend }) => {
                           }}
                           className="flex-1"
                         />
-                        <button
-                          onClick={commitFee}
-                          disabled={!feeInputValid}
-                          className="px-3 py-2 text-sm font-medium rounded-md border border-canvas-border text-canvas-text hover:bg-canvas-bg-hover transition-colors disabled:opacity-40 disabled:cursor-default"
-                        >
+                        <Button onClick={commitFee} disabled={!feeInputValid} variant="outline">
                           Set
-                        </button>
-                        <button
-                          onClick={cancelEditFee}
-                          className="px-3 py-2 text-sm font-medium rounded-md border border-canvas-border text-canvas-text hover:bg-canvas-bg-hover transition-colors"
-                        >
+                        </Button>
+                        <Button onClick={cancelEditFee} variant="outline">
                           ✕
-                        </button>
+                        </Button>
                       </div>
                       {feeInputError && feeInput.trim() !== '' ? (
                         <p className="text-xs text-alert-text mt-1 break-words">{feeInputError}</p>
                       ) : null}
                     </>
                   ) : (
-                    <button
+                    <Button
                       onClick={startEditingFee}
-                      className="w-full text-left px-3 py-2 rounded-md bg-canvas-bg-subtle text-canvas-text border border-canvas-border hover:bg-canvas-bg-hover transition-colors cursor-pointer"
+                      variant="outline"
+                      className="w-full justify-start font-normal"
                     >
                       {feeDisplayText()} {feeUnit === 'xch' ? currency.xch : currency.mojos}
-                    </button>
+                    </Button>
                   )}
                 </div>
                 <p className="text-sm text-canvas-text animate-pulse">
@@ -1455,19 +1453,17 @@ const Shell = ({ application }: { application: ApplicationFrontend }) => {
                   </span>
                   <div className="flex items-center gap-2">
                     {hubLiveness === 'disconnected' && (
-                      <button
+                      <Button
                         onClick={() => dispatch({ type: 'hub-retry' })}
-                        className="flex-shrink-0 px-3 py-1.5 rounded-md text-sm font-medium border border-canvas-border hover:bg-canvas-solid transition-colors"
+                        variant="outline"
+                        size="sm"
                       >
                         Retry
-                      </button>
+                      </Button>
                     )}
-                    <button
-                      onClick={() => dispatch({ type: 'hub-disconnect' })}
-                      className="flex-shrink-0 px-3 py-1.5 rounded-md text-sm font-medium bg-primary-solid text-primary-on-primary hover:bg-primary-solid-hover transition-colors"
-                    >
+                    <Button onClick={() => dispatch({ type: 'hub-disconnect' })} size="sm">
                       Disconnect
-                    </button>
+                    </Button>
                   </div>
                 </div>
                 {hubConnectionError && (
@@ -1551,13 +1547,13 @@ const Shell = ({ application }: { application: ApplicationFrontend }) => {
                           <p className="max-w-lg text-sm text-center select-text cursor-text">
                             {pane.error ?? 'The saved session could not be restored.'}
                           </p>
-                          <button
+                          <Button
                             onClick={() => dispatch({ type: 'reset' })}
                             disabled={startingOver}
-                            className="px-4 py-2 rounded-md font-medium text-sm border border-canvas-border text-canvas-text hover:bg-canvas-bg-hover transition-colors disabled:opacity-50"
+                            variant="outline"
                           >
                             {startingOver ? 'Starting over\u2026' : 'Start over'}
-                          </button>
+                          </Button>
                         </div>
                       );
                     case 'gameSession':
@@ -1686,18 +1682,16 @@ const Shell = ({ application }: { application: ApplicationFrontend }) => {
                 {confirmDialog.title}
               </p>
               <p className="text-canvas-text text-sm text-center">{confirmDialog.body}</p>
-              <button
-                onClick={() => dispatch({ type: 'confirm' })}
-                className="w-full px-4 py-2 rounded-md font-medium text-sm bg-primary-solid text-primary-on-primary hover:bg-primary-solid-hover transition-colors"
-              >
+              <Button onClick={() => dispatch({ type: 'confirm' })} className="w-full">
                 {confirmDialog.confirmLabel ?? 'Proceed'}
-              </button>
-              <button
+              </Button>
+              <Button
                 onClick={() => dispatch({ type: 'cancel-confirmation' })}
-                className="w-full px-4 py-2 rounded-md font-medium text-sm border border-canvas-border text-canvas-text hover:bg-canvas-bg-hover transition-colors"
+                variant="outline"
+                className="w-full"
               >
                 Cancel
-              </button>
+              </Button>
             </div>
           </div>
         )}

@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 import { cloudBlockchainInfo } from '../lib/wallet/CloudBlockchainInterface';
-import { Button } from './ui/button';
+import { Button } from 'chia-gaming-ui/components/button';
 
 function subscribe(listener: () => void) {
   return cloudBlockchainInfo.onRefusedCancellationsChange(listener);

@@ -12,8 +12,8 @@ import {
   MAX_GAME_TIMEOUT_BLOCKS,
   MIN_GAME_TIMEOUT_BLOCKS,
 } from '../lib/session/gameTimeout';
-import { Button } from './ui/button';
-import { Input } from './ui/input';
+import { Button } from 'chia-gaming-ui/components/button';
+import { Input } from 'chia-gaming-ui/components/input';
 
 export function ComposeProposalDialog({
   session,

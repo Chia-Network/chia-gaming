@@ -385,7 +385,10 @@ export class SubmissionPump {
             }
             const blob = spend_bundle_to_clvm(finalized.protocol_bundle);
             const appliedFee = BigInt(finalized.applied_fee);
-            log(`[wasm] submitTransaction blobLen=${blob.length}`);
+            const inputs = finalized.protocol_bundle.spends.map(({ coin }) => coin).join(',');
+            log(
+              `[wasm] submitTransaction id=${submission.id} inputs=[${inputs}] blobLen=${blob.length}`,
+            );
             if (finalized.warning) this.ports.reportWarning(finalized.warning);
             const send = () =>
               activeBlockchain.rpc.spend(
@@ -420,9 +423,10 @@ export class SubmissionPump {
                 throw new Error('WASM cradle became unavailable before recording wallet outcome');
               }
               const reported = outcome!;
-              if (reported.status === 'acknowledged') {
+              if (reported.status === 'acknowledged' || reported.status === 'provisional') {
+                // PENDING acknowledges delivery. Coin observations still decide whether it landed.
                 activeCradle.acknowledge_submission_attempt(submission.attempt_token);
-              } else if (reported.status === 'unavailable' || reported.status === 'provisional') {
+              } else if (reported.status === 'unavailable') {
                 activeCradle.submission_attempt_unavailable(submission.attempt_token);
               } else if (isPastDeadlineRejection(reported.detail)) {
                 activeCradle.abandon_submission_attempt(submission.attempt_token);
@@ -455,8 +459,6 @@ export class SubmissionPump {
       if (!abandoned && !this.isInactive(submission) && outcome.status === 'rejected') {
         this.ports.reportWarning(`Wallet rejected transaction ${submission.id}: ${outcome.detail}`);
       }
-      // A pending broadcast stays eligible for replay on a later fresh
-      // snapshot. Requesting one here would immediately rebroadcast it.
       return this.completion(outcome.status, outcome.status === 'unavailable');
     } catch (error) {
       if (this.isInactive(submission)) return this.completion('skipped', false);

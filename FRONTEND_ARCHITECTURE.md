@@ -2208,10 +2208,11 @@ exact opaque parameter value. Each package owns its Bencodex-only
 `proposalParameters` codec for typed form values and UI projection; package
 frontend code never interprets factory semantics.
 
-Game packages share protocol/package types through `games/host`, but do not
-share a React context, amount controls, currency formatting, settlement copy, or
-keyboard shortcuts. Mojo values are absolute; each package owns its small
-presentation implementation even when that duplicates another game. The player
+Game packages share protocol/package types through `games/host` and UI
+controls through `chia-gaming-ui` (`shared/ui`: shadcn/ui components and blocks
+such as `AmountInput`). They do not share a React context, currency formatting,
+settlement copy, or keyboard shortcuts. Mojo values are absolute; each package
+formats its own amounts. The player
 app separately owns network-aware formatting and terminal notification policy.
 Only Space Poker currently exposes the optional shared `cheat` intent, with its
 `cheat^` listener implemented inside that package.

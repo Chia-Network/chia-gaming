@@ -1,11 +1,14 @@
 import {
   acceptedHandNeedsGameTabAttention,
   channelStateNeedsGameTabAttention,
+  documentTitleFor,
   gameModelNeedsGameTabAttention,
   peerProposalIdNeedsGameTabAttention,
+  sessionAwaitsOurMove,
 } from '../gameTabAttention';
-import { EMPTY_GAME_TERMINAL_MODEL } from '../session/types';
-import { createSessionModel } from '../session/model';
+import { EMPTY_GAME_TERMINAL_MODEL, type GameProtocolPresentation } from '../session/types';
+import { createSessionModel, INITIAL_CHANNEL_STATUS_MODEL } from '../session/model';
+import type { ChannelStatus } from '../../types/ChiaGaming';
 
 function gameWith(
   presentation: 'off-chain-my-turn' | 'off-chain-their-turn',
@@ -90,5 +93,60 @@ describe('gameTabAttention', () => {
     expect(peerProposalIdNeedsGameTabAttention('5', '5')).toBe(false);
     expect(peerProposalIdNeedsGameTabAttention('5', null)).toBe(false);
     expect(peerProposalIdNeedsGameTabAttention(null, null)).toBe(false);
+  });
+});
+
+describe('sessionAwaitsOurMove', () => {
+  function modelWith(
+    presentation: GameProtocolPresentation,
+    state: ChannelStatus = 'Active',
+    options: { active?: boolean; ended?: boolean } = {},
+  ) {
+    return createSessionModel({
+      channel: { status: { ...INITIAL_CHANNEL_STATUS_MODEL, state } },
+      game: {
+        activeIds: options.active === false ? [] : ['1'],
+        currentHandIds: ['1'],
+        instances: {
+          '1': {
+            id: '1',
+            amount: '50',
+            coinHex: null,
+            presentation,
+            terminal: options.ended
+              ? { ...EMPTY_GAME_TERMINAL_MODEL, type: 'settled' as const }
+              : EMPTY_GAME_TERMINAL_MODEL,
+          },
+        },
+      },
+    });
+  }
+
+  it('is true when an active game waits for our move off-chain or on-chain', () => {
+    expect(sessionAwaitsOurMove(modelWith('off-chain-my-turn'))).toBe(true);
+    expect(sessionAwaitsOurMove(modelWith('on-chain-my-turn', 'ResolvedUnrolled'))).toBe(true);
+  });
+
+  it('is false on their turn, with no active game, or once the game has ended', () => {
+    expect(sessionAwaitsOurMove(modelWith('off-chain-their-turn'))).toBe(false);
+    expect(sessionAwaitsOurMove(modelWith('playing-move'))).toBe(false);
+    expect(sessionAwaitsOurMove(modelWith('off-chain-my-turn', 'Active', { active: false }))).toBe(
+      false,
+    );
+    expect(sessionAwaitsOurMove(modelWith('off-chain-my-turn', 'Active', { ended: true }))).toBe(
+      false,
+    );
+  });
+
+  it('ignores turns while the unroll is still in flight', () => {
+    expect(sessionAwaitsOurMove(modelWith('off-chain-my-turn', 'GoingOnChain'))).toBe(false);
+    expect(sessionAwaitsOurMove(modelWith('on-chain-my-turn', 'Unrolling'))).toBe(false);
+  });
+});
+
+describe('documentTitleFor', () => {
+  it('prefixes the title only while a move is waiting', () => {
+    expect(documentTitleFor('Chia Gaming', true)).toBe('(1) Your move \u00b7 Chia Gaming');
+    expect(documentTitleFor('Chia Gaming', false)).toBe('Chia Gaming');
   });
 });

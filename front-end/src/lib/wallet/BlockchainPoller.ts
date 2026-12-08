@@ -159,9 +159,12 @@ export class BlockchainPoller {
       getRegistrationScopeKey: () => adapter.getRegistrationScopeKey?.(),
       spend: async (blob, spendBundle, changePuzzleHash, source, fee) => {
         try {
-          return await this.enqueueMutation('spend', () =>
-            adapter.spend(blob, spendBundle, changePuzzleHash, source, fee),
-          );
+          return await this.enqueueMutation('spend', () => {
+            log(
+              `[blockchain-poller] broadcast source=${source ?? 'unknown'} observed_height=${this.heightKnown ? this.peak : 'unknown'}`,
+            );
+            return adapter.spend(blob, spendBundle, changePuzzleHash, source, fee);
+          });
         } catch (error) {
           const detail = error instanceof Error ? error.message : String(error);
           if (error instanceof BlockchainRpcUnavailableError) {

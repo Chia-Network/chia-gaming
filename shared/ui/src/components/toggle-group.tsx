@@ -5,7 +5,7 @@ import { type VariantProps } from 'class-variance-authority';
 import { cn } from 'cn';
 import { ToggleGroup as ToggleGroupPrimitive } from 'radix-ui';
 
-import { toggleVariants } from '@/components/ui/toggle';
+import { toggleVariants } from 'chia-gaming-ui/components/toggle';
 
 const ToggleGroupContext = React.createContext<
   VariantProps<typeof toggleVariants> & {

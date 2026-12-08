@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Button } from 'chia-gaming-ui/components/button';
 import {
   useKrunkHand,
   canDraftKrunkGuess,
@@ -13,6 +14,7 @@ import {
 import type { GameMountView } from '../../host';
 import { KrunkRules } from './KrunkRules';
 import { formatKrunkAmount } from './formatting';
+import { krunkLiveRows, useKrunkLiveDraft } from './liveDraft';
 import type { KrunkHand, KrunkHandState } from './serialize';
 
 export interface KrunkProps {
@@ -403,17 +405,17 @@ function KeyboardKey({
   onPress: () => void;
 }) {
   return (
-    <button
-      type="button"
+    <Button
+      variant="outline"
       disabled={disabled}
       onClick={onPress}
-      className={`inline-flex items-center justify-center rounded border border-canvas-line bg-canvas-bg font-bold uppercase select-none text-canvas-text-contrast disabled:opacity-40 ${
-        wide ? 'h-12 min-w-[3rem] px-2 text-xs' : 'h-12 w-9 text-sm'
+      className={`rounded border-canvas-line font-bold uppercase select-none text-canvas-text-contrast disabled:opacity-40 ${
+        wide ? 'h-12 min-w-[3rem] px-2 text-xs' : 'h-12 w-9 px-0 text-sm'
       }`}
       style={keyBackground(status)}
     >
       {label}
-    </button>
+    </Button>
   );
 }
 
@@ -452,6 +454,25 @@ function OnScreenKeyboard({
       ))}
     </div>
   );
+}
+
+/**
+ * The guess row whose clue should flip in, staggered by letter: the latest
+ * clue to resolve. Resolved cells must receive their delay in the render where
+ * they mount, since LetterCell latches that initial delay, so the new index is
+ * returned during that render.
+ */
+function useRevealAnimationIndex(guesses: KrunkGuess[]): number | undefined {
+  const prevResolvedCountRef = useRef(0);
+  const resolvedCount = guesses.filter((g) => !g.clue.every((v) => v === -1n)).length;
+  const newlyResolvedIndex = newlyResolvedKrunkIndex(resolvedCount, prevResolvedCountRef.current);
+  const [animateIndex, setAnimateIndex] = useState<number | undefined>(undefined);
+  useEffect(() => {
+    if (newlyResolvedIndex === undefined) return;
+    prevResolvedCountRef.current = resolvedCount;
+    setAnimateIndex(newlyResolvedIndex);
+  }, [newlyResolvedIndex, resolvedCount]);
+  return newlyResolvedIndex ?? animateIndex;
 }
 
 /** The ring marks the board the player should act on. */
@@ -532,22 +553,11 @@ const Krunk: React.FC<KrunkProps> = ({ view, onGameLog }) => {
   const [guessDraft, setGuessDraft] = useState('');
   const guessQueue = bobHand.gameState.queuedGuesses;
 
-  // Resolved cells must receive their delay in the render where they mount:
-  // LetterCell intentionally latches that initial delay.
-  const prevResolvedCountRef = useRef(0);
-  const resolvedCount = bobHand.gameState.guesses.filter(
-    (g) => !g.clue.every((v) => v === -1n),
-  ).length;
-  const newlyResolvedIndex = newlyResolvedKrunkIndex(resolvedCount, prevResolvedCountRef.current);
   const displayQueue = guessQueue;
   const displayedBobGuesses = krunkGuessesWithQueued(bobHand.gameState.guesses, displayQueue);
-  const [animateIndex, setAnimateIndex] = useState<number | undefined>(undefined);
-  useEffect(() => {
-    if (newlyResolvedIndex === undefined) return;
-    prevResolvedCountRef.current = resolvedCount;
-    setAnimateIndex(newlyResolvedIndex);
-  }, [newlyResolvedIndex, resolvedCount]);
-  const latestAnimateIndex = newlyResolvedIndex ?? animateIndex;
+  const latestAnimateIndex = useRevealAnimationIndex(bobHand.gameState.guesses);
+  // The picker's board flips each clue the same way the guesser's does.
+  const aliceAnimateIndex = useRevealAnimationIndex(aliceHand.gameState.guesses);
 
   const bobRevealedWord = bobHand.gameState.revealedWord;
   const bobSolved = bobHand.gameState.guesses.some((g) => g.clue.every((v) => v === 2n));
@@ -600,6 +610,17 @@ const Krunk: React.FC<KrunkProps> = ({ view, onGameLog }) => {
     bobHand.gameState.handler,
     submitNextQueuedBobGuess,
   ]);
+
+  // Queued guesses and typing are separate, so the opponent can check that
+  // queueing a guess replaces the typing.
+  const opponentDraft = useKrunkLiveDraft(view, {
+    row: bobHand.gameState.guesses.length,
+    queued: bobInHand ? displayQueue : [],
+    typing: bobInHand ? guessDraft : '',
+  });
+  const opponentRows = aliceInHand
+    ? krunkLiveRows(opponentDraft, aliceHand.gameState.guesses.length)
+    : [];
 
   const pickingWord = aliceInteractive && !wordCommitted;
   const showWordDraft = aliceInHand && !wordCommitted;
@@ -796,7 +817,12 @@ const Krunk: React.FC<KrunkProps> = ({ view, onGameLog }) => {
           <p className="text-sm font-semibold text-canvas-text-contrast">
             {themLabel}&apos;s guesses
           </p>
-          <Grid guesses={aliceHand.gameState.guesses} />
+          <Grid
+            guesses={krunkGuessesWithQueued(aliceHand.gameState.guesses, opponentRows.slice(0, -1))}
+            draft={opponentRows.at(-1)}
+            showDraftRow={opponentRows.length > 0}
+            latestAnimateIndex={aliceAnimateIndex}
+          />
 
           {showWordDraft ? (
             <div className="flex gap-1 mt-2">
@@ -828,14 +854,13 @@ const Krunk: React.FC<KrunkProps> = ({ view, onGameLog }) => {
           onLetter={typeLetter}
           onBackspace={backspace}
         />
-        <button
-          type="button"
-          className="px-4 py-1.5 rounded bg-primary-solid text-primary-on-primary text-sm font-medium hover:bg-primary-solid-hover disabled:opacity-40"
+        <Button
+          size="sm"
           disabled={!interactive || !actionEnabled || handComplete}
           onClick={submitActive}
         >
           {actionLabel}
-        </button>
+        </Button>
       </div>
     </div>
   );

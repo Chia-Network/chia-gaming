@@ -466,6 +466,8 @@ export function createApplication() {
   const setRestoreError = (value: string | null) => {
     shellDispatch({ type: 'setRestoreError', value });
   };
+  // Outlives any one PeerSession, which a restore replaces after games mount.
+  const ephemeralListeners = new Set<(body: Uint8Array) => void>();
   const stablePeerConn: PeerConnectionResult = {
     get reliableState() {
       return peerSession?.reliableState;
@@ -493,6 +495,13 @@ export function createApplication() {
     sendMessage: (n, m) => (peerSession ?? IDLE_PEER_CONNECTION).sendMessage(n, m),
     sendAck: (n) => (peerSession ?? IDLE_PEER_CONNECTION).sendAck(n),
     sendKeepalive: () => (peerSession ?? IDLE_PEER_CONNECTION).sendKeepalive(),
+    sendEphemeral: (body) => peerSession?.sendEphemeral(body) ?? false,
+    onEphemeral: (listener) => {
+      ephemeralListeners.add(listener);
+      return () => {
+        ephemeralListeners.delete(listener);
+      };
+    },
   };
   let walletEvents: (event: WalletEvent) => void = () => {};
   const setWalletView = (view: WalletView) => {
@@ -1145,7 +1154,10 @@ export function createApplication() {
                 const frame = decodeReliableFrame(payload);
                 const selected = peerSession;
                 if (selected && selected.peerId === fromId) {
-                  selected.deliverRawPeerMessage(fromId, payload);
+                  const accepted = selected.deliverRawPeerMessage(fromId, payload);
+                  if (accepted && frame?.tag === 0x04) {
+                    for (const listener of ephemeralListeners) listener(frame.data);
+                  }
                   syncPeerLiveness();
                   return;
                 }
@@ -1761,10 +1773,12 @@ export function createApplication() {
       sessionFinishedCleanup = true;
       setSessionPhase('resolved');
       setSessionError(hasError);
-      hubConn?.setBusy(hubPresenceNow('resolved'));
       // Retire the live route. Any handshake rejection now replays independently
       // of the finished dashboard and its retired channel.
       resetPeerRelayState({ persistSession: false });
+      // Report presence only after the live peer is gone: a live peer with no
+      // in-progress save reads as 'starting', and nothing would clear it later.
+      hubConn?.setBusy(hubPresenceNow('resolved'));
       const rejection = storageRepository
         .loadState()
         .rejectionTransports.find(

@@ -15,7 +15,8 @@ addressed hub relay payload
     ├── data
     │   └── Bencodex semantic message
     ├── cumulative acknowledgement
-    └── keepalive
+    ├── keepalive
+    └── ephemeral presentation data
 ```
 
 The shared reliable frame supplies replay, deduplication, ordering, and
@@ -63,6 +64,7 @@ peer frame. Its first byte discriminates the frame type:
 0x01   reliable data frame
 0x02   reliable acknowledgement frame
 0x03   reliable keepalive frame
+0x04   ephemeral frame
 ```
 
 ### 2.1 Reliable frame encoding
@@ -82,6 +84,11 @@ Keepalive:
 +--------+------------------------+
 | 0x03   | session_id: Bytes(16) |
 +--------+------------------------+
+
+Ephemeral:
++--------+------------------------+---------------------------+
+| 0x04   | session_id: Bytes(16) | game-owned body (0-64 B) |
++--------+------------------------+---------------------------+
 ```
 
 `session_id` is an opaque random 16-byte value selected by the session initiator
@@ -473,7 +480,8 @@ The host ignores:
 - data frames shorter than 21 bytes;
 - acknowledgement frames whose length is not exactly 21 bytes;
 - keepalive frames whose length is not exactly 17 bytes;
-- acknowledgements and keepalives for an unknown session ID; and
+- ephemeral frames outside 17-81 bytes;
+- acknowledgements, keepalives, and ephemeral frames for an unknown session ID; and
 - unknown tags.
 
 They do not count as peer activity.
@@ -506,6 +514,40 @@ Malformed, oversized, or semantically invalid messages are peer protocol
 violations. Before channel activation they fail the handshake. During off-chain
 play they terminate normal peer processing and invoke the application's
 on-chain escalation path.
+
+### 5.8 Ephemeral frames
+
+An ephemeral frame carries at most 64 bytes for the opponent's screen, such as
+the letters a Krunk player is typing. It is unsigned and is never numbered,
+acknowledged, replayed, or saved, so it must not affect protocol or game state.
+The hub and the opponent can read the body. A game owns its meaning and ignores
+bodies it cannot decode.
+
+Each host accepts at most a burst of 40 ephemeral frames from a session,
+refilled at 25 a second, and drops the rest. Dropped frames are not peer
+activity. After 200 drops the host accepts no more ephemeral frames for that
+session. Reliable frames are unaffected, so a flood can cost the opponent's
+live display but never play. Senders throttle well below this limit.
+
+Krunk uses ephemeral frames to show the opponent's unplayed guesses: the
+guesses they have queued and the letters they are typing. Each frame carries
+the whole draft with a sender epoch and sequence number, not a keystroke, so a
+lost or repeated frame cannot corrupt the display. A sender repeats a draft
+that shows anything every 2.5 seconds, and the receiver hides a draft it has
+not heard for 10 seconds, so a draft whose clear was lost, or whose sender went
+away, does not stay on screen. A starting sender sends an empty draft, and an
+emptied draft is sent three times. Senders spend at most a burst of 20 frames,
+refilled at 12 a second, so every keystroke of normal typing goes out as its
+own frame. Consecutive frames must be one honest step apart: a letter typed at
+the end, the last letter deleted, the typed guess queued or played, or queued
+guesses played or cleared. A frame that skips a number is checked on its own. The receiver stops showing the opponent's
+drafts for the rest of the hand after any frame an honest client would not
+send, such as a sixth letter, a deletion from the start of a guess, a
+character outside A-Z, more guesses than the hand allows, or more than 40
+skipped frames.
+
+Older clients ignore tag `0x04` as an unknown tag, so it needs no protocol
+version change.
 
 ## 6. `PeerMessage` envelope
 
