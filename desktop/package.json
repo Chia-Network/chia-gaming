@@ -21,9 +21,9 @@
     "package": "pnpm run build && node scripts/package-app.mjs"
   },
   "devDependencies": {
-    "@types/node": "24.19.2",
+    "@types/node": "24.19.4",
     "@typescript/native": "npm:typescript@7.0.2",
-    "electron": "45.3.3",
+    "electron": "45.5.0",
     "electron-builder": "26.18.0",
     "esbuild": "0.28.2",
     "typescript": "npm:@typescript/typescript6@6.0.2",
