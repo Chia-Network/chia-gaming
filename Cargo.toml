@@ -33,7 +33,7 @@ chia-puzzles = "=0.20.5"
 chialisp = "=0.7.0"
 clvm-traits = "=0.55.0"
 clvm-utils = "=0.55.0"
-clvmr = { version = "=0.23.0", features = ["pre-eval"] }
+clvmr = { version = "=0.22.0", features = ["pre-eval"] }
 hex = "=0.4.3"
 lazy_static = "=1.5.1"
 num-bigint = "=0.5.1"
@@ -58,7 +58,7 @@ serde = { version = "=1.0.228", features = ["alloc", "rc"] }
 serde_core = "=1.0.228"
 chialisp = "=0.7.0"
 clvm-utils = "=0.55.0"
-clvmr = { version = "=0.23.0", features = ["pre-eval"] }
+clvmr = { version = "=0.22.0", features = ["pre-eval"] }
 hex = "=0.4.3"
 rue-compiler = "=0.13.1"
 rue-diagnostic = "=0.13.1"

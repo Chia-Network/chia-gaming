@@ -198,7 +198,7 @@ dependencies = [
  "chia_streamable_macro 0.55.0",
  "clvm-traits",
  "clvm-utils",
- "clvmr 0.22.0",
+ "clvmr",
  "hex",
  "hex-literal 0.4.1",
  "thiserror",
@@ -216,7 +216,7 @@ dependencies = [
  "chia_streamable_macro 0.55.0",
  "clvm-traits",
  "clvm-utils",
- "clvmr 0.22.0",
+ "clvmr",
  "hex",
 ]
 
@@ -232,7 +232,7 @@ dependencies = [
  "chia-sha2 0.55.0",
  "clvm-traits",
  "clvm-utils",
- "clvmr 0.22.0",
+ "clvmr",
  "hex-literal 0.4.1",
  "num-bigint 0.4.8",
 ]
@@ -300,7 +300,7 @@ dependencies = [
  "chialisp",
  "clvm-traits",
  "clvm-utils",
- "clvmr 0.23.0",
+ "clvmr",
  "getrandom 0.4.3",
  "hex",
  "lazy_static",
@@ -330,7 +330,7 @@ dependencies = [
  "chia_gaming",
  "clvm-traits",
  "clvm-utils",
- "clvmr 0.23.0",
+ "clvmr",
  "flate2",
  "getrandom 0.3.4",
  "getrandom 0.4.3",
@@ -378,7 +378,7 @@ checksum = "1462c4f14c0fe868be2ac69811c5772e5fcecc73e7152db4b4319e5d9c128470"
 dependencies = [
  "binascii",
  "chia-bls 0.52.1",
- "clvmr 0.22.0",
+ "clvmr",
  "crypto-bigint",
  "ctutils",
  "do-notation",
@@ -416,7 +416,7 @@ checksum = "7de81c9a95c2d310fc162db35d31c25b3c35ee45e5161f5c86205dd9549fe5ca"
 dependencies = [
  "chia-bls 0.55.0",
  "clvm-derive",
- "clvmr 0.22.0",
+ "clvmr",
  "num-bigint 0.4.8",
  "thiserror",
 ]
@@ -429,7 +429,7 @@ checksum = "315ddd5157358c8949d3b9d15257c07caccc14dacb5b22fb68c40a736782abff"
 dependencies = [
  "chia-sha2 0.55.0",
  "clvm-traits",
- "clvmr 0.22.0",
+ "clvmr",
  "hex",
  "hex-literal 0.4.1",
 ]
@@ -439,32 +439,6 @@ name = "clvmr"
 version = "0.22.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "55aedaca2151e62383eb9dfd88e4be0ee1c1ceece5275987e6ff991fb514377c"
-dependencies = [
- "bitflags",
- "bitvec",
- "bumpalo",
- "chia-bls 0.52.1",
- "chia-sha2 0.52.1",
- "hex",
- "hex-literal 1.1.0",
- "k256",
- "lazy_static",
- "malachite-bigint",
- "num-bigint 0.4.8",
- "num-integer",
- "num-traits",
- "p256",
- "rand",
- "sha1",
- "sha3 0.10.9",
- "thiserror",
-]
-
-[[package]]
-name = "clvmr"
-version = "0.23.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "55b3ed9fe2a039bd254631b793b9c815c9e47313e51aa77f015c767b58b516b0"
 dependencies = [
  "bitflags",
  "bitvec",
@@ -1524,7 +1498,7 @@ version = "0.13.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4f6afa2e911bcdf863257e54444f793e5143d68f433fb5b66a89fa75516de964"
 dependencies = [
- "clvmr 0.22.0",
+ "clvmr",
  "hex",
  "num-bigint 0.4.8",
  "thiserror",
@@ -1536,7 +1510,7 @@ version = "0.13.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ffa5c8522f99485c8228ae8a72910e40ea011c5810ff2fe2a7c71827ef8e8eb5"
 dependencies = [
- "clvmr 0.22.0",
+ "clvmr",
  "hex",
  "id-arena",
  "include_dir",
@@ -1574,7 +1548,7 @@ version = "0.13.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4e4fbbd30bfb54e4ebc4e3227c2fea34c8344cc3d22a52885f935177e0ebb45f"
 dependencies = [
- "clvmr 0.22.0",
+ "clvmr",
  "derive_more",
  "hex",
  "id-arena",
@@ -1617,7 +1591,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "779bd6c3aa092d947f1cf8a5dd80ee2b40ac54568c93f047b227bf0f80d260b6"
 dependencies = [
  "clvm-traits",
- "clvmr 0.22.0",
+ "clvmr",
  "colored",
  "id-arena",
  "num-bigint 0.4.8",
@@ -1662,7 +1636,7 @@ version = "0.13.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ae5a9a98f6da47fc1e7770caaf109500977ddb0131068d61e90d5dd1df320c07"
 dependencies = [
- "clvmr 0.22.0",
+ "clvmr",
  "derive_more",
  "hex",
  "id-arena",
@@ -1978,7 +1952,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.4.3",
+ "getrandom 0.3.4",
  "once_cell",
  "rustix",
  "windows-sys",
