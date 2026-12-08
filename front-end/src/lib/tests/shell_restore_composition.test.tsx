@@ -587,6 +587,36 @@ describe('Shell production restore composition', () => {
     expect(hubConnection.mock.results[0].value.disconnect).not.toHaveBeenCalled();
   });
 
+  it('shows the finished-session save warning while the Hub tab is active', () => {
+    const application = createApplication();
+    jest.spyOn(application, 'snapshot').mockReturnValue({
+      ...application.snapshot(),
+      bootState: { kind: 'ready' },
+      activeTab: 'hub',
+      terminalPresentation: {
+        model: createSessionModel({
+          channel: { status: { ...INITIAL_CHANNEL_STATUS_MODEL, state: 'ResolvedClean' } },
+        }),
+        iStarted: true,
+        saveFailed: true,
+      },
+    });
+
+    act(() => {
+      renderer = create(React.createElement(Shell, { application }));
+    });
+
+    const warning = renderer!.root.find(
+      (node) =>
+        node.props.role === 'alert' &&
+        typeof node.props.children === 'string' &&
+        node.props.children.startsWith('We couldn’t save the finished session.'),
+    );
+    const gamePanel = renderer!.root.findByProps({ id: 'panel-game' });
+    expect(gamePanel.props.style.visibility).toBe('hidden');
+    expect(gamePanel.findAllByProps({ role: 'alert' })).not.toContain(warning);
+  });
+
   it('can select another Cloud vault after reloading a resolved channel', async () => {
     const first = { id: 'first', name: 'First vault', address: null };
     const second = { id: 'second', name: 'Second vault', address: null };

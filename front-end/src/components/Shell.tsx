@@ -1026,6 +1026,16 @@ const Shell = ({ application }: { application: ApplicationFrontend }) => {
           </div>
         </div>
 
+        {terminalPresentation?.saveFailed && (
+          <div
+            role="alert"
+            className="shrink-0 px-4 py-2 text-sm text-alert-text bg-canvas-bg-subtle border-b border-canvas-border"
+          >
+            We couldn’t save the finished session. If you reload, the app may restore an earlier
+            checkpoint.
+          </div>
+        )}
+
         {/* Tab content */}
         <div
           style={{ position: 'relative', flex: '1 1 0%', minHeight: 0, zIndex: 0 }}
@@ -1502,15 +1512,6 @@ const Shell = ({ application }: { application: ApplicationFrontend }) => {
               >
                 <span className="font-semibold">Session finalization blocked: </span>
                 {terminalFinalizationBlocker}
-              </div>
-            )}
-            {terminalPresentation?.saveFailed && (
-              <div
-                role="alert"
-                className="px-4 py-2 text-sm text-alert-text bg-canvas-bg-subtle border-b border-canvas-border"
-              >
-                We couldn’t save the finished session. If you reload, the app may restore an earlier
-                checkpoint.
               </div>
             )}
             <GameDashboard
