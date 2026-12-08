@@ -1,6 +1,6 @@
 import { forwardRef, useImperativeHandle, useState } from 'react';
+import { AmountInput } from 'chia-gaming-ui/blocks/amount-input';
 import type { GameProposalFormHandle, HandProposalFormProps } from '../../host';
-import { AmountInput } from './AmountInput';
 import { isValidKrunkStake } from './handProposal';
 
 type KrunkParameters = bigint;
@@ -40,20 +40,18 @@ export const HandProposalForm = forwardRef<
   return (
     <>
       <AmountInput
+        label="Per-player stake"
         valueMojos={amount}
         onChange={setAmount}
         maxMojos={maxMojos}
-        onUseMax={maxMojos != null && maxMojos > 0n ? () => setAmount(maxMojos) : undefined}
+        error={
+          amount > 0n && !isValidKrunkStake(amount)
+            ? 'Krunk stakes must be multiples of 100 mojos.'
+            : null
+        }
         disabled={disabled}
-        label="Per-player stake"
-        exceedsLabel="Exceeds available reserve."
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') onSubmit();
-        }}
+        onEnter={onSubmit}
       />
-      {amount > 0n && !isValidKrunkStake(amount) && (
-        <p className="text-xs text-alert-text">Krunk stakes must be multiples of 100 mojos.</p>
-      )}
       {validationError && isValidKrunkStake(amount) && (
         <p className="text-xs text-alert-text">{validationError}</p>
       )}

@@ -100,12 +100,25 @@ describe('game package isolation', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('does not expose a shared game presentation module', () => {
+  it('keeps shared game presentation in chia-gaming-ui, not games/host', () => {
     expect(fs.existsSync(path.join(GAMES_ROOT, 'host', 'ui.tsx'))).toBe(false);
     const offenders = walk(GAMES_ROOT)
       .filter((file) => /\.(ts|tsx)$/.test(file))
       .filter((file) => /from\s+['"][^'"]*host\/ui['"]/.test(fs.readFileSync(file, 'utf8')))
       .map((file) => path.relative(GAMES_ROOT, file));
+    expect(offenders).toEqual([]);
+  });
+
+  it('keeps the shared UI package independent of the player app and games', () => {
+    const uiRoot = path.resolve(__dirname, '../../../../shared/ui/src');
+    const offenders = walk(uiRoot)
+      .filter((file) => /\.(ts|tsx)$/.test(file))
+      .filter((file) =>
+        /from\s+['"](?:@\/|@games\/|[^'"]*front-end\/|[^'"]*games\/)/.test(
+          fs.readFileSync(file, 'utf8'),
+        ),
+      )
+      .map((file) => path.relative(uiRoot, file));
     expect(offenders).toEqual([]);
   });
 

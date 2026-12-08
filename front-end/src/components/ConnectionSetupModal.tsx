@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Button } from './ui/button';
-import { Spinner } from './ui/spinner';
-import { Input } from './ui/input';
+import { Button } from 'chia-gaming-ui/components/button';
+import { Spinner } from 'chia-gaming-ui/components/spinner';
+import { Input } from 'chia-gaming-ui/components/input';
 import type { ConnectionField, ConnectionFieldValues } from '../types/ChiaGaming';
 
 interface ConnectionSetupModalProps {

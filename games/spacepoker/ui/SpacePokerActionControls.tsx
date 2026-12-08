@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Button } from 'chia-gaming-ui/components/button';
 import { SpHandler } from './useSpacepokerHand';
 
 interface SpacePokerActionControlsProps {
@@ -54,28 +55,21 @@ export function SpacePokerActionControls({
     handleRaise(BigInt(raiseAmountInput));
   }, [actionsEnabled, raiseAmountInput, maxRaiseUnits, handleRaise]);
 
-  const btnClass =
-    'px-3 py-1.5 rounded bg-primary-solid text-primary-on-primary text-sm font-medium hover:bg-primary-solid-hover disabled:opacity-40';
-
   return (
     <div className="flex flex-wrap items-center justify-center gap-2">
       {isBeginRound ? (
-        <button onClick={handleCheck} disabled={!actionsEnabled} className={`${btnClass} w-16`}>
+        <Button size="sm" onClick={handleCheck} disabled={!actionsEnabled} className="w-16">
           Check
-        </button>
+        </Button>
       ) : (
-        <button onClick={handleCall} disabled={!actionsEnabled} className={`${btnClass} w-16`}>
+        <Button size="sm" onClick={handleCall} disabled={!actionsEnabled} className="w-16">
           {checkCallLabel}
-        </button>
+        </Button>
       )}
       <div className="flex items-center gap-1">
-        <button
-          onClick={doRaise}
-          disabled={!actionsEnabled || Number(maxRaiseUnits) < 1}
-          className={btnClass}
-        >
+        <Button size="sm" onClick={doRaise} disabled={!actionsEnabled || Number(maxRaiseUnits) < 1}>
           Raise
-        </button>
+        </Button>
         <input
           type="range"
           min={1}
@@ -89,9 +83,9 @@ export function SpacePokerActionControls({
           {formatBet(BigInt(raiseAmountInput))}
         </span>
       </div>
-      <button onClick={handleFold} disabled={!actionsEnabled || !canFold} className={btnClass}>
+      <Button size="sm" onClick={handleFold} disabled={!actionsEnabled || !canFold}>
         Fold
-      </button>
+      </Button>
     </div>
   );
 }

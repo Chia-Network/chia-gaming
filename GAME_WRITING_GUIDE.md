@@ -637,11 +637,12 @@ The host owns the game selector and `gameTimeout`; they are deliberately absent
 from this interface. The game form owns only game-specific draft fields. A form
 must not send a proposal or call protocol APIs itself.
 
-The game also owns its form controls, amount-unit choices, formatting, and
-validation copy. Amounts cross the package boundary as absolute mojo `bigint`
-values. There is deliberately no shared game UI component or currency-formatting
-service: reference games may duplicate small controls so their presentation
-implementations remain independent. A package can list `cardDeckIds` in its
+Build the form from the shared UI package `chia-gaming-ui` (see
+[Import boundaries](#import-boundaries)): `AmountInput` for mojo amounts with
+mojo/XCH entry and "Use max", and shadcn `Field`/`Input` for other values. The
+game still owns its fields, validation rules and copy, and its amount
+formatting. Amounts cross the package boundary as absolute mojo `bigint`
+values. A package can list `cardDeckIds` in its
 registration to let the player choose a card deck. The game owns its decks: it
 draws the cards and renders the picker and any art credits in its own view.
 The host only saves the choice as a per-game preference across hands and
@@ -1243,9 +1244,10 @@ freezing, proposal lifecycle, removal, abandonment, transport, persistence,
 and shared error reporting remain host-owned.
 
 `games/host` contains shared protocol vocabulary, not shared game
-presentation. Each package owns its controls, amount formatting, settlement
-labels, keyboard shortcuts, its **Rules?** button and popover, and any card
-deck picker and credits.
+presentation. Shared controls come from the separate `chia-gaming-ui` package.
+Each package owns its amount formatting, settlement labels, keyboard
+shortcuts, its **Rules?** button and popover, and any card deck picker and
+credits.
 `appendGameLog` is the narrow exception: it is an explicit live-mount callback
 into the player app's persisted hand history.
 
@@ -1275,9 +1277,14 @@ Game UI code and game tests may import:
 - `games/host`, usually through `../../host`
 - Other files inside the same game package
 - `react`, `clvm-lib`, and `radix-ui` (for primitives such as `Popover`)
+- `chia-gaming-ui/components/*` (shadcn/ui components) and
+  `chia-gaming-ui/blocks/*` (composites such as `AmountInput`), from the
+  `shared/ui` workspace package
 
 They must not import from `front-end/` or use the frontend `@/` alias. This
-keeps a game portable and prevents circular dependencies. The isolation test
+keeps a game portable and prevents circular dependencies. `chia-gaming-ui`
+itself never imports the player app or games, so a game can use it outside this
+frontend. The isolation test
 in
 [`game_package_isolation.test.ts`](front-end/src/lib/tests/game_package_isolation.test.ts)
 enforces this rule.

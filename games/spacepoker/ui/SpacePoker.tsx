@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { ToggleGroup, ToggleGroupItem } from 'chia-gaming-ui/components/toggle-group';
 import type { GameMountView } from '../../host';
 import { describeSpacePokerHand, formatSpacepokerHandLog } from './handPresentation';
 import { formatSpacepokerAmount } from './formatting';
@@ -14,6 +15,8 @@ import {
 } from './statusPresentation';
 import { SpHandler, type SpacepokerDisplayMode, useSpacepokerHand } from './useSpacepokerHand';
 import type { SpacepokerHand } from './serialize';
+
+const DISPLAY_MODES: SpacepokerDisplayMode[] = ['xch', 'mojos', 'units'];
 
 export interface SpacePokerProps {
   view: GameMountView<SpacepokerHand>;
@@ -144,16 +147,22 @@ export default function SpacePoker({ view, onGameLog }: SpacePokerProps) {
     <div className="relative flex flex-col items-center gap-1.5 py-0 w-full max-w-lg mx-auto text-canvas-text">
       <div className="absolute right-0 top-0 z-10 flex items-center gap-1 text-xs text-canvas-text">
         <SpacePokerRules />
-        {(['xch', 'mojos', 'units'] as SpacepokerDisplayMode[]).map((mode) => (
-          <button
-            key={mode}
-            type="button"
-            className={`rounded px-2 py-0.5 ${sp.displayMode === mode ? 'bg-canvas-solid text-canvas-bg' : 'border border-canvas-line text-canvas-text-contrast'}`}
-            onClick={() => sp.setDisplayMode(mode)}
-          >
-            {mode === 'xch' ? 'XCH' : mode}
-          </button>
-        ))}
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          size="sm"
+          aria-label="Amount display"
+          value={sp.displayMode}
+          onValueChange={(mode) => {
+            if (mode === 'xch' || mode === 'mojos' || mode === 'units') sp.setDisplayMode(mode);
+          }}
+        >
+          {DISPLAY_MODES.map((mode) => (
+            <ToggleGroupItem key={mode} value={mode} className="h-6 px-2 text-xs">
+              {mode === 'xch' ? 'XCH' : mode}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
       </div>
 
       <SpacePokerTable

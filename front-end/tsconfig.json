@@ -15,6 +15,7 @@
     "paths": {
       "@/*": ["./src/*"],
       "@games/*": ["../games/*"],
+      "chia-gaming-ui/*": ["../shared/ui/src/*"],
       "react": ["./node_modules/@types/react"],
       "react/jsx-runtime": ["./node_modules/@types/react/jsx-runtime.d.ts"],
       "react/jsx-dev-runtime": ["./node_modules/@types/react/jsx-dev-runtime.d.ts"],
@@ -39,7 +40,9 @@
     "../games/*/ui/**/*.ts",
     "../games/*/ui/**/*.tsx",
     "../games/host/**/*.ts",
-    "../games/host/**/*.tsx"
+    "../games/host/**/*.tsx",
+    "../shared/ui/src/**/*.ts",
+    "../shared/ui/src/**/*.tsx"
   ],
   "exclude": [
     "dist",

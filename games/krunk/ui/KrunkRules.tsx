@@ -1,3 +1,4 @@
+import { Button } from 'chia-gaming-ui/components/button';
 import { Popover } from 'radix-ui';
 
 /** The dictionary that `rust/mod.rs` compiles into the game. */
@@ -12,8 +13,10 @@ export const KRUNK_WORD_LIST_URL =
 export function KrunkRules() {
   return (
     <Popover.Root>
-      <Popover.Trigger className="rounded border border-canvas-line px-2 py-0.5 text-xs text-canvas-text-contrast hover:bg-canvas-bg-hover">
-        Rules?
+      <Popover.Trigger asChild>
+        <Button variant="outline" size="xs">
+          Rules?
+        </Button>
       </Popover.Trigger>
       <Popover.Content
         align="end"

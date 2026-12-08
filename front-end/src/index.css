@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @source '../../games';
+@source '../../shared/ui/src';
 @import './generated/gameStyles.css';
 @import './components/setup2048.css';
 @custom-variant dark (&:is(.dark *));

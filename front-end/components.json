@@ -11,11 +11,11 @@
     "prefix": ""
   },
   "aliases": {
-    "components": "@/components",
-    "utils": "@/lib/utils",
-    "ui": "@/components/ui",
-    "lib": "@/lib",
-    "hooks": "@/hooks"
+    "components": "chia-gaming-ui/components",
+    "utils": "chia-gaming-ui/lib/utils",
+    "ui": "chia-gaming-ui/components",
+    "lib": "chia-gaming-ui/lib",
+    "hooks": "chia-gaming-ui/hooks"
   },
   "iconLibrary": "lucide"
 }

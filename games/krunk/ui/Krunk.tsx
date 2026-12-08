@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Button } from 'chia-gaming-ui/components/button';
 import {
   useKrunkHand,
   canDraftKrunkGuess,
@@ -404,17 +405,17 @@ function KeyboardKey({
   onPress: () => void;
 }) {
   return (
-    <button
-      type="button"
+    <Button
+      variant="outline"
       disabled={disabled}
       onClick={onPress}
-      className={`inline-flex items-center justify-center rounded border border-canvas-line bg-canvas-bg font-bold uppercase select-none text-canvas-text-contrast disabled:opacity-40 ${
-        wide ? 'h-12 min-w-[3rem] px-2 text-xs' : 'h-12 w-9 text-sm'
+      className={`rounded border-canvas-line font-bold uppercase select-none text-canvas-text-contrast disabled:opacity-40 ${
+        wide ? 'h-12 min-w-[3rem] px-2 text-xs' : 'h-12 w-9 px-0 text-sm'
       }`}
       style={keyBackground(status)}
     >
       {label}
-    </button>
+    </Button>
   );
 }
 
@@ -853,14 +854,13 @@ const Krunk: React.FC<KrunkProps> = ({ view, onGameLog }) => {
           onLetter={typeLetter}
           onBackspace={backspace}
         />
-        <button
-          type="button"
-          className="px-4 py-1.5 rounded bg-primary-solid text-primary-on-primary text-sm font-medium hover:bg-primary-solid-hover disabled:opacity-40"
+        <Button
+          size="sm"
           disabled={!interactive || !actionEnabled || handComplete}
           onClick={submitActive}
         >
           {actionLabel}
-        </button>
+        </Button>
       </div>
     </div>
   );

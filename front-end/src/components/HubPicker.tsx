@@ -1,8 +1,8 @@
 import { useState, useCallback } from 'react';
 import { Autocomplete } from '@base-ui/react/autocomplete';
 import { ChevronDownIcon } from 'lucide-react';
-import { Button } from './ui/button';
-import { Input } from './ui/input';
+import { Button } from 'chia-gaming-ui/components/button';
+import { Input } from 'chia-gaming-ui/components/input';
 
 // Suggested hubs; the first one prefills the field.
 const KNOWN_HUBS = ['https://hub.nokitlan.com'];
@@ -149,13 +149,14 @@ export function HubPicker({ onConnect, connectionError, defaultHubUrl }: HubPick
         </div>
 
         {__DEV_BUILD__ && (
-          <button
-            type="button"
+          <Button
             onClick={() => onConnect('http://localhost:3003')}
-            className="text-xs text-canvas-solid underline hover:text-canvas-text"
+            variant="link"
+            size="sm"
+            className="h-auto p-0 text-xs text-muted-foreground"
           >
             dev: connect to local hub (localhost:3003)
-          </button>
+          </Button>
         )}
       </div>
     </div>

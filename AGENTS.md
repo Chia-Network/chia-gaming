@@ -72,12 +72,16 @@ This keeps the index in sync and avoids forgetting to stage changes.
 
 # shadcn components come from the CLI
 
-Never hand-write shadcn/ui components. Add or update them with the CLI from
-`front-end/`: `pnpm dlx shadcn@latest add <component>` (`--overwrite` to
-update). Keep the generated code as-is apart from Prettier formatting. Theme
-them by mapping shadcn tokens (`input`, `ring`, `primary`, ...) to the app
-palette in the `@theme` block of `front-end/src/index.css`, and adjust usage
-through `className` or `data-slot` selectors at the call site.
+Never hand-write shadcn/ui components. They live in the shared workspace
+package `shared/ui` (`chia-gaming-ui`), used by the player app and game
+packages. Add or update them with the CLI from `shared/ui/`:
+`pnpm dlx shadcn@latest add <component>` (`--overwrite` to update), and import
+them as `chia-gaming-ui/components/<name>`. Keep the generated code as-is apart
+from Prettier formatting. Project composites built from them go in
+`shared/ui/src/blocks/`. Theme them by mapping shadcn tokens (`input`, `ring`,
+`primary`, ...) to the app palette in the `@theme` block of
+`front-end/src/index.css`, and adjust usage through `className` or `data-slot`
+selectors at the call site.
 
 Verify every icon, logo, and colored UI element against both light and dark
 themes before handing it off. Brand marks with light colors (like the lime Chia
@@ -86,6 +90,11 @@ leaf) need a backing tile or a theme-specific variant to keep contrast.
 When a field takes free-form input but should also offer presets (hub URLs,
 amounts), use one editable field with suggestions (Base UI `Autocomplete`), not
 a select with a "Custom…" option that reveals a second input.
+
+Games share UI only through `chia-gaming-ui` (`shared/ui`), never through
+`games/host`, props-injected components, or front-end imports. Games still own
+their amount formatting, validation copy, and settlement text. `chia-gaming-ui`
+must not import the player app or games.
 
 ---
 

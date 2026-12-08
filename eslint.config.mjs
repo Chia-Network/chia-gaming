@@ -10,6 +10,7 @@ const reactFiles = [
   'front-end/**/*.{ts,tsx}',
   'hub/hub-frontend/**/*.{ts,tsx}',
   'games/**/*.{ts,tsx}',
+  'shared/ui/**/*.{ts,tsx}',
 ];
 
 export default defineConfig([
@@ -91,6 +92,7 @@ export default defineConfig([
       'front-end/src/**/*.{ts,tsx}',
       'hub/hub-frontend/src/**/*.{ts,tsx}',
       'games/**/*.{ts,tsx}',
+      'shared/ui/src/**/*.{ts,tsx}',
     ],
     rules: {
       'no-console': ['error', { allow: ['error', 'warn'] }],

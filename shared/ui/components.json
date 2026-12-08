@@ -1,0 +1,21 @@
+{
+  "$schema": "https://ui.shadcn.com/schema.json",
+  "style": "new-york",
+  "rsc": false,
+  "tsx": true,
+  "tailwind": {
+    "config": "",
+    "css": "../../front-end/src/index.css",
+    "baseColor": "neutral",
+    "cssVariables": true,
+    "prefix": ""
+  },
+  "aliases": {
+    "components": "chia-gaming-ui/components",
+    "ui": "chia-gaming-ui/components",
+    "utils": "chia-gaming-ui/lib/utils",
+    "lib": "chia-gaming-ui/lib",
+    "hooks": "chia-gaming-ui/hooks"
+  },
+  "iconLibrary": "lucide"
+}

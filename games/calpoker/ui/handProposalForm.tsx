@@ -1,6 +1,6 @@
 import { forwardRef, useImperativeHandle, useState } from 'react';
+import { AmountInput } from 'chia-gaming-ui/blocks/amount-input';
 import type { GameProposalFormHandle, HandProposalFormProps } from '../../host';
-import { AmountInput } from './AmountInput';
 
 type CalpokerParameters = bigint;
 
@@ -24,20 +24,12 @@ export const HandProposalForm = forwardRef<
   }));
   return (
     <AmountInput
+      label="Per-player stake"
       valueMojos={amount}
       onChange={setAmount}
       maxMojos={maxPerHandMojos}
-      onUseMax={
-        maxPerHandMojos != null && maxPerHandMojos > 0n
-          ? () => setAmount(maxPerHandMojos)
-          : undefined
-      }
       disabled={disabled}
-      label="Per-player stake"
-      exceedsLabel="Exceeds available reserve."
-      onKeyDown={(event) => {
-        if (event.key === 'Enter') onSubmit();
-      }}
+      onEnter={onSubmit}
     />
   );
 });
