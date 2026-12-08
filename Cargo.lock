@@ -383,7 +383,7 @@ dependencies = [
  "serde",
  "serde_core",
  "serde_json",
- "sha2 0.11.1",
+ "sha2 0.11.3",
  "tokio",
  "tokio-tungstenite 0.30.0",
  "typetag",
@@ -434,7 +434,7 @@ dependencies = [
  "regex",
  "serde",
  "serde_json",
- "sha2 0.11.1",
+ "sha2 0.11.3",
  "tempfile",
  "unicode-segmentation",
  "yaml-rust2",
@@ -1162,7 +1162,7 @@ dependencies = [
  "ecdsa",
  "elliptic-curve",
  "primeorder",
- "sha2 0.11.1",
+ "sha2 0.11.3",
  "signature",
  "wnaf",
 ]
@@ -1382,7 +1382,7 @@ dependencies = [
  "elliptic-curve",
  "primefield",
  "primeorder",
- "sha2 0.11.1",
+ "sha2 0.11.3",
 ]
 
 [[package]]
@@ -1712,7 +1712,7 @@ dependencies = [
  "rue-options",
  "rue-parser",
  "rue-types",
- "sha2 0.11.1",
+ "sha2 0.11.3",
  "thiserror",
 ]
 
@@ -1781,7 +1781,7 @@ dependencies = [
  "num-bigint 0.4.8",
  "num-integer",
  "rue-clvm",
- "sha2 0.11.1",
+ "sha2 0.11.3",
  "sha3 0.12.0",
  "stacker",
  "thiserror",
@@ -2028,9 +2028,9 @@ dependencies = [
 
 [[package]]
 name = "sha2"
-version = "0.11.1"
+version = "0.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "47d7069beb7d6ac7b9acd1039986e73443f24234f41074da099d6f994ac9ad19"
+checksum = "820083d430c52864bf834423fc988cbcf61685d6f9d22a765a64e3f6cfe3521c"
 dependencies = [
  "cfg-if",
  "cpufeatures 0.3.0",
