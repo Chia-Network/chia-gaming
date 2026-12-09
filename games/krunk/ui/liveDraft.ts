@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import type { GameMountView } from '../../host';
-import type { KrunkHand } from './serialize';
+import { KrunkHandler, type KrunkGameState, type KrunkHand } from './serialize';
 
 const WORD_LEN = 5;
 const MAX_GUESSES = 5;
 const FORMAT_VERSION = 1;
-const HEADER_BYTES = 12;
+const HEADER_BYTES = 11;
 
 /**
  * Outgoing frames share a token bucket: a burst of `KRUNK_LIVE_SEND_BURST`,
@@ -40,13 +40,11 @@ const CLEAR_REPEATS = 2;
 export const MAX_KRUNK_LIVE_GAPS = 40;
 
 /**
- * What a guesser is entering but has not played: complete guesses waiting to
- * be sent and the letters of the guess being typed. `row` is the number of
- * guesses the sender has played.
+ * The guess a player is typing on their turn. `row` is the number of guesses
+ * the sender has played, so `typing` is for the board row after them.
  */
 export interface KrunkLiveDraft {
   row: number;
-  queued: readonly string[];
   typing: string;
 }
 
@@ -62,90 +60,51 @@ export interface KrunkLiveFrame {
   draft: KrunkLiveDraft;
 }
 
-export const EMPTY_KRUNK_LIVE_DRAFT: KrunkLiveDraft = { row: 0, queued: [], typing: '' };
-
 const LETTERS = /^[A-Z]*$/;
 
 /** Whether a draft could come from an honest client, on its own. */
-export function isValidKrunkLiveDraft({ row, queued, typing }: KrunkLiveDraft): boolean {
+export function isValidKrunkLiveDraft({ row, typing }: KrunkLiveDraft): boolean {
   if (!Number.isInteger(row) || row < 0 || row > MAX_GUESSES) return false;
-  if (row + queued.length > MAX_GUESSES) return false;
-  if (queued.some((word) => word.length !== WORD_LEN || !LETTERS.test(word))) return false;
   if (typing.length > WORD_LEN || !LETTERS.test(typing)) return false;
-  // There is nowhere to type once every guess is played or queued.
-  return typing === '' || row + queued.length < MAX_GUESSES;
+  // There is nowhere to type once every guess is played.
+  return typing === '' || row < MAX_GUESSES;
 }
 
 export function isEmptyKrunkLiveDraft(draft: KrunkLiveDraft): boolean {
-  return draft.queued.length === 0 && draft.typing === '';
+  return draft.typing === '';
 }
 
 function sameDraft(a: KrunkLiveDraft, b: KrunkLiveDraft): boolean {
-  return (
-    a.row === b.row &&
-    a.typing === b.typing &&
-    a.queued.length === b.queued.length &&
-    a.queued.every((word, index) => word === b.queued[index])
-  );
-}
-
-/** Board changes: queued guesses get played, or a rejection clears the queue. */
-function boardSteps(draft: KrunkLiveDraft): KrunkLiveDraft[] {
-  const steps = [draft];
-  for (let played = 1; played <= draft.queued.length; played++) {
-    steps.push({ ...draft, row: draft.row + played, queued: draft.queued.slice(played) });
-  }
-  if (draft.queued.length > 0) steps.push({ ...draft, queued: [] });
-  return steps;
-}
-
-/** One keyboard action, or none. */
-function isKeyboardStep(a: KrunkLiveDraft, b: KrunkLiveDraft): boolean {
-  if (sameDraft(a, b)) return true;
-  const sameBoard =
-    a.row === b.row &&
-    a.queued.length === b.queued.length &&
-    a.queued.every((word, index) => word === b.queued[index]);
-  if (sameBoard) {
-    // Type one letter at the end, or delete the last one.
-    if (b.typing.length === a.typing.length + 1 && b.typing.startsWith(a.typing)) return true;
-    if (b.typing.length + 1 === a.typing.length && a.typing.startsWith(b.typing)) return true;
-    return false;
-  }
-  if (a.typing.length !== WORD_LEN || b.typing !== '') return false;
-  // Queue the typed guess. It replaces the typing.
-  if (
-    b.row === a.row &&
-    sameDraft({ ...b, typing: '' }, { ...a, queued: [...a.queued, a.typing], typing: '' })
-  ) {
-    return true;
-  }
-  // Play the typed guess straight away, which only happens with an empty queue.
-  return a.queued.length === 0 && b.queued.length === 0 && b.row === a.row + 1;
+  return a.row === b.row && a.typing === b.typing;
 }
 
 /**
- * Whether `next` can follow `prev` as a single step: at most one board change
- * and one keyboard action. Clearing everything is always allowed, for the end
- * of a hand. Anything else, such as a six-letter guess or deleting from the
- * start of a guess, is not something an honest client sends.
+ * Whether `next` can follow `prev` as a single step: a letter typed at the
+ * end, the last letter deleted, or a clear, which is always allowed. A turn
+ * starts with whatever was typed while waiting for it, so after an empty
+ * draft, or on a later row, any typing is a single step. The row never goes
+ * back. Anything else, such as a sixth letter or deleting from the start of a
+ * guess, is not something an honest client sends.
  */
 export function isKrunkLiveStep(prev: KrunkLiveDraft, next: KrunkLiveDraft): boolean {
   if (next.row < prev.row) return false;
   if (isEmptyKrunkLiveDraft(next)) return true;
-  return boardSteps(prev).some((board) => isKeyboardStep(board, next));
+  if (next.row > prev.row || isEmptyKrunkLiveDraft(prev)) return true;
+  const [shorter, longer] = next.typing.length > prev.typing.length ? [prev, next] : [next, prev];
+  return (
+    longer.typing.length === shorter.typing.length + 1 && longer.typing.startsWith(shorter.typing)
+  );
 }
 
 export function encodeKrunkLiveFrame({ epoch, seq, draft }: KrunkLiveFrame): Uint8Array {
-  const letters = draft.queued.join('') + draft.typing;
+  const letters = draft.typing;
   const bytes = new Uint8Array(HEADER_BYTES + letters.length);
   const view = new DataView(bytes.buffer);
   bytes[0] = FORMAT_VERSION;
   view.setUint32(1, epoch >>> 0);
   view.setUint32(5, seq >>> 0);
   bytes[9] = draft.row;
-  bytes[10] = draft.queued.length;
-  bytes[11] = draft.typing.length;
+  bytes[10] = letters.length;
   for (let index = 0; index < letters.length; index++) {
     bytes[HEADER_BYTES + index] = letters.charCodeAt(index);
   }
@@ -166,23 +125,15 @@ export function decodeKrunkLiveFrame(body: Uint8Array): KrunkLiveDecode {
   if (body.byteLength < HEADER_BYTES) return { kind: 'invalid' };
   const view = new DataView(body.buffer, body.byteOffset, body.byteLength);
   const row = body[9];
-  const queuedCount = body[10];
-  const typingLength = body[11];
-  if (queuedCount > MAX_GUESSES || typingLength > WORD_LEN) return { kind: 'invalid' };
-  if (body.byteLength !== HEADER_BYTES + queuedCount * WORD_LEN + typingLength) {
-    return { kind: 'invalid' };
-  }
+  const typingLength = body[10];
+  if (body.byteLength !== HEADER_BYTES + typingLength) return { kind: 'invalid' };
   let letters = '';
   for (let index = HEADER_BYTES; index < body.byteLength; index++) {
     const code = body[index];
     if (code < 65 || code > 90) return { kind: 'invalid' };
     letters += String.fromCharCode(code);
   }
-  const queued: string[] = [];
-  for (let index = 0; index < queuedCount; index++) {
-    queued.push(letters.slice(index * WORD_LEN, (index + 1) * WORD_LEN));
-  }
-  const draft = { row, queued, typing: letters.slice(queuedCount * WORD_LEN) };
+  const draft = { row, typing: letters };
   if (!isValidKrunkLiveDraft(draft)) return { kind: 'invalid' };
   return {
     kind: 'frame',
@@ -221,10 +172,11 @@ function ignore(state: KrunkLiveReceiver, reason: string): KrunkLiveReceiver {
  * a single step from the last. Once the opponent sends something an honest
  * client would not, their drafts are ignored for the rest of the hand.
  *
- * An honest opponent shares guesses only once both secret words are committed,
- * so guesses that arrive before `ownWordCommitted` count as dishonest: they
- * could steer the word still being picked. Their commit may arrive after their
- * guesses, so only this player's own word is checked.
+ * An honest opponent shares typing only on their turn to guess, which starts
+ * once this player's word is committed, so typing that arrives before
+ * `ownWordCommitted` counts as dishonest: it could steer the word still being
+ * picked. Whether the draft's row matches the board is left to
+ * `krunkLiveTyping`, because drafts and moves arrive separately.
  */
 export function receiveKrunkLiveBody(
   state: KrunkLiveReceiver,
@@ -238,7 +190,7 @@ export function receiveKrunkLiveBody(
   if (decoded.kind === 'invalid') return ignore(state, 'malformed draft');
   const { epoch, seq, draft } = decoded.frame;
   if (!ownWordCommitted && !isEmptyKrunkLiveDraft(draft)) {
-    return ignore(state, 'guesses shared before both words were committed');
+    return ignore(state, 'guess shared before our word was committed');
   }
   const last = state.last;
   if (last && last.epoch === epoch) {
@@ -273,34 +225,35 @@ export function shownKrunkLiveDraft(state: KrunkLiveReceiver, now: number): Krun
 }
 
 /**
- * Rows of letters to show from board row `playedRows` on: the queued guesses
- * and then the guess being typed. Moves and drafts arrive separately, so rows
- * that have since been played are skipped, and a draft ahead of the board
- * waits for its move.
+ * The opponent's typing to show on their next board row, given the
+ * `playedRows` guesses of theirs on this player's board. Moves and drafts
+ * arrive separately: a draft behind the board is stale and hidden, and one
+ * ahead of it waits for its move.
  */
-export function krunkLiveRows(draft: KrunkLiveDraft | null, playedRows: number): string[] {
-  if (!draft || draft.row > playedRows) return [];
-  const rows = draft.typing === '' ? [...draft.queued] : [...draft.queued, draft.typing];
-  return rows.slice(playedRows - draft.row);
+export function krunkLiveTyping(draft: KrunkLiveDraft | null, playedRows: number): string | null {
+  if (!draft || isEmptyKrunkLiveDraft(draft) || draft.row !== playedRows) return null;
+  return draft.typing;
 }
 
 /**
- * Makes a local draft safe to send: letters only, at most five a row, and no
- * typing once every guess is played or queued.
+ * The draft to share for the guessing half `guessing` while `typing` is
+ * entered. Typing is shared only on this player's turn to guess with nothing
+ * queued, when it is the next guess to be played. That keeps it private while
+ * the opponent picks a word and while a clue is pending, and queued guesses
+ * are seen only once played. The draft is made safe to send: letters only,
+ * at most five, and none once every guess is played.
  */
-export function sanitizeKrunkLiveDraft(draft: KrunkLiveDraft): KrunkLiveDraft {
-  const clean = (text: string) =>
-    text
-      .toUpperCase()
-      .replace(/[^A-Z]/g, '')
-      .slice(0, WORD_LEN);
-  const row = Math.min(Math.max(0, Math.trunc(draft.row)), MAX_GUESSES);
-  const queued = draft.queued
-    .map(clean)
-    .filter((word) => word.length === WORD_LEN)
-    .slice(0, MAX_GUESSES - row);
-  const typing = row + queued.length < MAX_GUESSES ? clean(draft.typing) : '';
-  return { row, queued, typing };
+export function krunkLiveDraftToShare(
+  guessing: Pick<KrunkGameState, 'handler' | 'guesses' | 'queuedGuesses'>,
+  typing: string,
+): KrunkLiveDraft {
+  const row = Math.min(guessing.guesses.length, MAX_GUESSES);
+  const myTurn = guessing.handler === KrunkHandler.BobGuess && guessing.queuedGuesses.length === 0;
+  const clean = typing
+    .toUpperCase()
+    .replace(/[^A-Z]/g, '')
+    .slice(0, WORD_LEN);
+  return { row, typing: myTurn && row < MAX_GUESSES ? clean : '' };
 }
 
 /**
@@ -405,37 +358,24 @@ function randomEpoch(): number {
   return bytes[0];
 }
 
-/** Which of the two secret words in a hand are committed. */
-export interface KrunkWordsCommitted {
-  own: boolean;
-  opponent: boolean;
-}
-
 /**
- * The draft to share. Nothing is shared until both words are committed, so a
- * player still picking a word cannot pick one that dodges the guesses. Guesses
- * queued before then are shared once both are.
- */
-export function krunkLiveDraftToShare(
-  mine: KrunkLiveDraft,
-  words: KrunkWordsCommitted,
-): KrunkLiveDraft {
-  return words.own && words.opponent ? mine : EMPTY_KRUNK_LIVE_DRAFT;
-}
-
-/**
- * Share this player's unplayed guesses and return the opponent's, each only
- * once the words allow it; see `krunkLiveDraftToShare` and
- * `receiveKrunkLiveBody`. Only guesses may be passed here: the opponent
- * already knows the word they are for. The secret word draft must never be
- * shared.
+ * Share this player's typing as `krunkLiveDraftToShare` allows, and return the
+ * opponent's draft, accepted as `receiveKrunkLiveBody` allows. Only guesses
+ * are shared: the opponent already knows the word they are for. The secret
+ * word draft must never be shared.
  */
 export function useKrunkLiveDraft(
   view: GameMountView<KrunkHand>,
-  mine: KrunkLiveDraft,
-  words: KrunkWordsCommitted,
+  {
+    guessing,
+    typing,
+    ownWordCommitted,
+  }: {
+    guessing: Pick<KrunkGameState, 'handler' | 'guesses' | 'queuedGuesses'>;
+    typing: string;
+    ownWordCommitted: boolean;
+  },
 ): KrunkLiveDraft | null {
-  const ownWordCommitted = words.own;
   const port = view.frozen ? null : view.port;
   const [theirs, setTheirs] = useState<KrunkLiveDraft | null>(null);
   const receiver = useRef(INITIAL_KRUNK_LIVE_RECEIVER);
@@ -470,8 +410,8 @@ export function useKrunkLiveDraft(
     };
   }, [port, ownWordCommitted]);
 
-  const draft = sanitizeKrunkLiveDraft(krunkLiveDraftToShare(mine, words));
-  const key = `${draft.row}:${draft.queued.join(',')}:${draft.typing}`;
+  const draft = krunkLiveDraftToShare(guessing, typing);
+  const key = `${draft.row}:${draft.typing}`;
   useEffect(() => {
     const send = port?.sendEphemeral?.bind(port);
     if (!send) return;

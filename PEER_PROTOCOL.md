@@ -529,28 +529,37 @@ activity. After 200 drops the host accepts no more ephemeral frames for that
 session. Reliable frames are unaffected, so a flood can cost the opponent's
 live display but never play. Senders throttle well below this limit.
 
-Krunk uses ephemeral frames to show the opponent's unplayed guesses: the
-guesses they have queued and the letters they are typing. Until both secret
-words are committed, a sender shares only empty drafts, so a player still
-picking a word cannot pick one that dodges the opponent's guesses. The sender
-knows the opponent's word is committed once the opponent's commit move has
-arrived. Guesses queued before then are shared once both words are committed.
-Each frame carries the whole draft with a sender epoch and sequence number, not
-a keystroke, so a lost or repeated frame cannot corrupt the display. A sender repeats a draft
-that shows anything every 2.5 seconds, and the receiver hides a draft it has
-not heard for 10 seconds, so a draft whose clear was lost, or whose sender went
-away, does not stay on screen. A starting sender sends an empty draft, and an
-emptied draft is sent three times. Senders spend at most a burst of 20 frames,
-refilled at 12 a second, so every keystroke of normal typing goes out as its
-own frame. Consecutive frames must be one honest step apart: a letter typed at
-the end, the last letter deleted, the typed guess queued or played, or queued
-guesses played or cleared. A frame that skips a number is checked on its own. The receiver stops showing the opponent's
-drafts for the rest of the hand after any frame an honest client would not
-send, such as a sixth letter, a deletion from the start of a guess, a
-character outside A-Z, more guesses than the hand allows, more than 40
-skipped frames, or a draft that is not empty before the receiver's own word is
-committed. The receiver checks only its own word because the opponent's commit
-move can arrive after their drafts.
+Krunk uses ephemeral frames to show the guess the opponent is typing. A
+sender shares its typing only on its turn to guess with no guesses queued, so
+the typed word is the next guess it will play. At any other time it shares an
+empty draft: before the opponent's commit move arrives, so a player still
+picking a word cannot pick one that dodges the guesses; while waiting for the
+clue to a guess; and while guesses are queued, which the opponent sees only
+when they are played as moves.
+
+The frame body is a format version byte (1), a 4-byte sender epoch, a 4-byte
+sequence number, the number of guesses the sender has played, the number of
+typed letters (at most 5), and the typed letters in A-Z. Each frame carries the
+whole draft, not a keystroke, so a lost or repeated frame cannot corrupt the
+display. A sender repeats a draft that shows anything every 2.5 seconds, and
+the receiver hides a draft it has not heard for 10 seconds, so a draft whose
+clear was lost, or whose sender went away, does not stay on screen. A starting
+sender sends an empty draft, and an emptied draft is sent three times. Senders
+spend at most a burst of 20 frames, refilled at 12 a second, so every
+keystroke of normal typing goes out as its own frame. Consecutive frames must
+be one honest step apart: a letter typed at the end, the last letter deleted,
+or a clear. A turn starts with whatever was typed while waiting for it, so any
+typing may follow an empty draft or move to a later row. A frame that skips a
+number is checked on its own.
+
+The receiver shows typing only on the opponent's next board row, the one after
+the guesses of theirs it has received. Drafts and moves arrive separately, so a
+draft ahead of the board waits for its move and a draft behind it is not shown.
+The receiver stops showing the opponent's drafts for the rest of the hand after
+any frame an honest client would not send, such as a sixth letter, a deletion
+from the start of a guess, a character outside A-Z, a frame of the wrong
+length, more than 40 skipped frames, or typing before the receiver's own word
+is committed.
 
 Older clients ignore tag `0x04` as an unknown tag, so it needs no protocol
 version change.

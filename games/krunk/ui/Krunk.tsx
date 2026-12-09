@@ -15,7 +15,7 @@ import {
 import type { GameMountView } from '../../host';
 import { KrunkRules } from './KrunkRules';
 import { formatKrunkAmount } from './formatting';
-import { krunkLiveRows, useKrunkLiveDraft } from './liveDraft';
+import { krunkLiveTyping, useKrunkLiveDraft } from './liveDraft';
 import type { KrunkHand, KrunkHandState } from './serialize';
 
 export interface KrunkProps {
@@ -611,20 +611,16 @@ const Krunk: React.FC<KrunkProps> = ({ view, onGameLog }) => {
     submitNextQueuedBobGuess,
   ]);
 
-  // Queued guesses and typing are separate, so the opponent can check that
-  // queueing a guess replaces the typing.
-  const opponentDraft = useKrunkLiveDraft(
-    view,
-    {
-      row: bobHand.gameState.guesses.length,
-      queued: bobInHand ? displayQueue : [],
-      typing: bobInHand ? guessDraft : '',
-    },
-    { own: wordCommitted, opponent: krunkOpponentWordCommitted(bobHand.gameState) },
-  );
-  const opponentRows = aliceInHand
-    ? krunkLiveRows(opponentDraft, aliceHand.gameState.guesses.length)
-    : [];
+  // Only the guess typed on our turn is shared; queued guesses stay private
+  // until they are played.
+  const opponentDraft = useKrunkLiveDraft(view, {
+    guessing: bobHand.gameState,
+    typing: guessDraft,
+    ownWordCommitted: wordCommitted,
+  });
+  const opponentTyping = aliceInHand
+    ? krunkLiveTyping(opponentDraft, aliceHand.gameState.guesses.length)
+    : null;
 
   const pickingWord = aliceInteractive && !wordCommitted;
   const showWordDraft = aliceInHand && !wordCommitted;
@@ -822,9 +818,9 @@ const Krunk: React.FC<KrunkProps> = ({ view, onGameLog }) => {
             {themLabel}&apos;s guesses
           </p>
           <Grid
-            guesses={krunkGuessesWithQueued(aliceHand.gameState.guesses, opponentRows.slice(0, -1))}
-            draft={opponentRows.at(-1)}
-            showDraftRow={opponentRows.length > 0}
+            guesses={aliceHand.gameState.guesses}
+            draft={opponentTyping ?? undefined}
+            showDraftRow={opponentTyping !== null}
             latestAnimateIndex={aliceAnimateIndex}
           />
 
