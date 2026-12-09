@@ -16,7 +16,13 @@ const appDir = development ? 'dist/app-dev' : 'dist/app';
 const scriptPath = development ? 'dist/demo/index.js' : 'dist/js/index-rollup.js';
 const stylePath = development ? 'dist/demo/index.css' : 'dist/css/index.css';
 const run = (args) => execFileSync(process.execPath, args, { stdio: 'inherit' });
-const pnpm = (args) => run([process.env.npm_execpath, ...args]);
+// npm_execpath is a JS entry point under corepack, but the standalone
+// @pnpm/exe distribution sets it to a native binary, which Node cannot load.
+const pnpmPath = process.env.npm_execpath;
+const pnpm = (args) =>
+  /\.[cm]?js$/.test(pnpmPath)
+    ? run([pnpmPath, ...args])
+    : execFileSync(pnpmPath, args, { stdio: 'inherit' });
 
 run(['scripts/generate-game-registry.mjs']);
 pnpm(['exec', 'tsc', '--project', '.', '--noEmit']);
