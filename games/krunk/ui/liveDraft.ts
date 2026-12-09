@@ -220,17 +220,26 @@ function ignore(state: KrunkLiveReceiver, reason: string): KrunkLiveReceiver {
  * skips sequence numbers is checked on its own; a consecutive one must also be
  * a single step from the last. Once the opponent sends something an honest
  * client would not, their drafts are ignored for the rest of the hand.
+ *
+ * An honest opponent shares guesses only once both secret words are committed,
+ * so guesses that arrive before `ownWordCommitted` count as dishonest: they
+ * could steer the word still being picked. Their commit may arrive after their
+ * guesses, so only this player's own word is checked.
  */
 export function receiveKrunkLiveBody(
   state: KrunkLiveReceiver,
   body: Uint8Array,
   now: number,
+  ownWordCommitted: boolean,
 ): KrunkLiveReceiver {
   if (state.ignored) return state;
   const decoded = decodeKrunkLiveFrame(body);
   if (decoded.kind === 'unknown') return state;
   if (decoded.kind === 'invalid') return ignore(state, 'malformed draft');
   const { epoch, seq, draft } = decoded.frame;
+  if (!ownWordCommitted && !isEmptyKrunkLiveDraft(draft)) {
+    return ignore(state, 'guesses shared before both words were committed');
+  }
   const last = state.last;
   if (last && last.epoch === epoch) {
     if (seq < last.seq) return state;
@@ -396,15 +405,37 @@ function randomEpoch(): number {
   return bytes[0];
 }
 
+/** Which of the two secret words in a hand are committed. */
+export interface KrunkWordsCommitted {
+  own: boolean;
+  opponent: boolean;
+}
+
 /**
- * Share this player's unplayed guesses and return the opponent's. Only guesses
- * may be passed here: the opponent already knows the word they are for. The
- * secret word draft must never be shared.
+ * The draft to share. Nothing is shared until both words are committed, so a
+ * player still picking a word cannot pick one that dodges the guesses. Guesses
+ * queued before then are shared once both are.
+ */
+export function krunkLiveDraftToShare(
+  mine: KrunkLiveDraft,
+  words: KrunkWordsCommitted,
+): KrunkLiveDraft {
+  return words.own && words.opponent ? mine : EMPTY_KRUNK_LIVE_DRAFT;
+}
+
+/**
+ * Share this player's unplayed guesses and return the opponent's, each only
+ * once the words allow it; see `krunkLiveDraftToShare` and
+ * `receiveKrunkLiveBody`. Only guesses may be passed here: the opponent
+ * already knows the word they are for. The secret word draft must never be
+ * shared.
  */
 export function useKrunkLiveDraft(
   view: GameMountView<KrunkHand>,
   mine: KrunkLiveDraft,
+  words: KrunkWordsCommitted,
 ): KrunkLiveDraft | null {
+  const ownWordCommitted = words.own;
   const port = view.frozen ? null : view.port;
   const [theirs, setTheirs] = useState<KrunkLiveDraft | null>(null);
   const receiver = useRef(INITIAL_KRUNK_LIVE_RECEIVER);
@@ -424,7 +455,7 @@ export function useKrunkLiveDraft(
     };
     const unsubscribe = port.onEphemeral((body) => {
       const before = receiver.current;
-      const after = receiveKrunkLiveBody(before, body, Date.now());
+      const after = receiveKrunkLiveBody(before, body, Date.now(), ownWordCommitted);
       if (after === before) return;
       receiver.current = after;
       if (after.ignored && !before.ignored) {
@@ -437,9 +468,9 @@ export function useKrunkLiveDraft(
       clearTimeout(expiry);
       setTheirs(null);
     };
-  }, [port]);
+  }, [port, ownWordCommitted]);
 
-  const draft = sanitizeKrunkLiveDraft(mine);
+  const draft = sanitizeKrunkLiveDraft(krunkLiveDraftToShare(mine, words));
   const key = `${draft.row}:${draft.queued.join(',')}:${draft.typing}`;
   useEffect(() => {
     const send = port?.sendEphemeral?.bind(port);

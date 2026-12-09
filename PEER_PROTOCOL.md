@@ -530,9 +530,13 @@ session. Reliable frames are unaffected, so a flood can cost the opponent's
 live display but never play. Senders throttle well below this limit.
 
 Krunk uses ephemeral frames to show the opponent's unplayed guesses: the
-guesses they have queued and the letters they are typing. Each frame carries
-the whole draft with a sender epoch and sequence number, not a keystroke, so a
-lost or repeated frame cannot corrupt the display. A sender repeats a draft
+guesses they have queued and the letters they are typing. Until both secret
+words are committed, a sender shares only empty drafts, so a player still
+picking a word cannot pick one that dodges the opponent's guesses. The sender
+knows the opponent's word is committed once the opponent's commit move has
+arrived. Guesses queued before then are shared once both words are committed.
+Each frame carries the whole draft with a sender epoch and sequence number, not
+a keystroke, so a lost or repeated frame cannot corrupt the display. A sender repeats a draft
 that shows anything every 2.5 seconds, and the receiver hides a draft it has
 not heard for 10 seconds, so a draft whose clear was lost, or whose sender went
 away, does not stay on screen. A starting sender sends an empty draft, and an
@@ -543,8 +547,10 @@ the end, the last letter deleted, the typed guess queued or played, or queued
 guesses played or cleared. A frame that skips a number is checked on its own. The receiver stops showing the opponent's
 drafts for the rest of the hand after any frame an honest client would not
 send, such as a sixth letter, a deletion from the start of a guess, a
-character outside A-Z, more guesses than the hand allows, or more than 40
-skipped frames.
+character outside A-Z, more guesses than the hand allows, more than 40
+skipped frames, or a draft that is not empty before the receiver's own word is
+committed. The receiver checks only its own word because the opponent's commit
+move can arrive after their drafts.
 
 Older clients ignore tag `0x04` as an unknown tag, so it needs no protocol
 version change.
