@@ -529,6 +529,11 @@ activity. After 200 drops the host accepts no more ephemeral frames for that
 session. Reliable frames are unaffected, so a flood can cost the opponent's
 live display but never play. Senders throttle well below this limit.
 
+Ephemeral frames belong to off-chain play only. Once the channel leaves
+off-chain play, for example when either player goes on chain, a client stops
+sending them and ignores any it receives, and games clear what they showed
+from them.
+
 Krunk uses ephemeral frames to show the guess the opponent is typing. A
 sender shares its typing only on its turn to guess with no guesses queued, so
 the typed word is the next guess it will play. At any other time it shares an
