@@ -509,6 +509,9 @@ describe('Krunk live drafts', () => {
     expect(krunkOpponentWordCommitted(bob(KrunkHandler.BobGuess, 0))).toBe(true);
     // Waiting on a clue comes after a guess, so the word is committed.
     expect(krunkOpponentWordCommitted(bob(KrunkHandler.BobWaiting, 1))).toBe(true);
+    expect(krunkOpponentWordCommitted(bob(KrunkHandler.Terminal, 1))).toBe(true);
+    // A half that ended before any guess may have timed out before the commit.
+    expect(krunkOpponentWordCommitted(bob(KrunkHandler.Terminal, 0))).toBe(false);
   });
 
   it('shares nothing until both words are committed', () => {
