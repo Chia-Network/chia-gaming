@@ -40,6 +40,17 @@ export function canDraftKrunkGuess(
   return handler === KrunkHandler.BobWaiting || handler === KrunkHandler.BobGuess;
 }
 
+/**
+ * Whether the opponent's secret word is committed, seen from this player's
+ * guessing half: their commit moves it out of its initial `BobWaiting`, and
+ * every later `BobWaiting` follows a guess.
+ */
+export function krunkOpponentWordCommitted(
+  bob: Pick<KrunkGameState, 'handler' | 'guesses'>,
+): boolean {
+  return bob.handler !== KrunkHandler.BobWaiting || bob.guesses.length > 0;
+}
+
 /** True while guesses should be queued (waiting on commit/clue), not sent. */
 export function canQueueKrunkGuess(
   wordCommitted: boolean,

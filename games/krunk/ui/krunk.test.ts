@@ -8,6 +8,7 @@ import {
   krunkBoardNotice,
   krunkGuessesWithQueued,
   krunkGuessSubmissionMode,
+  krunkOpponentWordCommitted,
   krunkTerminalStatus,
   krunkWinMessage,
   useKrunkHand,
@@ -41,6 +42,7 @@ import {
   krunkLiveRows,
   nextKrunkLiveSeq,
   receiveKrunkLiveBody,
+  krunkLiveDraftToShare,
   sanitizeKrunkLiveDraft,
   type KrunkLiveDraft,
 } from './liveDraft';
@@ -162,7 +164,10 @@ describe('Krunk live drafts', () => {
   const body = (epoch: number, seq: number, d: KrunkLiveDraft) =>
     encodeKrunkLiveFrame({ epoch, seq, draft: d });
   const feed = (bodies: Uint8Array[]) =>
-    bodies.reduce((state, b) => receiveKrunkLiveBody(state, b, 0), INITIAL_KRUNK_LIVE_RECEIVER);
+    bodies.reduce(
+      (state, b) => receiveKrunkLiveBody(state, b, 0, true),
+      INITIAL_KRUNK_LIVE_RECEIVER,
+    );
 
   it('round-trips a frame and rejects malformed peer bytes', () => {
     const frame = { epoch: 0xfedcba98, seq: 7, draft: draft(1, ['CRANE', 'SLATE'], 'MO') };
@@ -250,7 +255,7 @@ describe('Krunk live drafts', () => {
     expect(state.draft).toBeNull();
     expect(state.ignored).not.toBeNull();
     // Nothing afterwards is shown, however honest it looks.
-    const after = receiveKrunkLiveBody(state, body(10, 1, draft(0, [], 'S')), 0);
+    const after = receiveKrunkLiveBody(state, body(10, 1, draft(0, [], 'S')), 0, true);
     expect(after).toBe(state);
   });
 
@@ -260,13 +265,14 @@ describe('Krunk live drafts', () => {
     expect(state.draft).toEqual(draft(0, [], 'CRANE'));
     expect(state.gaps).toBe(2);
     // A restarted sender is a gap too.
-    state = receiveKrunkLiveBody(state, body(10, 1, draft(0, [], 'S')), 0);
+    state = receiveKrunkLiveBody(state, body(10, 1, draft(0, [], 'S')), 0, true);
     expect(state.draft).toEqual(draft(0, [], 'S'));
     while (state.gaps < MAX_KRUNK_LIVE_GAPS) {
       state = receiveKrunkLiveBody(
         state,
         body(state.last!.epoch, state.last!.seq + 2, draft(0, [], 'S')),
         0,
+        true,
       );
     }
     expect(state.ignored).toBeNull();
@@ -274,6 +280,7 @@ describe('Krunk live drafts', () => {
       state,
       body(state.last!.epoch, state.last!.seq + 2, draft(0, [], 'S')),
       0,
+      true,
     );
     expect(state.ignored).toBe('too many skipped drafts');
   });
@@ -316,7 +323,7 @@ describe('Krunk live drafts', () => {
         seq = nextKrunkLiveSeq(sent, seq, local);
         sent = local;
         if (random(10) === 0) continue;
-        receiver = receiveKrunkLiveBody(receiver, body(epoch, seq, local), 0);
+        receiver = receiveKrunkLiveBody(receiver, body(epoch, seq, local), 0, true);
         expect(receiver.ignored).toBeNull();
         expect(receiver.draft).toEqual(local);
       }
@@ -330,7 +337,12 @@ describe('Krunk live drafts', () => {
    */
   function liveLink(
     epoch: number,
-    { start = 0, receiver = INITIAL_KRUNK_LIVE_RECEIVER, lossy = false } = {},
+    {
+      start = 0,
+      receiver = INITIAL_KRUNK_LIVE_RECEIVER,
+      lossy = false,
+      ownWordCommitted = true,
+    } = {},
   ) {
     let now = start;
     let sender = newKrunkLiveSender(epoch, now);
@@ -339,6 +351,8 @@ describe('Krunk live drafts', () => {
     const link = {
       receiver,
       lossy,
+      /** Whether the receiving player's own secret word is committed. */
+      ownWordCommitted,
       frames: [] as KrunkLiveDraft[],
       sentAt: [] as number[],
       get now() {
@@ -365,6 +379,7 @@ describe('Krunk live drafts', () => {
               link.receiver,
               encodeKrunkLiveFrame(plan.frame),
               now,
+              link.ownWordCommitted,
             );
           }
         }
@@ -482,6 +497,63 @@ describe('Krunk live drafts', () => {
     expect(lost.shown()).toBeNull();
   });
 
+  it('knows the opponent word is committed once the guessing half leaves its first wait', () => {
+    const bob = (handler: KrunkHandler, guesses: number) => ({
+      handler,
+      guesses: Array.from({ length: guesses }, () => ({
+        word: 'CRANE',
+        clue: [0n, 0n, 0n, 0n, 0n] as KrunkGuess['clue'],
+      })),
+    });
+    expect(krunkOpponentWordCommitted(bob(KrunkHandler.BobWaiting, 0))).toBe(false);
+    expect(krunkOpponentWordCommitted(bob(KrunkHandler.BobGuess, 0))).toBe(true);
+    // Waiting on a clue comes after a guess, so the word is committed.
+    expect(krunkOpponentWordCommitted(bob(KrunkHandler.BobWaiting, 1))).toBe(true);
+  });
+
+  it('shares nothing until both words are committed', () => {
+    const mine = draft(0, ['SLATE'], 'CR');
+    const empty = draft(0, [], '');
+    expect(krunkLiveDraftToShare(mine, { own: true, opponent: false })).toEqual(empty);
+    expect(krunkLiveDraftToShare(mine, { own: false, opponent: true })).toEqual(empty);
+    expect(krunkLiveDraftToShare(mine, { own: false, opponent: false })).toEqual(empty);
+    expect(krunkLiveDraftToShare(mine, { own: true, opponent: true })).toBe(mine);
+  });
+
+  it('shows guesses queued while the opponent picked once both words are committed', () => {
+    // The opponent committed their word and queued a guess; ours is not picked yet.
+    const link = liveLink(7, { ownWordCommitted: false });
+    const words = { own: true, opponent: false };
+    link.edit(krunkLiveDraftToShare(draft(0, ['SLATE'], 'CR'), words));
+    link.advance(30_000);
+    expect(link.frames.every((frame) => frame.queued.length === 0 && frame.typing === '')).toBe(
+      true,
+    );
+    expect(link.receiver.ignored).toBeNull();
+    expect(link.shown()).toBeNull();
+
+    // Our commit reaches the opponent, so both words are committed.
+    link.ownWordCommitted = true;
+    words.opponent = true;
+    link.edit(krunkLiveDraftToShare(draft(0, ['SLATE'], 'CR'), words));
+    expect(link.receiver.ignored).toBeNull();
+    expect(link.shown()).toEqual(draft(0, ['SLATE'], 'CR'));
+  });
+
+  it('ignores an opponent that shares guesses before our word is committed', () => {
+    // An older or dishonest peer that shares its guesses straight away.
+    const link = liveLink(7, { ownWordCommitted: false });
+    expect(link.receiver.ignored).toBeNull(); // its starting clear is fine
+    link.edit(draft(0, ['SLATE'], ''));
+    expect(link.receiver.ignored).toBe('guesses shared before both words were committed');
+    expect(link.shown()).toBeNull();
+    // It stays ignored for the rest of the hand, after our word is committed too.
+    link.ownWordCommitted = true;
+    link.edit(draft(0, ['SLATE'], 'C'));
+    link.advance(KRUNK_LIVE_REPEAT_MS);
+    expect(link.shown()).toBeNull();
+  });
+
   it('makes local drafts safe to send', () => {
     expect(sanitizeKrunkLiveDraft(draft(0, ['crane'], 'sl4t'))).toEqual(draft(0, ['CRANE'], 'SLT'));
     expect(sanitizeKrunkLiveDraft(draft(4, ['CRANE'], 'SL'))).toEqual(draft(4, ['CRANE'], ''));
@@ -512,6 +584,8 @@ describe('Krunk live drafts', () => {
     const seqs: number[] = [];
     let online = true;
     let receive!: (body: Uint8Array) => void;
+    // Both words are committed once ours is: the opponent's half is guessable.
+    const opponentCommitted = { handler: KrunkHandler.BobGuess, myTurn: true };
     const mount = (secretWord: string | null) =>
       create(
         React.createElement(Krunk, {
@@ -525,7 +599,7 @@ describe('Krunk live drafts', () => {
                     ? { secretWord, handler: KrunkHandler.AliceWaiting, myTurn: false }
                     : {}),
                 },
-                initialKrunkGameState('bob'),
+                { ...initialKrunkGameState('bob'), ...opponentCommitted },
               ],
             }),
             {
@@ -613,6 +687,100 @@ describe('Krunk live drafts', () => {
     act(() => jest.advanceTimersByTime(1));
     expect(opponentLetters()).toEqual([]);
     act(() => renderer.unmount());
+    jest.useRealTimers();
+    if (windowDescriptor) Object.defineProperty(globalThis, 'window', windowDescriptor);
+    else delete (globalThis as { window?: unknown }).window;
+  });
+
+  it('keeps guesses private until both words are committed, after a reload too', () => {
+    jest.useFakeTimers();
+    const windowDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'window');
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      value: { addEventListener: jest.fn(), removeEventListener: jest.fn() },
+    });
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const sent: string[] = [];
+    let receive!: (body: Uint8Array) => void;
+    const port: LiveGamePort = {
+      isChannelReady: () => true,
+      dispatch: jest.fn(),
+      sendEphemeral: (body) => {
+        const decoded = decodeKrunkLiveFrame(body);
+        if (decoded.kind !== 'frame') throw new Error('sent an invalid frame');
+        const { row, queued, typing } = decoded.frame.draft;
+        sent.push(`${row}:${queued.join(',')}:${typing}`);
+        return true;
+      },
+      onEphemeral: (listener) => {
+        receive = listener;
+        return () => {};
+      },
+    };
+    const restore = (alice: Partial<KrunkGameState>, bob: Partial<KrunkGameState>) =>
+      liveView(
+        krunkStateCodec.encode({
+          perPlayerStake: 100n,
+          members: [
+            { ...initialKrunkGameState('alice'), ...alice },
+            { ...initialKrunkGameState('bob'), ...bob },
+          ],
+        }),
+        port,
+      );
+    const element = (view: GameMountView<KrunkHand>) =>
+      React.createElement(Krunk, { view, onGameLog: () => {} });
+    const type = (renderer: ReactTestRenderer, word: string) => {
+      for (const letter of word) {
+        const key = renderer.root
+          .findAllByType('button')
+          .find((button) => button.props.children === letter);
+        act(() => key!.props.onClick());
+      }
+      act(() => jest.advanceTimersByTime(1000));
+    };
+
+    // Reloaded after committing our word and queueing guesses, while the
+    // opponent is still picking theirs.
+    const view = restore(
+      { secretWord: 'CRANE', handler: KrunkHandler.AliceWaiting, myTurn: false },
+      { queuedGuesses: ['SLATE', 'TRAIN'] },
+    );
+    let renderer!: ReactTestRenderer;
+    act(() => {
+      renderer = create(element(view));
+    });
+    type(renderer, 'MO');
+    act(() => jest.advanceTimersByTime(30_000));
+    expect(sent.length).toBeGreaterThan(0);
+    expect(new Set(sent)).toEqual(new Set(['0::']));
+
+    // Their commit arrives: the guesses queued earlier are shared now.
+    act(() => view.hand.updateGame(1, (bob) => ({ ...bob, handler: KrunkHandler.BobGuess })));
+    act(() => renderer.update(element(view)));
+    expect(sent).toContain('0:SLATE,TRAIN:MO');
+    act(() => renderer.unmount());
+
+    // Still picking our own word, an opponent's early guesses are not shown.
+    const opponentLetters = () =>
+      renderer.root
+        .findAll((node) => typeof node.type === 'string' && typeof node.props.children === 'string')
+        .filter((node) => String(node.props.className).includes('border-dashed'))
+        .map((node) => node.props.children)
+        .filter((letter) => letter === 'Q' || letter === 'Z');
+    act(() => {
+      renderer = create(element(restore({}, { handler: KrunkHandler.BobGuess, myTurn: true })));
+    });
+    act(() =>
+      receive(encodeKrunkLiveFrame({ epoch: 1, seq: 1, draft: draft(0, ['QZQZQ'], 'QZ') })),
+    );
+    expect(opponentLetters()).toEqual([]);
+    expect(warn).toHaveBeenCalledWith(
+      "[krunk] ignoring the opponent's live guesses: guesses shared before both words were committed",
+    );
+    act(() => renderer.unmount());
+
+    warn.mockRestore();
     jest.useRealTimers();
     if (windowDescriptor) Object.defineProperty(globalThis, 'window', windowDescriptor);
     else delete (globalThis as { window?: unknown }).window;

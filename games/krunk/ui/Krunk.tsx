@@ -4,6 +4,7 @@ import {
   useKrunkHand,
   canDraftKrunkGuess,
   canQueueKrunkGuess,
+  krunkOpponentWordCommitted,
   krunkBoardNotice,
   krunkGuessesWithQueued,
   KrunkHandler,
@@ -112,10 +113,9 @@ export function krunkTurn(
   if (bobDone) return { kind: 'waiting', text: `Waiting for ${opponentLabel} to guess…` };
   return {
     kind: 'waiting',
-    text:
-      bob.guesses.length === 0
-        ? `Waiting for ${opponentLabel} to pick a word…`
-        : `Waiting for ${opponentLabel} to score your guess…`,
+    text: krunkOpponentWordCommitted(bob)
+      ? `Waiting for ${opponentLabel} to score your guess…`
+      : `Waiting for ${opponentLabel} to pick a word…`,
   };
 }
 
@@ -613,11 +613,15 @@ const Krunk: React.FC<KrunkProps> = ({ view, onGameLog }) => {
 
   // Queued guesses and typing are separate, so the opponent can check that
   // queueing a guess replaces the typing.
-  const opponentDraft = useKrunkLiveDraft(view, {
-    row: bobHand.gameState.guesses.length,
-    queued: bobInHand ? displayQueue : [],
-    typing: bobInHand ? guessDraft : '',
-  });
+  const opponentDraft = useKrunkLiveDraft(
+    view,
+    {
+      row: bobHand.gameState.guesses.length,
+      queued: bobInHand ? displayQueue : [],
+      typing: bobInHand ? guessDraft : '',
+    },
+    { own: wordCommitted, opponent: krunkOpponentWordCommitted(bobHand.gameState) },
+  );
   const opponentRows = aliceInHand
     ? krunkLiveRows(opponentDraft, aliceHand.gameState.guesses.length)
     : [];
