@@ -860,6 +860,92 @@ describe('Krunk live drafts', () => {
     if (windowDescriptor) Object.defineProperty(globalThis, 'window', windowDescriptor);
     else delete (globalThis as { window?: unknown }).window;
   });
+
+  it('stops live drafts and clears the opponent draft once the game goes on chain', () => {
+    jest.useFakeTimers();
+    const windowDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'window');
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      value: { addEventListener: jest.fn(), removeEventListener: jest.fn() },
+    });
+    const sent: string[] = [];
+    const listeners = new Set<(body: Uint8Array) => void>();
+    const play = { isChannelReady: () => true, dispatch: jest.fn() };
+    const offChain = liveView(
+      krunkStateCodec.encode({
+        perPlayerStake: 100n,
+        members: [
+          {
+            ...initialKrunkGameState('alice'),
+            secretWord: 'CRANE',
+            handler: KrunkHandler.AliceWaiting,
+            myTurn: false,
+          },
+          { ...initialKrunkGameState('bob'), handler: KrunkHandler.BobGuess, myTurn: true },
+        ],
+      }),
+      {
+        ...play,
+        sendEphemeral: (body) => {
+          const decoded = decodeKrunkLiveFrame(body);
+          if (decoded.kind !== 'frame') throw new Error('sent an invalid frame');
+          sent.push(`${decoded.frame.draft.row}:${decoded.frame.draft.typing}`);
+          return true;
+        },
+        onEphemeral: (listener) => {
+          listeners.add(listener);
+          return () => listeners.delete(listener);
+        },
+      },
+    );
+    const element = (view: GameMountView<KrunkHand>) =>
+      React.createElement(Krunk, { view, onGameLog: () => {} });
+    const type = (renderer: ReactTestRenderer, word: string) => {
+      for (const letter of word) {
+        const key = renderer.root
+          .findAllByType('button')
+          .find((button) => button.props.children === letter);
+        act(() => key!.props.onClick());
+      }
+      act(() => jest.advanceTimersByTime(1000));
+    };
+    const deliver = (d: KrunkLiveDraft, seq: number) =>
+      act(() => {
+        for (const listener of listeners) listener(body(1, seq, d));
+      });
+    let renderer!: ReactTestRenderer;
+    const opponentLetters = () =>
+      renderer.root
+        .findAll((node) => typeof node.type === 'string' && typeof node.props.children === 'string')
+        .filter((node) => String(node.props.className).includes('border-dashed'))
+        .map((node) => node.props.children)
+        .filter((letter) => letter === 'Q' || letter === 'Z');
+
+    act(() => {
+      renderer = create(element(offChain));
+    });
+    type(renderer, 'SL');
+    deliver(draft(0, 'QZ'), 1);
+    expect(sent.at(-1)).toBe('0:SL');
+    expect(opponentLetters()).toEqual(['Q', 'Z']);
+
+    // The host mounts the same hand with a port that has no ephemeral frames.
+    const onChain: GameMountView<KrunkHand> = { ...offChain, port: play };
+    act(() => renderer.update(element(onChain)));
+    expect(opponentLetters()).toEqual([]);
+    expect(listeners.size).toBe(0);
+    const before = sent.length;
+    type(renderer, 'A');
+    act(() => jest.advanceTimersByTime(60_000));
+    expect(sent.length).toBe(before);
+    deliver(draft(0, 'QZQ'), 2);
+    expect(opponentLetters()).toEqual([]);
+    act(() => renderer.unmount());
+
+    jest.useRealTimers();
+    if (windowDescriptor) Object.defineProperty(globalThis, 'window', windowDescriptor);
+    else delete (globalThis as { window?: unknown }).window;
+  });
 });
 
 describe('Krunk clue reveal', () => {

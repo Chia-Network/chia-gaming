@@ -363,6 +363,10 @@ function randomEpoch(): number {
  * opponent's draft, accepted as `receiveKrunkLiveBody` allows. Only guesses
  * are shared: the opponent already knows the word they are for. The secret
  * word draft must never be shared.
+ *
+ * Both effects are keyed on the port. Once the game goes on chain the host
+ * mounts a port without ephemeral frames, so sending stops and the opponent's
+ * draft is cleared.
  */
 export function useKrunkLiveDraft(
   view: GameMountView<KrunkHand>,

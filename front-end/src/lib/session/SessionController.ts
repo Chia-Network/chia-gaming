@@ -4,6 +4,7 @@ import { Program } from 'clvm-lib';
 import { type SessionWallet, type SessionFunding } from '../wallet/sessionWallet';
 import { type RehydratedDurableApplicationState } from './persistence';
 import {
+  ephemeralFramesOpen,
   type SessionFrontend,
   type SessionFrontendEvent,
   type SessionPresentation,
@@ -342,10 +343,15 @@ export class SessionController implements PollingGameSession, ReliableCommitCoor
     game: {
       isChannelReady: () => this.published.channelReady,
       dispatch: (intent) => this.dispatchGameIntent(intent),
-      // Nothing is shared once play has left the channel or is closing.
+      // Ephemeral frames flow only during off-chain play; see
+      // `ephemeralFramesOpen`. `useGameSession` also drops these methods from
+      // the port it mounts then, so games can tell.
       sendEphemeral: (body) =>
-        this.published.channelReady && (this.peerEphemeral?.send(body) ?? false),
-      onEphemeral: (listener) => this.peerEphemeral?.subscribe(listener) ?? (() => {}),
+        ephemeralFramesOpen(this.published) && (this.peerEphemeral?.send(body) ?? false),
+      onEphemeral: (listener) =>
+        this.peerEphemeral?.subscribe((body) => {
+          if (ephemeralFramesOpen(this.published)) listener(body);
+        }) ?? (() => {}),
     },
   };
   private restoring = false;
