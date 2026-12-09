@@ -34,6 +34,13 @@
   pointer-events: none;
 }
 
+/* Opaque art paints the whole face. A suit colour behind it would tint the
+   art's anti-aliased rounded edge, so leave the face clear. Dimmed faces keep
+   their colour, which shows through the translucent light-theme art. */
+.card-face:not(.card-dimmed):has(> .card-art) {
+  background-color: transparent;
+}
+
 .card-face.card-dimmed > .card-art {
   filter: grayscale(1) opacity(0.45);
 }

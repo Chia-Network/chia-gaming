@@ -42,7 +42,7 @@ export const CARD_DECKS: readonly [CardDeck, ...CardDeck[]] = [
       url: 'https://github.com/game-icons/icons/tree/master/aussiesim',
       license: 'CC BY 3.0',
       licenseUrl: 'https://creativecommons.org/licenses/by/3.0/',
-      changes: 'cropped, stretched and recoloured',
+      changes: 'cropped, stretched and recoloured, with the card outline and background removed',
     },
   },
   {
