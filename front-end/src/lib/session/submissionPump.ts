@@ -38,6 +38,10 @@ interface PumpEntry {
   state: PumpEntryState;
 }
 
+export type FeeOutcome =
+  | { submissionId: string; applied: true }
+  | { submissionId: string; applied: false; message: string; broadcast: boolean };
+
 export interface SubmissionPumpPorts {
   getCradle(): ChiaGame | undefined;
   getBlockchain(): { rpc: Pick<InternalBlockchainInterface, 'isReadyForPlay' | 'spend'> } | null;
@@ -50,9 +54,24 @@ export interface SubmissionPumpPorts {
   releaseAfterPersistence(key: string, launcher: () => Promise<void>): Promise<void>;
   requestCommit(): void;
   reportWarning(message: string): void;
+  /**
+   * The outcome of attaching a configured fee. `broadcast` says whether the
+   * fee-less transaction went out with this failure (a first delivery) or
+   * nothing was sent (a fee upgrade of an already-delivered transaction).
+   */
+  reportFeeOutcome(outcome: FeeOutcome): void;
   reportLocalFailure(submission: TransactionSubmission, error: unknown): void;
   reportError(error: unknown): void;
   requestFreshSync(): void;
+}
+
+/** The fee-not-applied warning, when this attempt's configured fee was dropped. */
+function feeMissMessage(
+  submission: TransactionSubmission,
+  finalized: FinalizedSubmission,
+): string | null {
+  if (!submission.fee_request || finalized.fee_source_disposition === 'attached') return null;
+  return finalized.warning ?? null;
 }
 
 export class SubmissionPump {
@@ -358,6 +377,9 @@ export class SubmissionPump {
         }
         const finalized = result as FinalizedSubmission;
         finalizedDisposition = finalized.fee_source_disposition;
+        if (submission.fee_request && finalized.fee_source_disposition === 'attached') {
+          this.ports.reportFeeOutcome({ submissionId: submission.id, applied: true });
+        }
         if (feeOfferCreated && feeOwner) {
           if (finalized.fee_source_disposition === 'attached') {
             this.feeAttachments.retain(feeOwner, submission.id);
@@ -389,7 +411,10 @@ export class SubmissionPump {
             log(
               `[wasm] submitTransaction id=${submission.id} inputs=[${inputs}] blobLen=${blob.length}`,
             );
-            if (finalized.warning) this.ports.reportWarning(finalized.warning);
+            const feeMiss = feeMissMessage(submission, finalized);
+            if (finalized.warning && feeMiss === null) {
+              this.ports.reportWarning(finalized.warning);
+            }
             const send = () =>
               activeBlockchain.rpc.spend(
                 blob,
@@ -438,6 +463,20 @@ export class SubmissionPump {
                 activeCradle.reject_submission_attempt(submission.attempt_token);
               }
               this.ports.requestCommit();
+              // Only an accepted broadcast sent the transaction without its
+              // fee. Unavailable or rejected results leave the fee unresolved,
+              // so the next delivery asks the wallet again. Rust has closed
+              // the attempt by now, so a Try Again fee upgrade is not ignored.
+              const delivered =
+                reported.status === 'acknowledged' || reported.status === 'provisional';
+              if (feeMiss !== null && delivered) {
+                this.ports.reportFeeOutcome({
+                  submissionId: submission.id,
+                  applied: false,
+                  message: feeMiss,
+                  broadcast: true,
+                });
+              }
             });
           },
         );
@@ -446,10 +485,20 @@ export class SubmissionPump {
 
       if (!execution.finalized) return this.completion('skipped', false);
       if (!execution.finalized.should_broadcast) {
+        const finalized = execution.finalized;
         await this.ports.enqueueResult(() => {
           if (!this.isInactive(submission)) {
             this.ports.getCradle()?.acknowledge_submission_attempt(submission.attempt_token);
             this.ports.requestCommit();
+            const feeMiss = feeMissMessage(submission, finalized);
+            if (feeMiss !== null) {
+              this.ports.reportFeeOutcome({
+                submissionId: submission.id,
+                applied: false,
+                message: feeMiss,
+                broadcast: false,
+              });
+            }
           }
         });
         return this.completion('acknowledged', false);

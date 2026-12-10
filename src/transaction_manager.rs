@@ -5901,6 +5901,42 @@ mod tests {
     }
 
     #[test]
+    fn fee_attachment_failure_warning_has_no_doubled_period() {
+        let target_coin = test_coin(0x73);
+        let protocol_bundle = test_bundle("fallback-period");
+        let mut manager = TransactionManager::new(PersistableMockGameSession);
+        manager.configure_fee(FeeConfiguration {
+            amount: Amount::new(15),
+            attachment_failure_policy: AttachmentFailurePolicy::SubmitWithoutFee,
+        });
+        manager.pending_submissions.push(PendingSubmission {
+            id: None,
+            submission: TransactionSubmission::attach_to(protocol_bundle, None, &target_coin),
+            fee_intent: SubmissionFeeIntent::Attach {
+                target: target_coin.to_coin_id(),
+                amount: Amount::new(15),
+                attachment_failure_policy: AttachmentFailurePolicy::SubmitWithoutFee,
+            },
+        });
+        let drained = manager.drain_submissions().unwrap().submissions.remove(0);
+        let finalized = manager
+            .finalize_submission_attempt(
+                drained.attempt_token,
+                SubmissionFeeSource::Failed("Request expired. Please try again.".to_string()),
+                &Hash::default(),
+                1,
+            )
+            .unwrap()
+            .expect("test attempt must remain current");
+        assert_eq!(
+            finalized.warning.as_deref(),
+            Some(
+                "Configured fee was not applied: Request expired. Please try again. The transaction will be attempted without a fee."
+            )
+        );
+    }
+
+    #[test]
     fn fee_attachment_failure_uses_captured_liveness_policy() {
         let target_coin = test_coin(0x72);
         let protocol_bundle = test_bundle("fallback-protocol");
@@ -6044,6 +6080,13 @@ mod tests {
             .unwrap()
             .expect("test attempt must remain current");
         assert!(!unavailable_upgrade.should_broadcast);
+        // Nothing new is sent: the notice must not promise another broadcast.
+        assert_eq!(
+            unavailable_upgrade.warning.as_deref(),
+            Some(
+                "Configured fee was not applied: still unavailable. The transaction is still pending without a fee."
+            )
+        );
         assert!(restored.drain_submissions().unwrap().submissions.is_empty());
 
         let mut allocator = AllocEncoder::new();

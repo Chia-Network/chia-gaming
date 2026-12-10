@@ -51,6 +51,7 @@ export type SessionMachineEffect =
   | { type: 'controller-clean-shutdown' }
   | { type: 'controller-go-on-chain' }
   | { type: 'controller-retry-funding' }
+  | { type: 'controller-retry-fee' }
   | { type: 'controller-abandon-funding' }
   | {
       type: 'request-coin-enrichment';
