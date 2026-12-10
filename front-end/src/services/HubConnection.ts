@@ -237,6 +237,10 @@ export class HubConnection {
   // that cannot be reached at all, and one that is reached but stays silent.
   static readonly FIRST_CONNECT_UNREACHABLE_MS = 10_000;
   static readonly FIRST_CONNECT_UNRESPONSIVE_MS = 30_000;
+  // Tighter limits for a hub this app has never registered with: a typo or a
+  // server that is not a hub should be reported almost immediately.
+  static readonly NEW_HUB_UNREACHABLE_MS = 3_000;
+  static readonly NEW_HUB_UNRESPONSIVE_MS = 5_000;
   private readonly startedAt = Date.now();
   private firstConnectTimer: ReturnType<typeof setTimeout> | null = null;
   private registered = false;
@@ -250,7 +254,11 @@ export class HubConnection {
     sessionId: string,
     private readonly emit: (event: HubEvent) => void,
     private readonly getPresence: () => HubPresence,
-    private readonly options: { failFastFirstConnect?: boolean } = {},
+    private readonly options: {
+      failFastFirstConnect?: boolean;
+      /** The hub has never registered this app before; fail fast sooner. */
+      newHub?: boolean;
+    } = {},
   ) {
     this.hubUrl = hubUrl;
     this.sessionId = sessionId;
@@ -260,10 +268,22 @@ export class HubConnection {
       this.firstConnectTimer = globalThis.setTimeout(() => {
         this.firstConnectTimer = null;
         this.abandonFirstConnect('hub did not respond');
-      }, HubConnection.FIRST_CONNECT_UNRESPONSIVE_MS);
+      }, this.firstConnectUnresponsiveMs());
       if (typeof this.firstConnectTimer === 'object' && 'unref' in this.firstConnectTimer)
         this.firstConnectTimer.unref();
     }
+  }
+
+  private firstConnectUnreachableMs(): number {
+    return this.options.newHub
+      ? HubConnection.NEW_HUB_UNREACHABLE_MS
+      : HubConnection.FIRST_CONNECT_UNREACHABLE_MS;
+  }
+
+  private firstConnectUnresponsiveMs(): number {
+    return this.options.newHub
+      ? HubConnection.NEW_HUB_UNRESPONSIVE_MS
+      : HubConnection.FIRST_CONNECT_UNRESPONSIVE_MS;
   }
 
   private awaitingFirstConnect(): boolean {
@@ -407,7 +427,7 @@ export class HubConnection {
       }
       if (this.reconnectTimer === null) {
         const unreachableBudget = this.awaitingFirstConnect()
-          ? HubConnection.FIRST_CONNECT_UNREACHABLE_MS - (Date.now() - this.startedAt)
+          ? this.firstConnectUnreachableMs() - (Date.now() - this.startedAt)
           : null;
         if (unreachableBudget !== null && unreachableBudget <= 0) {
           this.abandonFirstConnect('hub could not be reached');

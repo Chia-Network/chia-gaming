@@ -41,6 +41,9 @@ export interface SessionPreferencesSave {
   hubUrl?: string;
   // Last hub the user connected to. Kept on disconnect so the hub picker can prefill it.
   lastHubUrl?: string;
+  // Hubs that have successfully registered this app, most recent first. A
+  // first connection to any other hub gives up sooner.
+  knownHubUrls?: string[];
   activeTab?: string;
   unreadGame?: boolean;
   walletAlert?: boolean;

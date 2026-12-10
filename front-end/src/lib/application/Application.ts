@@ -107,6 +107,7 @@ import {
   peerConnectionForSavedSession,
   transportSaveFromReliableState,
 } from '../session/shellSessionState';
+import { withKnownHub } from '../session/sessionPreferences';
 import { storageRepository } from '../session/storageRepository';
 import { finalizeTerminalSession } from '../session/terminalFinalization';
 import { ensurePeerProtocolLoaded, ensureWasmLoaded } from '../session/wasmLoader';
@@ -184,6 +185,10 @@ function savedOpponentAlias(save: DurableApplicationState | null | undefined): s
   }
   if (save?.session?.phase === 'terminal') return save.session.terminal.opponentAlias ?? undefined;
   return undefined;
+}
+/** A finished (terminal) session is display-only; only an unresolved one needs its hub back. */
+function savedSessionNeedsHub(save: DurableApplicationState): boolean {
+  return save.session?.phase === 'live' || save.session?.phase === 'pre-handshake';
 }
 const GRACE_DELAY_MS = 10_000n;
 const ABANDON_DELAY_MS = 120_000n;
@@ -1334,6 +1339,15 @@ export function createApplication() {
                 hubWsUp = true;
                 lastHubActivity = Date.now();
                 update('hubLiveness', 'connected');
+                // A hub that has registered us gets the patient first-connect
+                // limits next time.
+                const knownHubs = storageRepository.query('knownHubUrls');
+                if (knownHubs[0] !== origin) {
+                  storageRepository.updatePreference({
+                    key: 'knownHubUrls',
+                    value: withKnownHub(knownHubs, origin),
+                  });
+                }
                 const save = storageRepository.loadState();
                 const pairing =
                   save?.session?.phase === 'live' || save?.session?.phase === 'pre-handshake'
@@ -1516,11 +1530,14 @@ export function createApplication() {
           // getPresence and would otherwise undo explicit setBusy.
           return hubPresenceNow();
         },
-        // A saved session needs its hub back however long that takes; otherwise
-        // a hub that is missing or silent should be reported promptly.
+        // A live saved session needs its hub back however long that takes;
+        // otherwise (no session, or only a finished one on display) a hub that
+        // is missing or silent should be reported promptly, and sooner still
+        // for a hub that has never registered us.
         {
           failFastFirstConnect:
-            options.resetSession === true || storageRepository.loadState().session === null,
+            options.resetSession === true || !savedSessionNeedsHub(storageRepository.loadState()),
+          newHub: !storageRepository.query('knownHubUrls').includes(origin),
         },
       );
     } catch (err) {
