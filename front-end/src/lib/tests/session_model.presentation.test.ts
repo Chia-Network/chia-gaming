@@ -38,8 +38,38 @@ describe('session model dashboard and on-chain presentation contracts', () => {
       wait: { label: 'Approve in your wallet', needsAction: true },
     });
     expect(dashboard('TransactionPending')).toMatchObject({
-      modeLabel: 'On-chain · slower play',
+      modeLabel: 'Setting up',
       wait: { label: 'Waiting for the blockchain to confirm the channel' },
+    });
+  });
+
+  it('distinguishes an in-flight close and unsuccessful endings from completed play', () => {
+    const dashboard = (
+      state: 'ShutdownTransactionPending' | 'Failed' | 'ResolvedClean',
+      sessionFinalized: boolean,
+      sessionDisposition: 'Abandoned' | null = null,
+    ) =>
+      selectGameDashboardView(
+        createSessionModel({
+          channel: {
+            status: { ...INITIAL_CHANNEL_STATUS_MODEL, state, sessionDisposition },
+          },
+        }),
+        { sessionFinalized, feeWalletCoinId: sessionFinalized ? 'abcd' : null },
+      );
+
+    expect(dashboard('ShutdownTransactionPending', false)).toMatchObject({
+      modeLabel: 'Closing session',
+      wait: { label: 'Waiting for the blockchain to confirm the close' },
+    });
+    expect(dashboard('Failed', true)).toMatchObject({ modeLabel: null, wait: null });
+    expect(dashboard('ResolvedClean', true, 'Abandoned')).toMatchObject({
+      modeLabel: null,
+      wait: null,
+    });
+    expect(dashboard('ResolvedClean', true)).toMatchObject({
+      modeLabel: 'Session complete',
+      wait: null,
     });
   });
 

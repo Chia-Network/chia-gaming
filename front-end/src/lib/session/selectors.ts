@@ -655,8 +655,8 @@ function selectChannelWait(
   hasOnChainHands: boolean,
 ): DashboardWait | null {
   const channel = model.channel.status;
-  if (options.feeWalletCoinId) return FEE_WALLET_WAIT;
-  if (channel.sessionDisposition === 'Abandoned') return null;
+  if (channel.sessionDisposition === 'Abandoned' || channel.state === 'Failed') return null;
+  if (options.feeWalletCoinId && !options.sessionFinalized) return FEE_WALLET_WAIT;
   if (channel.sessionDisposition === 'AwaitOutboundTerminal') {
     return { label: 'Waiting for the peer to acknowledge the close' };
   }
@@ -721,18 +721,11 @@ function channelModeLabel(
   channel: ChannelStatusModel,
   tone: BannerTone,
   sessionFinalized: boolean,
-): string {
+): string | null {
+  if (channel.sessionDisposition === 'Abandoned' || channel.state === 'Failed') return null;
   if (sessionFinalized) return 'Session complete';
   if (tone === 'ended') return 'Finalizing session';
-  if (
-    tone === 'on-chain' ||
-    channel.state === 'WaitingForHeightToOffer' ||
-    channel.state === 'WaitingForHeightToAccept' ||
-    channel.state === 'TransactionPending' ||
-    channel.state === 'ShutdownTransactionPending'
-  ) {
-    return 'On-chain · slower play';
-  }
+  if (tone === 'on-chain') return 'On-chain · slower play';
   if (PRE_ACTIVE_CHANNEL_STATES.has(channel.state)) return 'Setting up';
   if (channel.state === 'Active') return 'Off-chain · fast play';
   return 'Closing session';

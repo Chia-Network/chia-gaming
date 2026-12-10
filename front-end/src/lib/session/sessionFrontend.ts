@@ -35,6 +35,7 @@ export interface SessionPresentation {
 
 export type SessionFrontendEvent =
   | { type: 'batch-complete'; presentation: SessionPresentation }
+  | { type: 'fee-wallet-wait'; coinId: string | null }
   | { type: 'terminal-retry' }
   | { type: 'publishing-policy'; nerfed: boolean }
   | { type: 'readiness'; ready: boolean };

@@ -21,6 +21,47 @@ async function waitFor(check: () => boolean): Promise<void> {
 }
 
 describe('submission pump delivery and lifecycle', () => {
+  it('clears a visible fee wallet wait immediately when execution retires', async () => {
+    let finishApproval!: () => void;
+    const beginCreation = jest.fn(async () => {
+      await new Promise<void>((resolve) => {
+        finishApproval = resolve;
+      });
+      return {
+        kind: 'unavailable' as const,
+        reason: 'approval ended',
+        mutation: 'not-started' as const,
+      };
+    });
+    const { controller, blockchain, submit } = setup(jest.fn(), bestEffortWalletRpc(beginCreation));
+    const lease = new ControlledRuntime();
+    const target = '22'.repeat(32);
+    const updates: Array<string | null> = [];
+    const unsubscribe = controller.frontend.subscribe((event) => {
+      if (event.type === 'fee-wallet-wait') updates.push(event.coinId);
+    });
+    try {
+      commitRuntime(controller, lease);
+      submit({ ...submission('fee-approval'), fee_request: { target, amount: '10' } });
+      const launch = lease.launch('submission:fee-approval');
+      await waitFor(() => beginCreation.mock.calls.length > 0);
+
+      expect(controller.frontend.snapshot().feeWalletCoinId).toBe(target);
+      controller.retireExecution();
+      expect(controller.frontend.snapshot().feeWalletCoinId).toBeNull();
+      expect(updates).toEqual([target, null]);
+
+      controller.cleanup();
+      finishApproval();
+      await launch;
+      expect(updates).toEqual([target, null]);
+    } finally {
+      unsubscribe();
+      controller.cleanup();
+      blockchain.detachProvider();
+    }
+  });
+
   it('acknowledges delivery when the wallet reports a pending broadcast', async () => {
     const spend = jest.fn().mockResolvedValue({ status: 'provisional', detail: 'PENDING' });
     const { blockchain, controller, cradle, submit } = setup(spend);

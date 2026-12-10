@@ -374,7 +374,6 @@ export class SessionController implements PollingGameSession, ReliableCommitCoor
   private durabilityDirty = false;
   private durabilityDegraded = false;
   private projectionPending = false;
-  private feeWalletCoinId: string | null = null;
   private projecting = false;
   private cancelCommitTask: (() => void) | null = null;
   private commitPromise: Promise<void> = Promise.resolve();
@@ -500,12 +499,7 @@ export class SessionController implements PollingGameSession, ReliableCommitCoor
         this.recordLocalSubmissionFailure(submission, error),
       reportError: (error) => this.reportRuntimeError(error),
       requestFreshSync: () => this.requestFreshChainSnapshot(),
-      onFeeWalletWait: (coinId) => {
-        this.enqueue(() => {
-          this.feeWalletCoinId = coinId;
-          this.projectionPending = true;
-        });
-      },
+      onFeeWalletWait: (coinId) => this.publishFeeWalletWait(coinId),
     });
     this.submissionPump.providerReady(blockchain?.rpc.isReadyForPlay?.() !== false && !!blockchain);
     this.published = this.presentation(this.state);
@@ -2267,13 +2261,20 @@ export class SessionController implements PollingGameSession, ReliableCommitCoor
       hand: this.activeHand,
       coins: this.getCoinsOfInterest(),
       channelReady: this.isChannelReady(),
-      feeWalletCoinId: this.feeWalletCoinId,
+      feeWalletCoinId: this.published?.feeWalletCoinId ?? null,
     };
   }
 
   private render(state: SessionMachineState): void {
     this.published = this.presentation(state);
     this.publishFrontend({ type: 'batch-complete', presentation: this.published });
+  }
+
+  private publishFeeWalletWait(coinId: string | null): void {
+    if (coinId !== null && this.executionRetired) return;
+    if ((this.published.feeWalletCoinId ?? null) === coinId) return;
+    this.published = { ...this.published, feeWalletCoinId: coinId };
+    this.publishFrontend({ type: 'fee-wallet-wait', coinId });
   }
 
   publishReadiness(ready: boolean): void {
@@ -2345,6 +2346,7 @@ export class SessionController implements PollingGameSession, ReliableCommitCoor
     this.pendingEvents.length = 0;
     this.detachStorageRuntime?.();
     this.detachStorageRuntime = null;
+    this.publishFeeWalletWait(null);
   }
 
   receiveEvent(event: WasmEvent): void {
