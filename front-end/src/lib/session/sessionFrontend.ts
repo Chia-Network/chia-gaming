@@ -32,6 +32,25 @@ export interface SessionPresentation {
   channelReady: boolean;
 }
 
+/**
+ * Whether games may exchange ephemeral frames: only during off-chain play on
+ * an activated channel. Once play goes on chain, frames stop in both
+ * directions for good.
+ */
+export function ephemeralFramesOpen(
+  presentation: Pick<SessionPresentation, 'phase' | 'channelReady'>,
+): boolean {
+  return presentation.channelReady && presentation.phase === 'off-chain';
+}
+
+/** `port` with only its play methods, for a game whose ephemeral frames are closed. */
+export function withoutEphemeralFrames(port: LiveGamePort): LiveGamePort {
+  return {
+    isChannelReady: () => port.isChannelReady(),
+    dispatch: (intent) => port.dispatch(intent),
+  };
+}
+
 export type SessionFrontendEvent =
   | { type: 'batch-complete'; presentation: SessionPresentation }
   | { type: 'terminal-retry' }

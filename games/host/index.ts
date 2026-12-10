@@ -128,9 +128,17 @@ export interface LiveGamePort {
    * Best-effort data for the opponent's screen, at most 64 bytes. It is not
    * signed, saved or retried, so it must never affect play. The opponent and
    * the hub can read it: never send anything secret.
+   *
+   * Ephemeral frames exist only during off-chain play. Once the game goes on
+   * chain, the host mounts a new port without `sendEphemeral` and
+   * `onEphemeral`, and stops delivering frames in both directions. A game
+   * should key its ephemeral effects on the port, and clear anything it shows
+   * from them when the port changes.
+   *
+   * Returns false when the frame could not be sent.
    */
-  /** Returns false when the frame could not be sent. */
   sendEphemeral?(body: Uint8Array): boolean;
+  /** Subscribes to the opponent's ephemeral frames; see `sendEphemeral`. */
   onEphemeral?(listener: (body: Uint8Array) => void): () => void;
 }
 
