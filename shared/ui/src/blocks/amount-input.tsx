@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
+import { Checkbox } from 'chia-gaming-ui/components/checkbox';
 import { Field, FieldDescription, FieldError, FieldLabel } from 'chia-gaming-ui/components/field';
 import {
   InputGroup,
@@ -7,26 +8,71 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from 'chia-gaming-ui/components/input-group';
+import { amountText, parseAmount, type AmountUnit } from 'chia-gaming-ui/lib/amount';
 
-export type AmountUnit = 'mojo' | 'xch';
+import { useAmountUnit } from './amount-unit';
 
-const DEFAULT_UNIT_LABELS: Record<AmountUnit, string> = { mojo: 'mojos', xch: 'XCH' };
-
-function mojosToXch(mojos: bigint): string {
-  const value = mojos.toString().padStart(13, '0');
-  const whole = value.slice(0, -12).replace(/^0+/, '') || '0';
-  const frac = value.slice(-12).replace(/0+$/, '');
-  return frac ? `${whole}.${frac}` : whole;
+/**
+ * A soft limit the amount is over. The field stays valid, but the caller
+ * should not submit until the player ticks the confirmation.
+ */
+export interface AmountWarning {
+  message: ReactNode;
+  confirmed: boolean;
+  onConfirmedChange: (confirmed: boolean) => void;
+  /** Defaults to "Use this amount". */
+  confirmLabel?: string;
 }
 
-function parseAmount(raw: string, unit: AmountUnit): bigint | null {
-  const value = raw.trim().replace(',', '.');
-  if (value === '') return 0n;
-  if (unit === 'mojo') return /^\d+$/.test(value) ? BigInt(value) : null;
-  if (!/^\d*(\.\d*)?$/.test(value) || value === '.') return null;
-  const [whole, frac = ''] = value.split('.');
-  if (frac.length > 12) return null;
-  return BigInt((whole || '0') + frac.padEnd(12, '0'));
+/**
+ * Confirmation state for a soft limit. Confirming applies to one exact
+ * amount: changing the amount asks again.
+ *
+ * `message` is the caller's warning for `mojos`, or null when it is within
+ * its limits. `unconfirmed` is true while submitting should stay blocked.
+ */
+export function useAmountConfirmation(
+  mojos: bigint | null,
+  message: ReactNode | null,
+): { warning: AmountWarning | undefined; unconfirmed: boolean } {
+  const [confirmedFor, setConfirmedFor] = useState<bigint | null>(null);
+  if (message === null || mojos === null) return { warning: undefined, unconfirmed: false };
+  const confirmed = confirmedFor === mojos;
+  return {
+    warning: {
+      message,
+      confirmed,
+      onConfirmedChange: (next) => setConfirmedFor(next ? mojos : null),
+    },
+    unconfirmed: !confirmed,
+  };
+}
+
+/** A soft-limit warning with its confirmation checkbox. */
+export function AmountWarningNotice({
+  warning,
+  disabled,
+}: {
+  warning: AmountWarning;
+  disabled?: boolean;
+}) {
+  return (
+    <div
+      role="alert"
+      data-slot="amount-warning"
+      className="flex flex-col gap-2 rounded-md border border-warning bg-warning/10 p-2 text-sm text-warning-foreground"
+    >
+      <p>{warning.message}</p>
+      <label className="flex items-center gap-2 font-medium">
+        <Checkbox
+          checked={warning.confirmed}
+          disabled={disabled}
+          onCheckedChange={(checked) => warning.onConfirmedChange(checked === true)}
+        />
+        {warning.confirmLabel ?? 'Use this amount'}
+      </label>
+    </div>
+  );
 }
 
 export interface AmountInputProps {
@@ -39,16 +85,14 @@ export interface AmountInputProps {
   onDraftChange?: (mojos: bigint | null) => void;
   /** Accept 0 as a valid amount (e.g. a free transaction fee). */
   allowZero?: boolean;
-  /** Unit the field starts in. Defaults to mojos. */
-  defaultUnit?: AmountUnit;
-  /** Unit names, e.g. network-specific "TXCH" / "TMojos". */
-  unitLabels?: Record<AmountUnit, string>;
   /** Above this the field flags the overage and offers "Use max". */
   maxMojos?: bigint | null;
   exceedsLabel?: string;
   description?: ReactNode;
   /** Caller-owned rule violation, e.g. a required multiple. */
   error?: ReactNode;
+  /** Caller-owned soft limit; see `useAmountConfirmation`. */
+  warning?: AmountWarning;
   disabled?: boolean;
   onEnter?: () => void;
   onBlur?: () => void;
@@ -56,50 +100,40 @@ export interface AmountInputProps {
   onEscape?: () => void;
 }
 
-/** Mojo amount entry with an inline mojo/XCH switch. */
+/**
+ * Mojo amount entry. Its mojo/XCH switch changes the shared unit preference
+ * from the enclosing `AmountUnitProvider`, so every field follows it.
+ */
 export function AmountInput({
   label,
   valueMojos,
   onChange,
   onDraftChange,
   allowZero = false,
-  defaultUnit = 'mojo',
-  unitLabels = DEFAULT_UNIT_LABELS,
   maxMojos,
   exceedsLabel = 'Exceeds available reserve.',
   description,
   error,
+  warning,
   disabled,
   onEnter,
   onBlur,
   onEscape,
 }: AmountInputProps) {
   const id = useId();
-  const [unit, setUnit] = useState<AmountUnit>(defaultUnit);
-  const [raw, setRaw] = useState(() =>
-    defaultUnit === 'xch' ? mojosToXch(valueMojos) : valueMojos.toString(),
-  );
+  const { unit, setUnit, labels } = useAmountUnit();
+  // The text and the unit it was typed in. When the shared unit changes, the
+  // text is converted on the next render.
+  const [draft, setDraft] = useState(() => ({ raw: amountText(valueMojos, unit), unit }));
   const lastReported = useRef(valueMojos);
 
-  // The caller changed the value (e.g. "Use max"): show it in the current unit.
-  useEffect(() => {
-    if (valueMojos === lastReported.current) return;
-    lastReported.current = valueMojos;
-    setRaw(unit === 'xch' ? mojosToXch(valueMojos) : valueMojos.toString());
-  }, [unit, valueMojos]);
-
-  const parsed = parseAmount(raw, unit);
   const isValidAmount = (mojos: bigint | null): mojos is bigint =>
     mojos !== null && (allowZero ? mojos >= 0n : mojos > 0n);
-  const valid = isValidAmount(parsed);
-  const exceeds = valid && maxMojos != null && parsed > maxMojos;
-  const otherUnit: AmountUnit = unit === 'mojo' ? 'xch' : 'mojo';
-  const invalid = !valid || exceeds || !!error;
 
   // Show the text and report what it means in `nextUnit`, so the caller's
   // amount always matches what the field displays as valid.
   const showText = (nextRaw: string, nextUnit: AmountUnit) => {
-    setRaw(nextRaw);
+    setDraft({ raw: nextRaw, unit: nextUnit });
     const mojos = parseAmount(nextRaw, nextUnit);
     const nextValid = isValidAmount(mojos);
     onDraftChange?.(nextValid ? mojos : null);
@@ -108,6 +142,35 @@ export function AmountInput({
       onChange(mojos);
     }
   };
+
+  // Text that was invalid in the old unit may be valid in the new one, so
+  // keep it as typed and report its meaning in the new unit.
+  const convertedText = (nextUnit: AmountUnit) => {
+    const mojos = parseAmount(draft.raw, draft.unit);
+    return mojos === null ? draft.raw : amountText(mojos, nextUnit);
+  };
+
+  // Another field (or this one) changed the shared unit.
+  useEffect(() => {
+    if (draft.unit !== unit) showText(convertedText(unit), unit);
+    // Only a unit change converts; showText reads the latest draft.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unit]);
+
+  // The caller changed the value (e.g. "Use max"): show it in the current unit.
+  useEffect(() => {
+    if (valueMojos === lastReported.current) return;
+    lastReported.current = valueMojos;
+    setDraft({ raw: amountText(valueMojos, unit), unit });
+  }, [unit, valueMojos]);
+
+  const raw = draft.unit === unit ? draft.raw : convertedText(unit);
+  const parsed = parseAmount(raw, unit);
+  const valid = isValidAmount(parsed);
+  const exceeds = valid && maxMojos != null && parsed > maxMojos;
+  const otherUnit: AmountUnit = unit === 'mojo' ? 'xch' : 'mojo';
+  const invalid = !valid || exceeds || !!error;
+  const unitLabel = (u: AmountUnit) => (u === 'xch' ? labels.xch : labels.mojo);
 
   return (
     <Field data-invalid={invalid || undefined}>
@@ -125,7 +188,7 @@ export function AmountInput({
           onKeyDown={(event) => {
             if (event.key === 'Enter') onEnter?.();
             if (event.key === 'Escape' && onEscape) {
-              setRaw(unit === 'xch' ? mojosToXch(valueMojos) : valueMojos.toString());
+              setDraft({ raw: amountText(valueMojos, unit), unit });
               onDraftChange?.(valueMojos);
               onEscape();
             }
@@ -134,21 +197,14 @@ export function AmountInput({
         <InputGroupAddon align="inline-end">
           <InputGroupButton
             disabled={disabled}
-            aria-label={`Enter in ${unitLabels[otherUnit]}`}
-            title={`Enter in ${unitLabels[otherUnit]}`}
+            aria-label={`Enter in ${unitLabel(otherUnit)}`}
+            title={`Enter in ${unitLabel(otherUnit)}`}
             onClick={() => {
-              // Text that was invalid in the old unit may be valid in the new one.
-              const nextRaw =
-                parsed === null
-                  ? raw
-                  : otherUnit === 'xch'
-                    ? mojosToXch(parsed)
-                    : parsed.toString();
+              showText(convertedText(otherUnit), otherUnit);
               setUnit(otherUnit);
-              showText(nextRaw, otherUnit);
             }}
           >
-            {unitLabels[unit]}
+            {unitLabel(unit)}
           </InputGroupButton>
         </InputGroupAddon>
       </InputGroup>
@@ -166,12 +222,15 @@ export function AmountInput({
               disabled={disabled}
               onClick={() => onChange(maxMojos)}
             >
-              {`Use max (${unit === 'xch' ? `${mojosToXch(maxMojos)} ${unitLabels.xch}` : `${maxMojos} ${unitLabels.mojo}`})`}
+              {`Use max (${amountText(maxMojos, unit)} ${unitLabel(unit)})`}
             </button>
           )}
         </FieldError>
       ) : null}
       {error ? <FieldError>{error}</FieldError> : null}
+      {valid && !exceeds && warning ? (
+        <AmountWarningNotice warning={warning} disabled={disabled} />
+      ) : null}
     </Field>
   );
 }

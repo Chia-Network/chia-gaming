@@ -8,6 +8,13 @@ import {
 
 import { fundingShortfall } from '../wallet/fundingShortfall';
 
+// These tests cover purchase flows, not amount display: show amounts as the
+// player app would with the XCH preference.
+jest.mock('chia-gaming-ui/blocks/amount-unit', () => {
+  const { formatAmount } = jest.requireActual('chia-gaming-ui/lib/amount');
+  return { useAmountUnit: () => ({ format: (mojos: bigint) => formatAmount(mojos, 'xch') }) };
+});
+
 describe('fundingShortfall', () => {
   it('counts the opening fee on top of the buy-in', () => {
     expect(fundingShortfall(1000n, '900', 200n)).toBe(100n);

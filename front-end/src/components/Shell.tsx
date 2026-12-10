@@ -9,8 +9,6 @@ import { shouldSynthesizeSetupPending } from '../lib/session/acceptLifecycle';
 import { sessionModelForReactProps } from '../lib/session/finishedSessionDisplay';
 import { selectGamePaneKind } from '../lib/session/gamePane';
 import {
-  DEFAULT_CHANNEL_TIMEOUT_BLOCKS,
-  DEFAULT_UNROLL_TIMEOUT_BLOCKS,
   selectDashboardCoins,
   selectGameDashboardView,
   selectGameTabConnected,
@@ -20,7 +18,6 @@ import {
   type GameDashboardViewModel,
   type StatusBarBalanceSegment,
 } from '../lib/session/model';
-import { parseOptionalBigInt } from '../lib/session/peerSessionParams';
 import { installHubIframeAuthentication } from '../services/hubIframeAuthentication';
 import { CoinOfInterestEntry, HubLiveness, WalletIdentity } from '../types/ChiaGaming';
 import { formatMojos } from '../util';
@@ -49,51 +46,12 @@ import { NativeSelect, NativeSelectOption } from 'chia-gaming-ui/components/nati
 import { Textarea } from 'chia-gaming-ui/components/textarea';
 import { Tabs, TabsList, TabsTrigger } from 'chia-gaming-ui/components/tabs';
 import { ToggleGroup, ToggleGroupItem } from 'chia-gaming-ui/components/toggle-group';
+import { AmountUnitProvider } from 'chia-gaming-ui/blocks/amount-unit';
+import { formatAmount, type AmountUnit, type AmountUnitLabels } from 'chia-gaming-ui/lib/amount';
+import { FeeSetting } from './FeeSetting';
+import { SessionConsentDialog } from './SessionConsentDialog';
 
 type TabId = 'wallet' | 'hub' | 'game' | 'history' | 'log';
-
-function SessionBuyIn({
-  myAmount,
-  theirAmount,
-  channelTimeout,
-  unrollTimeout,
-}: {
-  myAmount: string;
-  theirAmount: string;
-  channelTimeout?: string;
-  unrollTimeout?: string;
-}) {
-  const labels = getCurrencyLabels();
-  const effectiveChannelTimeout =
-    parseOptionalBigInt(channelTimeout) ?? DEFAULT_CHANNEL_TIMEOUT_BLOCKS;
-  const effectiveUnrollTimeout =
-    parseOptionalBigInt(unrollTimeout) ?? DEFAULT_UNROLL_TIMEOUT_BLOCKS;
-  if (myAmount === theirAmount) {
-    return (
-      <>
-        <br />
-        Buy-in: <strong>{myAmount}</strong> {labels.mojos}
-        <br />
-        Channel timeout: <strong>{effectiveChannelTimeout.toString()}</strong> blocks
-        <br />
-        Unroll timeout: <strong>{effectiveUnrollTimeout.toString()}</strong> blocks
-      </>
-    );
-  }
-
-  return (
-    <>
-      <br />
-      Your buy-in: <strong>{myAmount}</strong> {labels.mojos}
-      <br />
-      Their buy-in: <strong>{theirAmount}</strong> {labels.mojos}
-      <br />
-      Channel timeout: <strong>{effectiveChannelTimeout.toString()}</strong> blocks
-      <br />
-      Unroll timeout: <strong>{effectiveUnrollTimeout.toString()}</strong> blocks
-    </>
-  );
-}
 
 function walletLabel(wallet: WalletIdentity): string {
   const name = wallet.name ?? 'Wallet';
@@ -375,7 +333,7 @@ const Shell = ({ application }: { application: ApplicationFrontend }) => {
     peerLiveness,
     restoreStatus,
     restoreError,
-    feeUnit,
+    amountUnit,
     defaultFee,
     hubOrigin,
     sessionId,
@@ -470,80 +428,21 @@ const Shell = ({ application }: { application: ApplicationFrontend }) => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [showTransactionPublishControl]);
   const [qrDataUrl, setQrDataUrl] = useState('');
-  const [feeEditing, setFeeEditing] = useState(false);
-  const [feeInput, setFeeInput] = useState('');
-  const feeInputRef = useRef<HTMLInputElement>(null);
   const { state: copyState, copy } = useCopyToClipboard();
-  const mojosToXchStr = (mojos: bigint): string => {
-    const s = mojos.toString().padStart(13, '0');
-    const whole = s.slice(0, -12).replace(/^0+/, '') || '0';
-    const frac = s.slice(-12).replace(/0+$/, '');
-    return frac ? `${whole}.${frac}` : whole;
-  };
-  const feeDisplayText = useCallback(() => {
-    if (feeUnit === 'xch') return mojosToXchStr(defaultFee);
-    return String(defaultFee);
-  }, [defaultFee, feeUnit]);
-  const parseFeeInput = useCallback(
-    (raw: string): bigint | null => {
-      if (/^\s*$/.test(raw)) return 0n;
-      const trimmed = raw.trim();
-      if (feeUnit === 'xch') {
-        if (!/^\d+(\.\d+)?$/.test(trimmed)) return null;
-        const [whole, frac = ''] = trimmed.split('.');
-        if (frac.length > 12) return null;
-        const mojoStr = whole + frac.padEnd(12, '0');
-        try {
-          const mojos = BigInt(mojoStr);
-          return mojos < 0n ? null : mojos;
-        } catch {
-          return null;
-        }
-      }
-      if (!/^\d+$/.test(trimmed)) return null;
-      try {
-        const n = BigInt(trimmed);
-        return n < 0n ? null : n;
-      } catch {
-        return null;
-      }
-    },
-    [feeUnit],
+  const setAmountUnit = useCallback(
+    (unit: AmountUnit) => dispatch({ type: 'amount-unit', unit }),
+    [dispatch],
   );
-  const parsedFeeInput = parseFeeInput(feeInput);
-  const feeInputError = parsedFeeInput === null ? 'Enter a valid amount.' : null;
-  const feeInputValid = feeInputError === null;
-  const startEditingFee = useCallback(() => {
-    setFeeInput(feeDisplayText());
-    setFeeEditing(true);
-    setTimeout(() => feeInputRef.current?.select(), 0);
-  }, [feeDisplayText]);
-  const commitFee = useCallback(() => {
-    const mojos = parseFeeInput(feeInput);
-    if (mojos === null) return;
-    dispatch({ type: 'fee', fee: mojos });
-    setFeeEditing(false);
-  }, [feeInput, parseFeeInput, dispatch]);
-  const cancelEditFee = useCallback(() => {
-    setFeeEditing(false);
-  }, []);
-  const handleFeeUnitChange = useCallback(
-    (unit: 'mojo' | 'xch') => {
-      dispatch({ type: 'fee-unit', unit });
-      if (feeEditing) {
-        const currentMojos = parseFeeInput(feeInput);
-        if (currentMojos !== null) {
-          setFeeInput(unit === 'xch' ? mojosToXchStr(currentMojos) : String(currentMojos));
-        }
-      }
-    },
-    [feeEditing, feeInput, parseFeeInput, dispatch],
-  );
+  const setFee = useCallback((fee: bigint) => dispatch({ type: 'fee', fee }), [dispatch]);
   const chooseCardDeck = useCallback(
     (gameType: string, deck: string) => dispatch({ type: 'card-deck', gameType, deck }),
     [dispatch],
   );
   const currency = getCurrencyLabels();
+  const amountUnitLabels = useMemo<AmountUnitLabels>(
+    () => ({ mojo: currency.mojos, xch: currency.xch }),
+    [currency.mojos, currency.xch],
+  );
   // The saved theme loads after the first render. Follow it rather than writing
   // the default over it, and save only the player's own choice.
   const [initiallyDark] = useState(() => document.documentElement.classList.contains('dark'));
@@ -791,87 +690,58 @@ const Shell = ({ application }: { application: ApplicationFrontend }) => {
   });
   const statusBarBalances = selectStatusBarBalances(statusBarModel);
   const dashboardCoins = statusBarModel ? selectDashboardCoins(statusBarModel, coins) : coins;
+  const consentProps = {
+    balance,
+    status: (
+      <>
+        {balanceStatus}
+        {awaitingTopUp && (
+          <div className="mb-4">
+            <WalletTopUp options={topUpOptions} shortfall={consentShortfall} />
+          </div>
+        )}
+      </>
+    ),
+    acceptDisabled:
+      !walletConnected ||
+      !blockchainReady ||
+      balance === undefined ||
+      awaitingTopUp ||
+      switchingWallet ||
+      checkingFunds,
+    checkingFunds,
+    onAccept: () => dispatch({ type: 'accept-session' }),
+    onDecline: () => dispatch({ type: 'decline-session' }),
+  };
   const sessionConsentOverlay = pendingAdvisory ? (
-    <div className="absolute inset-0 flex items-center justify-center bg-canvas-bg/80 backdrop-blur-sm z-50">
-      <div className="bg-canvas-bg border border-canvas-border rounded-lg p-6 shadow-lg max-w-sm text-center">
-        <h2 className="text-lg font-semibold text-canvas-text mb-2">New Session</h2>
-        <p className="text-sm text-canvas-text mb-4">
+    <SessionConsentDialog
+      {...consentProps}
+      invitation={
+        <>
           <strong>{pendingAdvisory.peer_alias}</strong> would like to play.
-          <SessionBuyIn
-            myAmount={pendingAdvisory.my_amount}
-            theirAmount={pendingAdvisory.their_amount}
-            channelTimeout={pendingAdvisory.channel_timeout}
-            unrollTimeout={pendingAdvisory.unroll_timeout}
-          />
-        </p>
-        {balanceStatus}
-        {awaitingTopUp && (
-          <div className="mb-4">
-            <WalletTopUp options={topUpOptions} shortfall={consentShortfall} />
-          </div>
-        )}
-        <div className="flex gap-3 justify-center">
-          <Button
-            onClick={() => dispatch({ type: 'accept-session' })}
-            disabled={
-              !walletConnected ||
-              !blockchainReady ||
-              balance === undefined ||
-              awaitingTopUp ||
-              switchingWallet ||
-              checkingFunds
-            }
-          >
-            {checkingFunds ? 'Checking funds…' : 'Accept'}
-          </Button>
-          <Button onClick={() => dispatch({ type: 'decline-session' })} variant="outline">
-            Decline
-          </Button>
-        </div>
-      </div>
-    </div>
+        </>
+      }
+      myAmount={pendingAdvisory.my_amount}
+      theirAmount={pendingAdvisory.their_amount}
+      channelTimeout={pendingAdvisory.channel_timeout}
+      unrollTimeout={pendingAdvisory.unroll_timeout}
+    />
   ) : pendingProposal ? (
-    <div className="absolute inset-0 flex items-center justify-center bg-canvas-bg/80 backdrop-blur-sm z-50">
-      <div className="bg-canvas-bg border border-canvas-border rounded-lg p-6 shadow-lg max-w-sm text-center">
-        <h2 className="text-lg font-semibold text-canvas-text mb-2">New Session</h2>
-        <p className="text-sm text-canvas-text mb-4">
+    <SessionConsentDialog
+      {...consentProps}
+      invitation={
+        <>
           <strong>{pendingProposal.from_alias}</strong> is proposing a session.
-          <SessionBuyIn
-            myAmount={pendingProposal.responder_amount}
-            theirAmount={pendingProposal.proposer_amount}
-            channelTimeout={pendingProposal.channel_timeout}
-            unrollTimeout={pendingProposal.unroll_timeout}
-          />
-        </p>
-        {balanceStatus}
-        {awaitingTopUp && (
-          <div className="mb-4">
-            <WalletTopUp options={topUpOptions} shortfall={consentShortfall} />
-          </div>
-        )}
-        <div className="flex gap-3 justify-center">
-          <Button
-            onClick={() => dispatch({ type: 'accept-session' })}
-            disabled={
-              !walletConnected ||
-              !blockchainReady ||
-              balance === undefined ||
-              awaitingTopUp ||
-              switchingWallet ||
-              checkingFunds
-            }
-          >
-            {checkingFunds ? 'Checking funds…' : 'Accept'}
-          </Button>
-          <Button onClick={() => dispatch({ type: 'decline-session' })} variant="outline">
-            Decline
-          </Button>
-        </div>
-      </div>
-    </div>
+        </>
+      }
+      myAmount={pendingProposal.responder_amount}
+      theirAmount={pendingProposal.proposer_amount}
+      channelTimeout={pendingProposal.channel_timeout}
+      unrollTimeout={pendingProposal.unroll_timeout}
+    />
   ) : null;
   return (
-    <>
+    <AmountUnitProvider unit={amountUnit} onUnitChange={setAmountUnit} labels={amountUnitLabels}>
       <UncaughtClientErrorReporter />
       <div
         style={{
@@ -1135,66 +1005,11 @@ const Shell = ({ application }: { application: ApplicationFrontend }) => {
                 {balanceStatus}
                 {balance !== undefined && (
                   <p className="text-2xl font-bold text-canvas-text-contrast">
-                    {balance.toLocaleString()} {currency.mojos}
+                    {formatAmount(balance, amountUnit, amountUnitLabels)}
                   </p>
                 )}
                 {topUpOptions && <WalletTopUp options={topUpOptions} shortfall={0n} />}
-                <div className="w-full max-w-xs text-sm text-canvas-text">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span>Transaction fee</span>
-                    <ToggleGroup
-                      type="single"
-                      variant="outline"
-                      size="sm"
-                      aria-label="Fee unit"
-                      value={feeUnit}
-                      onValueChange={(unit) => {
-                        if (unit === 'mojo' || unit === 'xch') handleFeeUnitChange(unit);
-                      }}
-                    >
-                      <ToggleGroupItem value="mojo" className="h-6 px-2 text-xs">
-                        {currency.mojo}
-                      </ToggleGroupItem>
-                      <ToggleGroupItem value="xch" className="h-6 px-2 text-xs">
-                        {currency.xch}
-                      </ToggleGroupItem>
-                    </ToggleGroup>
-                  </div>
-                  {feeEditing ? (
-                    <>
-                      <div className="flex gap-2">
-                        <Input
-                          ref={feeInputRef}
-                          inputMode={feeUnit === 'xch' ? 'decimal' : 'numeric'}
-                          value={feeInput}
-                          onChange={(e) => setFeeInput(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' && feeInputValid) commitFee();
-                            if (e.key === 'Escape') cancelEditFee();
-                          }}
-                          className="flex-1"
-                        />
-                        <Button onClick={commitFee} disabled={!feeInputValid} variant="outline">
-                          Set
-                        </Button>
-                        <Button onClick={cancelEditFee} variant="outline">
-                          ✕
-                        </Button>
-                      </div>
-                      {feeInputError && feeInput.trim() !== '' ? (
-                        <p className="text-xs text-alert-text mt-1 break-words">{feeInputError}</p>
-                      ) : null}
-                    </>
-                  ) : (
-                    <Button
-                      onClick={startEditingFee}
-                      variant="outline"
-                      className="w-full justify-start font-normal"
-                    >
-                      {feeDisplayText()} {feeUnit === 'xch' ? currency.xch : currency.mojos}
-                    </Button>
-                  )}
-                </div>
+                <FeeSetting fee={defaultFee} balance={balance} onSet={setFee} />
                 <Button onClick={() => dispatch({ type: 'wallet-disconnect' })}>Disconnect</Button>
               </div>
             ) : walletView.expiredQrWallet ? (
@@ -1258,62 +1073,7 @@ const Shell = ({ application }: { application: ApplicationFrontend }) => {
                     <CopyIcon state={copyState} className="w-4 h-4" />
                   </Button>
                 </div>
-                <div className="w-full max-w-sm text-sm text-canvas-text">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span>Transaction fee</span>
-                    <ToggleGroup
-                      type="single"
-                      variant="outline"
-                      size="sm"
-                      aria-label="Fee unit"
-                      value={feeUnit}
-                      onValueChange={(unit) => {
-                        if (unit === 'mojo' || unit === 'xch') handleFeeUnitChange(unit);
-                      }}
-                    >
-                      <ToggleGroupItem value="mojo" className="h-6 px-2 text-xs">
-                        {currency.mojo}
-                      </ToggleGroupItem>
-                      <ToggleGroupItem value="xch" className="h-6 px-2 text-xs">
-                        {currency.xch}
-                      </ToggleGroupItem>
-                    </ToggleGroup>
-                  </div>
-                  {feeEditing ? (
-                    <>
-                      <div className="flex gap-2">
-                        <Input
-                          ref={feeInputRef}
-                          inputMode={feeUnit === 'xch' ? 'decimal' : 'numeric'}
-                          value={feeInput}
-                          onChange={(e) => setFeeInput(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' && feeInputValid) commitFee();
-                            if (e.key === 'Escape') cancelEditFee();
-                          }}
-                          className="flex-1"
-                        />
-                        <Button onClick={commitFee} disabled={!feeInputValid} variant="outline">
-                          Set
-                        </Button>
-                        <Button onClick={cancelEditFee} variant="outline">
-                          ✕
-                        </Button>
-                      </div>
-                      {feeInputError && feeInput.trim() !== '' ? (
-                        <p className="text-xs text-alert-text mt-1 break-words">{feeInputError}</p>
-                      ) : null}
-                    </>
-                  ) : (
-                    <Button
-                      onClick={startEditingFee}
-                      variant="outline"
-                      className="w-full justify-start font-normal"
-                    >
-                      {feeDisplayText()} {feeUnit === 'xch' ? currency.xch : currency.mojos}
-                    </Button>
-                  )}
-                </div>
+                <FeeSetting fee={defaultFee} balance={balance} onSet={setFee} />
                 <p className="text-sm text-canvas-text animate-pulse">
                   Waiting for approval in your wallet…
                 </p>
@@ -1697,7 +1457,7 @@ const Shell = ({ application }: { application: ApplicationFrontend }) => {
           </div>
         )}
       </div>
-    </>
+    </AmountUnitProvider>
   );
 };
 export default Shell;

@@ -5,7 +5,8 @@
   "description": "shadcn/ui components and blocks shared by the player app and game packages.",
   "exports": {
     "./components/*": "./src/components/*.tsx",
-    "./blocks/*": "./src/blocks/*.tsx"
+    "./blocks/*": "./src/blocks/*.tsx",
+    "./lib/*": "./src/lib/*.ts"
   },
   "dependencies": {
     "class-variance-authority": "0.7.1",

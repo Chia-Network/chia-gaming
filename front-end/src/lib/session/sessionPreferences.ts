@@ -1,3 +1,5 @@
+import { DEFAULT_AMOUNT_UNIT, type AmountUnit } from 'chia-gaming-ui/lib/amount';
+
 import { DEFAULT_TRANSACTION_FEE_MOJOS } from '../../constants/fees';
 import type {
   BlockchainType,
@@ -14,7 +16,7 @@ export interface SessionPreferenceQueries {
   theme: 'dark' | 'light' | undefined;
   cardDecks: Readonly<Record<string, string>>;
   defaultFee: bigint;
-  feeUnit: 'mojo' | 'xch';
+  amountUnit: AmountUnit;
   activeTab: string | undefined;
   unreadGame: boolean;
   walletAlert: boolean;
@@ -29,7 +31,7 @@ export type SessionPreferenceUpdate =
   | { key: 'theme'; value: 'dark' | 'light' }
   | { key: 'cardDecks'; value: Record<string, string> }
   | { key: 'defaultFee'; value: bigint }
-  | { key: 'feeUnit'; value: 'mojo' | 'xch' }
+  | { key: 'amountUnit'; value: AmountUnit }
   | { key: 'activeTab'; value: string }
   | { key: 'unreadGame' | 'walletAlert' | 'hubAlert'; value: boolean }
   | { key: 'hubUrl' | 'lastHubUrl'; value: string | undefined };
@@ -47,7 +49,7 @@ export function selectSessionPreference<K extends keyof SessionPreferenceQueries
     theme: preferences.theme,
     cardDecks: preferences.cardDecks ?? {},
     defaultFee: preferences.defaultFee ?? DEFAULT_TRANSACTION_FEE_MOJOS,
-    feeUnit: preferences.feeUnit ?? 'mojo',
+    amountUnit: preferences.amountUnit ?? DEFAULT_AMOUNT_UNIT,
     activeTab: preferences.activeTab,
     unreadGame: preferences.unreadGame ?? false,
     walletAlert: preferences.walletAlert ?? false,

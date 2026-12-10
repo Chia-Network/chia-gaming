@@ -6,14 +6,15 @@
   "type": "module",
   "packageManager": "pnpm@10.33.0",
   "scripts": {
-    "build": "pnpm exec tsc --project . && NODE_PATH=./node_modules pnpm exec esbuild dist/js/index.js --bundle --minify --outfile=./public/index.js && pnpm exec tailwindcss -i ./src/index.css -o ./dist/css/index.css",
-    "build:deploy": "rm -rf dist/app && pnpm exec tsc --project . && NODE_PATH=./node_modules pnpm exec esbuild dist/js/index.js --bundle --minify --outdir=dist/app && pnpm exec tailwindcss -i ./src/index.css -o ./dist/app/index.css",
+    "build": "pnpm exec tsc --project . --noEmit && pnpm exec esbuild src/index.tsx --bundle --minify --jsx=automatic --alias:chia-gaming-ui=../../shared/ui/src --alias:react=./node_modules/react --outfile=./public/index.js && pnpm exec tailwindcss -i ./src/index.css -o ./dist/css/index.css",
+    "build:deploy": "rm -rf dist/app && pnpm exec tsc --project . --noEmit && pnpm exec esbuild src/index.tsx --bundle --minify --jsx=automatic --alias:chia-gaming-ui=../../shared/ui/src --alias:react=./node_modules/react --outdir=dist/app && pnpm exec tailwindcss -i ./src/index.css -o ./dist/app/index.css",
     "test": "pnpm exec tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
     "@radix-ui/react-slot": "1.5.0",
     "class-variance-authority": "0.7.1",
     "chia-gaming-protocol-constants": "workspace:*",
+    "chia-gaming-ui": "workspace:*",
     "lucide-react": "1.85.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"

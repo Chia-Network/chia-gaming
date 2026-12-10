@@ -326,6 +326,9 @@
   --color-primary: var(--primary-solid);
   --color-primary-foreground: var(--primary-on-primary);
   --color-destructive: var(--alert-solid);
+  /* Soft warnings, e.g. AmountInput's high-amount confirmation */
+  --color-warning: var(--warning-border);
+  --color-warning-foreground: var(--warning-text);
   --color-border: var(--canvas-line);
   --color-card: var(--canvas-bg);
   --color-card-foreground: var(--canvas-text-contrast);

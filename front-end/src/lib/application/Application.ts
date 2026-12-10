@@ -1,3 +1,4 @@
+import type { AmountUnit } from 'chia-gaming-ui/lib/amount';
 import { canSwitchWallet } from '../../util/walletSwitch';
 import { AdvisoryStartParams, HubConnection } from '../../services/HubConnection';
 import { deriveHubSessionId } from '../../services/hubSessionCredential';
@@ -213,7 +214,7 @@ export type ApplicationIntent =
   | { type: 'tab'; tab: TabId }
   | { type: 'network'; network: ChiaNetwork }
   | { type: 'fee'; fee: bigint }
-  | { type: 'fee-unit'; unit: 'mojo' | 'xch' }
+  | { type: 'amount-unit'; unit: AmountUnit }
   | { type: 'theme'; theme: 'light' | 'dark' }
   | { type: 'card-deck'; gameType: string; deck: string }
   | { type: 'session-action'; action: GameDashboardActionKind }
@@ -258,7 +259,7 @@ export function createApplication() {
     hubAlert: boolean;
     iframeUrl: string;
     defaultFee: bigint;
-    feeUnit: 'mojo' | 'xch';
+    amountUnit: AmountUnit;
     network: ChiaNetwork;
     hubOrigin: string | null;
     hubConnectionError: string | null;
@@ -285,7 +286,7 @@ export function createApplication() {
     hubAlert: storageRepository.query('hubAlert'),
     iframeUrl: 'about:blank',
     defaultFee: storageRepository.query('defaultFee'),
-    feeUnit: storageRepository.query('feeUnit'),
+    amountUnit: storageRepository.query('amountUnit'),
     network: storageRepository.query('network'),
     hubOrigin: null,
     hubConnectionError: null,
@@ -2728,9 +2729,9 @@ export function createApplication() {
         storageRepository.updatePreference({ key: 'defaultFee', value: intent.fee });
         update('defaultFee', intent.fee);
         return;
-      case 'fee-unit':
-        storageRepository.updatePreference({ key: 'feeUnit', value: intent.unit });
-        update('feeUnit', intent.unit);
+      case 'amount-unit':
+        storageRepository.updatePreference({ key: 'amountUnit', value: intent.unit });
+        update('amountUnit', intent.unit);
         return;
       case 'theme':
         storageRepository.updatePreference({ key: 'theme', value: intent.theme });

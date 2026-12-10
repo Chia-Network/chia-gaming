@@ -1174,21 +1174,40 @@ describe('Shell production restore composition', () => {
     await waitForText(renderer!, 'Connected');
     // Total fees are preferences, not a fixed network admission threshold.
     // In particular, a nonzero amount below the default is still valid input.
+    const feeInput = () =>
+      renderer!.root.find((node) => node.type === 'input' && node.props.inputMode !== undefined);
+    const setFeeButton = () =>
+      renderer!.root.find((node) => node.type === 'button' && node.props.children === 'Set fee');
+    const typeFee = (value: string) => act(() => feeInput().props.onChange({ target: { value } }));
     for (const fee of [1n, 100_000_000n, 0n]) {
-      const currentFee = String(storageRepository.query('defaultFee'));
-      const editFee = renderer!.root.find(
-        (node) => node.type === 'button' && node.children[0] === currentFee,
-      );
-      act(() => editFee.props.onClick());
-      const input = renderer!.root.findByProps({ inputMode: 'numeric' });
-      act(() => input.props.onChange({ target: { value: '-1' } }));
-      expect(renderer!.root.findByProps({ children: 'Set' }).props.disabled).toBe(true);
-      act(() => input.props.onChange({ target: { value: fee.toString() } }));
-      const setFee = renderer!.root.findByProps({ children: 'Set' });
-      expect(setFee.props.disabled).toBe(false);
-      await act(async () => setFee.props.onClick());
+      typeFee('-1');
+      expect(setFeeButton().props.disabled).toBe(true);
+      typeFee(fee.toString());
+      expect(setFeeButton().props.disabled).toBe(false);
+      await act(async () => setFeeButton().props.onClick());
       expect(storageRepository.query('defaultFee')).toBe(fee);
     }
+    // A fee above 0.01 XCH needs explicit confirmation before it is saved.
+    typeFee('20000000000');
+    expect(renderer!.root.findAllByProps({ 'data-slot': 'amount-warning' })).toHaveLength(1);
+    expect(setFeeButton().props.disabled).toBe(true);
+    act(() =>
+      renderer!.root
+        .find((node) => node.props['data-slot'] === 'checkbox')
+        .props.onCheckedChange(true),
+    );
+    expect(setFeeButton().props.disabled).toBe(false);
+    await act(async () => setFeeButton().props.onClick());
+    expect(storageRepository.query('defaultFee')).toBe(20_000_000_000n);
+    // The fee field's unit switch is the app-wide saved preference.
+    expect(storageRepository.query('amountUnit')).toBe('mojo');
+    act(() =>
+      renderer!.root
+        .find((node) => node.type === 'button' && node.props['aria-label'] === 'Enter in XCH')
+        .props.onClick(),
+    );
+    expect(storageRepository.query('amountUnit')).toBe('xch');
+    expect(feeInput().props.value).toBe('0.02');
     expect(renderer!.root.findAllByProps({ children: 'Reconnect' })).toHaveLength(0);
     act(() => connectionChanged(true, false));
     expect(walletTab()).toBeDefined();

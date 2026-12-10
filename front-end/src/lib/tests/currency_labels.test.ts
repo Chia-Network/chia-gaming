@@ -1,5 +1,5 @@
 import { getCurrencyLabels, isTestnet } from '../../constants/currency';
-import { formatAmount, formatMojos } from '../../util';
+import { formatMojos } from '../../util';
 import { storageRepository } from '../session/storageRepository';
 
 function selectNetwork(network: 'mainnet' | 'testnet' | undefined) {
@@ -20,7 +20,6 @@ describe('currency labels follow the network preference', () => {
       chia: 'chia',
       mojo: 'mojo',
       mojos: 'mojos',
-      MOJO: 'MOJO',
     });
   });
 
@@ -32,30 +31,25 @@ describe('currency labels follow the network preference', () => {
       chia: 'TXCH',
       mojo: 'TMojo',
       mojos: 'TMojos',
-      MOJO: 'TMOJO',
     });
   });
 });
 
-describe('formatAmount / formatMojos honor the network labels', () => {
+describe('formatMojos honors the network labels', () => {
   afterEach(() => {
     storageRepository._resetForTests();
   });
 
-  it('formats mainnet amounts with XCH / MOJO / mojos', () => {
+  it('formats mainnet amounts with XCH / mojos', () => {
     selectNetwork('mainnet');
-    expect(formatAmount(999_999n)).toBe('999999 MOJO');
-    expect(formatAmount(1_000_000_000_000n)).toBe('1 XCH');
     expect(formatMojos(100_000_000n)).toBe('0.0001 XCH');
     expect(formatMojos(10_000_000_000n)).toBe('0.01 XCH');
     expect(formatMojos(1_000_000_000_000n)).toBe('1 XCH');
     expect(formatMojos(999n)).toBe('999 mojos');
   });
 
-  it('formats testnet amounts with TXCH / TMOJO / TMojos', () => {
+  it('formats testnet amounts with TXCH / TMojos', () => {
     selectNetwork('testnet');
-    expect(formatAmount(999_999n)).toBe('999999 TMOJO');
-    expect(formatAmount(1_000_000_000_000n)).toBe('1 TXCH');
     expect(formatMojos(100_000_000n)).toBe('0.0001 TXCH');
     expect(formatMojos(10_000_000_000n)).toBe('0.01 TXCH');
     expect(formatMojos(1_000_000_000_000n)).toBe('1 TXCH');

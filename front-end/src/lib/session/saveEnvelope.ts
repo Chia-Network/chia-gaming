@@ -4,6 +4,7 @@ import type {
   WalletProviderScope,
 } from '../../types/ChiaGaming';
 import type { PersistedGameState } from '@games/host';
+import type { AmountUnit } from 'chia-gaming-ui/lib/amount';
 import type {
   BetweenHandModeModel,
   GameInstanceModel,
@@ -37,7 +38,8 @@ export interface SessionPreferencesSave {
   /** The chosen card deck id for each game that offers decks. */
   cardDecks?: Record<string, string>;
   defaultFee?: bigint;
-  feeUnit?: 'mojo' | 'xch';
+  /** Mojo/XCH unit for every amount field and display. */
+  amountUnit?: AmountUnit;
   hubUrl?: string;
   // Last hub the user connected to. Kept on disconnect so the hub picker can prefill it.
   lastHubUrl?: string;

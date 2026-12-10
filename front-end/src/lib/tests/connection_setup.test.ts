@@ -2,7 +2,7 @@ import { needsConnectionSetupPrompt, needsWalletPairing } from '../../util/conne
 import type { ConnectionField } from '../../types/ChiaGaming';
 
 const stringField: ConnectionField = { type: 'string', label: 'Client ID', default: '' };
-const bigintField: ConnectionField = { type: 'bigint', label: 'Balance', default: 0n };
+const amountField: ConnectionField = { type: 'amount', label: 'Balance', default: 0n };
 
 describe('connectionSetup flags', () => {
   it('treats QR pairing as wait-for-wallet, not auto-finalize', () => {
@@ -18,7 +18,7 @@ describe('connectionSetup flags', () => {
   });
 
   it('treats simulator fields as skippable on silent reconnect', () => {
-    const setup = { skipQr: undefined, fields: { balance: bigintField } };
+    const setup = { skipQr: undefined, fields: { balance: amountField } };
     expect(needsWalletPairing(setup)).toBe(false);
     expect(needsConnectionSetupPrompt(setup)).toBe(false);
   });

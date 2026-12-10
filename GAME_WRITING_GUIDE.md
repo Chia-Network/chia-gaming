@@ -639,7 +639,10 @@ must not send a proposal or call protocol APIs itself.
 
 Build the form from the shared UI package `chia-gaming-ui` (see
 [Import boundaries](#import-boundaries)): `AmountInput` for mojo amounts with
-mojo/XCH entry and "Use max", and shadcn `Field`/`Input` for other values. The
+mojo/XCH entry and "Use max", and shadcn `Field`/`Input` for other values.
+`AmountInput` follows the player's saved mojo/XCH preference, which the host
+supplies with `AmountUnitProvider`; a game can read it for its own displays with
+`useAmountUnit()` from `chia-gaming-ui/blocks/amount-unit`. The
 game still owns its fields, validation rules and copy, and its amount
 formatting. Amounts cross the package boundary as absolute mojo `bigint`
 values. A package can list `cardDeckIds` in its

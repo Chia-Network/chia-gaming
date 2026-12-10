@@ -1,4 +1,3 @@
-import { getCurrencyLabels } from '../../constants/currency';
 import { CoinRecord } from '../../types/rpc/CoinRecord';
 import { encodeU64AsClvmHex, normalizeCoinStringHex, normalizeHexString } from '../../util';
 import { jsonParse, jsonStringify } from '../../util/jsonSafe';
@@ -641,8 +640,8 @@ export class FakeBlockchainInterface implements InternalBlockchainInterface {
       description: 'Connect to the simulated blockchain',
       fields: {
         balance: {
-          type: 'bigint',
-          label: `Starting balance (${getCurrencyLabels().mojos})`,
+          type: 'amount',
+          label: 'Starting balance',
           default: 1_000_000_000n,
         },
       },

@@ -360,7 +360,8 @@ export interface BlockchainInboundAddressResult {
 }
 
 export type ConnectionField =
-  | { type: 'bigint'; label: string; default: bigint }
+  /** A mojo amount, entered with the shared amount field. */
+  | { type: 'amount'; label: string; default: bigint }
   | { type: 'string'; label: string; default: string };
 
 export type ConnectionFieldValues = Record<string, string | bigint>;

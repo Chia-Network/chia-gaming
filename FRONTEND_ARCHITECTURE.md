@@ -1772,7 +1772,11 @@ defined in `ChiaGaming.ts`. Shell receives setup/status data and sends intents:
   `DEFAULT_TRANSACTION_FEE_MOJOS` (500M mojos) is only an initial preference,
   chosen to clear 5 mojos per cost for every transaction measured in the
   simulator suite;
-  fee editors accept any nonnegative amount without promising admission. Error
+  fee editors accept any nonnegative amount without promising admission. A
+  fee above 0.01 XCH or 10% of the wallet balance needs an explicit
+  confirmation before it is saved; the thresholds live in
+  `chia-gaming-ui/lib/amount` with the buy-in ones (above 1 XCH, or 50% of the
+  balance in the New Session dialog). Error
   messages distinguish the rate floor from the competitive threshold and do not
   recommend zero as a bypass. For ordinary WalletConnect submissions,
   `createFeeSpend` makes a persisted signed offer whose wallet spend asserts the
@@ -2210,9 +2214,16 @@ frontend code never interprets factory semantics.
 
 Game packages share protocol/package types through `games/host` and UI
 controls through `chia-gaming-ui` (`shared/ui`: shadcn/ui components and blocks
-such as `AmountInput`). They do not share a React context, currency formatting,
-settlement copy, or keyboard shortcuts. Mojo values are absolute; each package
-formats its own amounts. The player
+such as `AmountInput`). They do not share currency formatting, settlement copy,
+or keyboard shortcuts. Mojo values are absolute; each package formats its own
+amounts. The one shared context is the mojo/XCH unit preference:
+`AmountUnitProvider` (`chia-gaming-ui/blocks/amount-unit`) wraps Shell, so every
+`AmountInput` in the player app and its games, and any display that reads
+`useAmountUnit()`, follows the saved `amountUnit` preference and the network's
+unit labels. Switching the unit in any field saves it and converts every other
+field. Games choose whether their own read-only text uses it. The hub is a
+separate app and keeps its own unit preference in its origin's `localStorage`,
+with the same default (mojos). The player
 app separately owns network-aware formatting and terminal notification policy.
 Only Space Poker currently exposes the optional shared `cheat` intent, with its
 `cheat^` listener implemented inside that package.
