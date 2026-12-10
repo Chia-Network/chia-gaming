@@ -1084,6 +1084,8 @@ mod gaming_wasm {
         game_id: Option<String>,
         #[serde(skip_serializing_if = "Option::is_none")]
         game_coin_kind: Option<&'static str>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        timeout_blocks_remaining: Option<u32>,
     }
 
     fn terminal_handoff_command_to_js(command: &TerminalHandoffCommand) -> JsValue {
@@ -2116,13 +2118,27 @@ mod gaming_wasm {
         /// Labeled coin ids (hex) to show above the protocol state.
         pub fn coins_of_interest(&self) -> Result<JsValue, JsValue> {
             let (coins, pending) = self.with_game(move |cradle: &mut Channel| {
-                let coins = cradle.cradle.coins_of_interest();
+                let coins = cradle
+                    .cradle
+                    .coins_of_interest()
+                    .into_iter()
+                    .map(|(kind, coin)| {
+                        let remaining = match kind {
+                            CoinOfInterest::Unroll | CoinOfInterest::CurrentGame(_) => cradle
+                                .cradle
+                                .timeout_blocks_remaining(&coin)
+                                .and_then(|blocks| u32::try_from(blocks).ok()),
+                            _ => None,
+                        };
+                        (kind, coin.to_coin_id().to_string(), remaining)
+                    })
+                    .collect::<Vec<_>>();
                 // Opening offers can contain expensive ephemeral wallet spends.
                 // Their final channel output is already known to the phase.
                 let active_inputs = coins
                     .iter()
-                    .filter(|(kind, _)| *kind != CoinOfInterest::Funding)
-                    .map(|(_, id)| id.clone())
+                    .filter(|(kind, _, _)| *kind != CoinOfInterest::Funding)
+                    .map(|(_, id, _)| id.clone())
                     .collect::<Vec<_>>();
                 let transitions = cradle.cradle.pending_coin_transitions(&active_inputs)?;
                 let mut pending =
@@ -2149,11 +2165,12 @@ mod gaming_wasm {
             })?;
             let opening = coins
                 .iter()
-                .any(|(kind, _)| *kind == CoinOfInterest::Funding);
-            let mut shown_ids: BTreeSet<String> = coins.iter().map(|(_, id)| id.clone()).collect();
+                .any(|(kind, _, _)| *kind == CoinOfInterest::Funding);
+            let mut shown_ids: BTreeSet<String> =
+                coins.iter().map(|(_, id, _)| id.clone()).collect();
             let mut entries: Vec<JsCoinOfInterest> = coins
                 .into_iter()
-                .map(|(kind, id)| {
+                .map(|(kind, id, timeout_blocks_remaining)| {
                     let (game_id, game_coin_kind) = match kind {
                         CoinOfInterest::CurrentGame(game_id) => {
                             (Some(game_id.to_string()), Some("current"))
@@ -2175,6 +2192,7 @@ mod gaming_wasm {
                         id,
                         game_id,
                         game_coin_kind,
+                        timeout_blocks_remaining,
                     }
                 })
                 .collect();
@@ -2194,6 +2212,7 @@ mod gaming_wasm {
                                 id: id.clone(),
                                 game_id: entry.game_id.clone(),
                                 game_coin_kind: entry.game_coin_kind,
+                                timeout_blocks_remaining: None,
                             });
                         }
                     }

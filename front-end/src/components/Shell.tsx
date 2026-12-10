@@ -15,7 +15,6 @@ import {
   selectGameDashboardView,
   selectGameTabConnected,
   selectStatusBarBalances,
-  type BannerTone,
   type GameDashboardActionKind,
   type GameDashboardViewModel,
   type StatusBarBalanceSegment,
@@ -113,14 +112,6 @@ const TAB_DEFS: { id: TabId; label: string }[] = [
 const TAB_PIPE_CONNECTED = '\u{1F517}';
 const TAB_PIPE_DISCONNECTED = '\u{26D3}\u{FE0F}\u{200D}\u{1F4A5}';
 
-const BANNER_TONE_BAR: Record<BannerTone, string> = {
-  idle: 'var(--color-canvas-text-subtle)',
-  playing: 'var(--color-success-solid)',
-  'pings-bad': 'var(--color-warning-solid)',
-  'on-chain': 'var(--color-alert-solid)',
-  ended: 'var(--color-info-solid)',
-};
-
 /** Tab to show before any resume hydrate — session restores always open on Game. */
 const TRACKER_LIVENESS_LABELS: Record<HubLiveness, string> = {
   connected: 'Connected',
@@ -155,10 +146,8 @@ function GameDashboard({
 }) {
   const [expanded, setExpanded] = useState(false);
 
-  const barColor = BANNER_TONE_BAR[view.bannerTone];
   return (
     <div className="flex flex-shrink-0 border-b border-canvas-border bg-canvas-bg-subtle text-canvas-text">
-      <div aria-hidden="true" className="w-10 shrink-0" style={{ background: barColor }} />
       <div className="min-w-0 flex-1 px-4 py-2 sm:px-6 md:px-8">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 items-center gap-2 text-sm">
@@ -177,7 +166,24 @@ function GameDashboard({
                 ▶
               </span>
             </Button>
-            <div className="flex min-w-0 flex-col gap-y-0.5">
+            <div className="flex min-w-0 flex-col gap-y-1">
+              {(view.modeLabel || view.wait) && (
+                <div role="status" className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                  {view.wait && (
+                    <span
+                      className={
+                        view.wait.needsAction ? 'text-alert-text' : 'text-canvas-text-contrast'
+                      }
+                    >
+                      <strong className="text-base font-semibold">{view.wait.label}</strong>
+                      {view.wait.detail && <span> · {view.wait.detail}</span>}
+                    </span>
+                  )}
+                  {view.modeLabel && (
+                    <span className="font-medium text-canvas-text">{view.modeLabel}</span>
+                  )}
+                </div>
+              )}
               <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5">
                 <span className="flex min-w-0 flex-wrap gap-x-1">
                   <span className="text-canvas-solid">Channel:</span>
@@ -209,14 +215,24 @@ function GameDashboard({
                       )}
                     </span>
                   )}
-                {view.lifecycleRows.map((row) => (
-                  <span key={row.id} className="flex min-w-0 flex-wrap gap-x-1">
-                    <span className="text-canvas-solid">{row.label}:</span>
-                    <span className="font-medium text-canvas-text-contrast">{row.statusLabel}</span>
-                    {row.detail && <span className="text-canvas-text">{row.detail}</span>}
-                  </span>
-                ))}
               </div>
+              {view.lifecycleRows.map((row) => (
+                <div key={row.id} className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                  <span className="font-medium text-canvas-text-contrast">{row.label}</span>
+                  <strong
+                    className={
+                      row.wait.needsAction
+                        ? 'font-semibold text-alert-text'
+                        : 'font-semibold text-canvas-text-contrast'
+                    }
+                  >
+                    {row.wait.label}
+                  </strong>
+                  {row.wait.detail && <span>{row.wait.detail}</span>}
+                  <span className="text-canvas-text">· {row.statusLabel}</span>
+                  {row.detail && <span className="text-canvas-text">{row.detail}</span>}
+                </div>
+              ))}
               {balances && (
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5">
                   {balances.map((seg) => (
@@ -788,6 +804,9 @@ const Shell = ({ application }: { application: ApplicationFrontend }) => {
     cleanShutdownGraceActive,
     abandonEnabled,
     peerLiveness,
+    feeWalletCoinId: sessionPresentation?.feeWalletCoinId,
+    sessionConsentPending: pendingAdvisory !== null || pendingProposal !== null,
+    coins,
   });
   const statusBarBalances = selectStatusBarBalances(statusBarModel);
   const dashboardCoins = statusBarModel ? selectDashboardCoins(statusBarModel, coins) : coins;

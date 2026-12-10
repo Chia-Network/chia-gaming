@@ -2453,6 +2453,11 @@ export function createApplication() {
             sessionPresentation = { ...sessionPresentation, channelReady: event.ready };
             publish();
           }
+        } else if (event.type === 'fee-wallet-wait') {
+          if (sessionPresentation) {
+            sessionPresentation = { ...sessionPresentation, feeWalletCoinId: event.coinId };
+            publish();
+          }
         } else if (event.type === 'publishing-policy') {
           update('transactionPublishNerfed', event.nerfed);
         } else if (sessionPresentation) reportSessionPhase(sessionPresentation);
