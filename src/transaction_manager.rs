@@ -6080,6 +6080,13 @@ mod tests {
             .unwrap()
             .expect("test attempt must remain current");
         assert!(!unavailable_upgrade.should_broadcast);
+        // Nothing new is sent: the notice must not promise another broadcast.
+        assert_eq!(
+            unavailable_upgrade.warning.as_deref(),
+            Some(
+                "Configured fee was not applied: still unavailable. The transaction is still pending without a fee."
+            )
+        );
         assert!(restored.drain_submissions().unwrap().submissions.is_empty());
 
         let mut allocator = AllocEncoder::new();

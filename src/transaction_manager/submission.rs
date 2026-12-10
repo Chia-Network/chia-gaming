@@ -627,6 +627,9 @@ impl SubmissionBook {
             )));
         }
         let unresolved_fee_intent = submission.unresolved_fee_intent().cloned();
+        // Set when the fee is dropped; the warning wording waits for the final
+        // broadcast decision below.
+        let mut fee_miss_reason: Option<String> = None;
         let mut finalized = match unresolved_fee_intent {
             None => {
                 if !matches!(fee_source, SubmissionFeeSource::NotRequested) {
@@ -688,18 +691,17 @@ impl SubmissionBook {
                         }
                     }
                     Err(reason) => match attachment_failure_policy {
-                        AttachmentFailurePolicy::SubmitWithoutFee => FinalizedSubmission {
-                            bundle: submission.base_bundle.clone(),
-                            applied_fee: 0,
-                            // Wallet errors often end in a period already.
-                            warning: Some(format!(
-                                "Configured fee was not applied: {}. The transaction will be attempted without a fee.",
-                                reason.trim_end().trim_end_matches('.')
-                            )),
-                            fee_source_disposition: FeeSourceDisposition::Unused,
-                            variant_fingerprint: current_fingerprint.clone(),
-                            should_broadcast: goal == SubmissionDeliveryGoal::EnsureBroadcast,
-                        },
+                        AttachmentFailurePolicy::SubmitWithoutFee => {
+                            fee_miss_reason = Some(reason);
+                            FinalizedSubmission {
+                                bundle: submission.base_bundle.clone(),
+                                applied_fee: 0,
+                                warning: None,
+                                fee_source_disposition: FeeSourceDisposition::Unused,
+                                variant_fingerprint: current_fingerprint.clone(),
+                                should_broadcast: goal == SubmissionDeliveryGoal::EnsureBroadcast,
+                            }
+                        }
                     },
                 }
             }
@@ -711,6 +713,9 @@ impl SubmissionBook {
         };
         if finalized.should_broadcast && submission.current_variant_acknowledged()? {
             finalized.should_broadcast = false;
+        }
+        if let Some(reason) = fee_miss_reason {
+            finalized.warning = Some(fee_miss_warning(&reason, finalized.should_broadcast));
         }
         submission.validate()?;
         self.attempt_mut(attempt_token)
@@ -1146,5 +1151,21 @@ impl SubmissionBook {
     #[cfg(test)]
     pub(super) fn test_replay_epoch_mut(&mut self) -> &mut ReplayEpoch {
         &mut self.replay_epoch
+    }
+}
+
+/// The player-facing notice for a dropped fee. Only a broadcasting attempt
+/// sends anything; otherwise the earlier fee-less transaction stays pending.
+fn fee_miss_warning(reason: &str, broadcasting: bool) -> String {
+    // Wallet errors often end in a period already.
+    let reason = reason.trim_end().trim_end_matches('.');
+    if broadcasting {
+        format!(
+            "Configured fee was not applied: {reason}. The transaction will be attempted without a fee."
+        )
+    } else {
+        format!(
+            "Configured fee was not applied: {reason}. The transaction is still pending without a fee."
+        )
     }
 }
