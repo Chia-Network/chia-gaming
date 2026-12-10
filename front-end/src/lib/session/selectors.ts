@@ -655,8 +655,8 @@ function selectChannelWait(
   hasOnChainHands: boolean,
 ): DashboardWait | null {
   const channel = model.channel.status;
-  if (channel.sessionDisposition === 'Abandoned' || channel.state === 'Failed') return null;
   if (options.feeWalletCoinId && !options.sessionFinalized) return FEE_WALLET_WAIT;
+  if (channel.sessionDisposition === 'Abandoned' || channel.state === 'Failed') return null;
   if (channel.sessionDisposition === 'AwaitOutboundTerminal') {
     return { label: 'Waiting for the peer to acknowledge the close' };
   }

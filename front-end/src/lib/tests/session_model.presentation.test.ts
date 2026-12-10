@@ -48,6 +48,7 @@ describe('session model dashboard and on-chain presentation contracts', () => {
       state: 'ShutdownTransactionPending' | 'Failed' | 'ResolvedClean',
       sessionFinalized: boolean,
       sessionDisposition: 'Abandoned' | null = null,
+      feeWalletCoinId: string | null = null,
     ) =>
       selectGameDashboardView(
         createSessionModel({
@@ -55,14 +56,26 @@ describe('session model dashboard and on-chain presentation contracts', () => {
             status: { ...INITIAL_CHANNEL_STATUS_MODEL, state, sessionDisposition },
           },
         }),
-        { sessionFinalized, feeWalletCoinId: sessionFinalized ? 'abcd' : null },
+        { sessionFinalized, feeWalletCoinId },
       );
 
     expect(dashboard('ShutdownTransactionPending', false)).toMatchObject({
       modeLabel: 'Closing session',
       wait: { label: 'Waiting for the blockchain to confirm the close' },
     });
-    expect(dashboard('Failed', true)).toMatchObject({ modeLabel: null, wait: null });
+    for (const [state, disposition] of [
+      ['Failed', null],
+      ['ResolvedClean', 'Abandoned'],
+    ] as const) {
+      expect(dashboard(state, false, disposition, 'abcd')).toMatchObject({
+        modeLabel: null,
+        wait: { label: 'Waiting for your wallet', needsAction: true },
+      });
+      expect(dashboard(state, true, disposition, 'abcd')).toMatchObject({
+        modeLabel: null,
+        wait: null,
+      });
+    }
     expect(dashboard('ResolvedClean', true, 'Abandoned')).toMatchObject({
       modeLabel: null,
       wait: null,
