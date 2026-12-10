@@ -810,6 +810,17 @@ fn test_spacepoker_factory_requires_canonical_parameters() {
         "positive but noncanonical bet_unit must not enter the initial state"
     );
 
+    let raise = BET_UNIT.to_clvm(&mut allocator).unwrap();
+    for encoding in [&[0][..], &[0, 10]] {
+        let stack = allocator.allocator().new_atom(encoding).unwrap();
+        let parameters = enlist(allocator.allocator(), &[stack, raise]).unwrap();
+        let args = enlist(allocator.allocator(), &[reserve, reserve, parameters]).unwrap();
+        assert!(
+            !factory_succeeds(&mut allocator, args),
+            "stack size must use canonical integer encoding"
+        );
+    }
+
     let negative_stack = (BET_SIZE, (BET_SIZE, (((-1i64, (BET_UNIT, ())), ()))))
         .to_clvm(&mut allocator)
         .unwrap();

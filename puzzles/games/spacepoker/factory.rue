@@ -26,6 +26,7 @@ type SpaceFactoryResult = FactoryResult<Int, SpaceParameters, SpaceMyTurn, Space
 fn main(...args: FactoryArgs) -> SpaceFactoryResult {
     let { proposer_reserve, accepter_reserve, parameters: { stack_size, minimum_raise } } = args;
     assert stack_size >= 0 && stack_size <= MAX_STACK_SIZE;
+    assert stack_size == stack_size + 0;
     assert minimum_raise > 0;
     assert minimum_raise == minimum_raise + 0;
     // There's nothing else in the arguments.
