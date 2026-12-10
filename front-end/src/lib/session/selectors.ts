@@ -5,6 +5,7 @@ import type {
   PeerLiveness,
   SessionPhase,
 } from '../../types/ChiaGaming';
+import { sessionAwaitsOurMove } from '../gameTabAttention';
 import type { PersistedGameState } from '@games/host';
 import {
   DEFAULT_GAME_COIN_MODEL,
@@ -19,6 +20,7 @@ import type {
   BannerTone,
   BetweenHandModeModel,
   ChannelStatusModel,
+  DashboardWait,
   GameCoinModel,
   GameDashboardViewModel,
   GameInstanceViewModel,
@@ -39,6 +41,8 @@ export const EMPTY_DASHBOARD_VIEW_BASE: Omit<
   GameDashboardViewModel,
   'bannerTone' | 'channelStatusLabel' | 'actionLabel' | 'actionEnabled' | 'actionKind'
 > = {
+  modeLabel: null,
+  wait: null,
   channelDetail: null,
   havePotato: false,
   handStatusLabel: 'No hand',
@@ -329,6 +333,9 @@ export interface GameDashboardSelectorOptions {
   cleanShutdownGraceActive?: boolean;
   abandonEnabled?: boolean;
   peerLiveness?: PeerLiveness;
+  sessionConsentPending?: boolean;
+  feeWalletCoinId?: string | null;
+  coins?: readonly CoinOfInterestEntry[];
 }
 
 function isOnChainBanner(model: SessionModel): boolean {
@@ -471,7 +478,28 @@ function instanceTerminalDetail(instance: GameInstanceViewModel): string | null 
   return terminal.label;
 }
 
-function selectLifecycleRows(model: SessionModel): GameDashboardViewModel['lifecycleRows'] {
+function timeoutDetail(remaining: number | undefined): string | undefined {
+  if (remaining === undefined) return undefined;
+  return remaining === 1 ? '1 block until timeout' : `${remaining} blocks until timeout`;
+}
+
+function selectHandWait(status: HandStatus, remaining: number | undefined): DashboardWait {
+  switch (status) {
+    case 'our-turn':
+      return { label: 'Your move', needsAction: true };
+    case 'their-turn':
+      return { label: 'Waiting for the peer to move', detail: timeoutDetail(remaining) };
+    case 'finishing-waiting-timeout':
+      return { label: 'Waiting for the timeout', detail: timeoutDetail(remaining) };
+    default:
+      return { label: 'Waiting for the blockchain' };
+  }
+}
+
+function selectLifecycleRows(
+  model: SessionModel,
+  options: GameDashboardSelectorOptions,
+): GameDashboardViewModel['lifecycleRows'] {
   if (!UNROLL_COMPLETED_HAND_STATES.has(model.channel.status.state)) {
     return [];
   }
@@ -483,12 +511,28 @@ function selectLifecycleRows(model: SessionModel): GameDashboardViewModel['lifec
     if (instance.terminal.type !== 'none' || instance.coin.turnState === 'ended') {
       return [];
     }
+    const status = instanceHandStatus(instance);
+    const coin = options.coins?.find(
+      (entry) =>
+        entry.game_id === id &&
+        entry.game_coin_kind === 'current' &&
+        entry.timeout_blocks_remaining !== undefined,
+    );
+    const waitingForFeeWallet = options.coins?.some(
+      (entry) =>
+        entry.id === options.feeWalletCoinId &&
+        entry.game_id === id &&
+        entry.game_coin_kind === 'current',
+    );
     return [
       {
         id,
         label: multiple ? `Hand ${index + 1}` : 'Hand',
-        statusLabel: HAND_STATUS_LABELS[instanceHandStatus(instance)],
+        statusLabel: HAND_STATUS_LABELS[status],
         detail: instanceTerminalDetail(instance),
+        wait: waitingForFeeWallet
+          ? FEE_WALLET_WAIT
+          : selectHandWait(status, coin?.timeout_blocks_remaining),
       },
     ];
   });
@@ -593,6 +637,107 @@ function dashboardActionFor(
   }
 }
 
+const WALLET_APPROVAL: DashboardWait = {
+  label: 'Approve in your wallet',
+  detail: 'Check your wallet for a request to continue.',
+  needsAction: true,
+};
+
+const FEE_WALLET_WAIT: DashboardWait = {
+  label: 'Waiting for your wallet',
+  detail: 'Check for a fee approval request.',
+  needsAction: true,
+};
+
+function selectChannelWait(
+  model: SessionModel,
+  options: GameDashboardSelectorOptions,
+  hasOnChainHands: boolean,
+): DashboardWait | null {
+  const channel = model.channel.status;
+  if (options.feeWalletCoinId) return FEE_WALLET_WAIT;
+  if (channel.sessionDisposition === 'Abandoned') return null;
+  if (channel.sessionDisposition === 'AwaitOutboundTerminal') {
+    return { label: 'Waiting for the peer to acknowledge the close' };
+  }
+  if (hasOnChainHands) return null;
+  switch (channel.state) {
+    case 'OurWalletMakingOffer':
+    case 'OurWalletMakingOfferAcceptance':
+      return WALLET_APPROVAL;
+    case 'Handshaking':
+    case 'OfferSent':
+      return { label: 'Waiting for the peer to set up the game' };
+    case 'WaitingForHeightToOffer':
+    case 'WaitingForHeightToAccept':
+      return { label: 'Waiting for the next block' };
+    case 'TransactionPending':
+      return { label: 'Waiting for the blockchain to confirm the channel' };
+    case 'ShuttingDown':
+      return { label: 'Waiting for the peer to agree to close' };
+    case 'ShutdownTransactionPending':
+      return { label: 'Waiting for the blockchain to confirm the close' };
+    case 'GoingOnChain':
+    case 'Unrolling':
+      if (channel.semanticPhase === 'finishing_waiting_timeout') {
+        const unroll = options.coins?.find(
+          (coin) => coin.game_id === undefined && coin.timeout_blocks_remaining !== undefined,
+        );
+        return {
+          label: 'Waiting for the channel timeout',
+          detail: timeoutDetail(unroll?.timeout_blocks_remaining),
+        };
+      }
+      return { label: 'Waiting for the blockchain' };
+    case 'Active':
+      if (sessionAwaitsOurMove(model)) return { label: 'Your move', needsAction: true };
+      if (
+        model.game.activeIds.some(
+          (id) => model.game.instances[id]?.presentation === 'off-chain-their-turn',
+        )
+      ) {
+        return { label: 'Waiting for the peer to move' };
+      }
+      if (model.game.activeIds.length > 0) return { label: 'Finishing the hand' };
+      if (
+        selectProposalByLifecycle(model, 'peer-review') ||
+        selectProposalByLifecycle(model, 'peer-cached')
+      ) {
+        return { label: 'Respond to the peer’s proposal', needsAction: true };
+      }
+      if (selectProposalByLifecycle(model, 'local-outgoing')) {
+        return { label: 'Waiting for the peer to respond to your proposal' };
+      }
+      if (selectProposalByLifecycle(model, 'peer-accept-queued')) {
+        return { label: 'Waiting for the peer to start the hand' };
+      }
+      return { label: 'Choose how to play the next hand', needsAction: true };
+    default:
+      return null;
+  }
+}
+
+function channelModeLabel(
+  channel: ChannelStatusModel,
+  tone: BannerTone,
+  sessionFinalized: boolean,
+): string {
+  if (sessionFinalized) return 'Session complete';
+  if (tone === 'ended') return 'Finalizing session';
+  if (
+    tone === 'on-chain' ||
+    channel.state === 'WaitingForHeightToOffer' ||
+    channel.state === 'WaitingForHeightToAccept' ||
+    channel.state === 'TransactionPending' ||
+    channel.state === 'ShutdownTransactionPending'
+  ) {
+    return 'On-chain · slower play';
+  }
+  if (PRE_ACTIVE_CHANNEL_STATES.has(channel.state)) return 'Setting up';
+  if (channel.state === 'Active') return 'Off-chain · fast play';
+  return 'Closing session';
+}
+
 export function selectGameDashboardView(
   model: SessionModel | null,
   options: GameDashboardSelectorOptions = {},
@@ -607,6 +752,8 @@ export function selectGameDashboardView(
       ...EMPTY_DASHBOARD_VIEW_BASE,
       bannerTone,
       channelStatusLabel: 'Setting Up',
+      modeLabel: 'Setting up',
+
       ...(options.actionsBlocked
         ? {
             actionLabel: 'Waiting' as const,
@@ -621,6 +768,9 @@ export function selectGameDashboardView(
       ...EMPTY_DASHBOARD_VIEW_BASE,
       bannerTone,
       channelStatusLabel: 'No Session',
+      wait: options.sessionConsentPending
+        ? { label: 'Respond to the session invitation', needsAction: true }
+        : null,
       actionLabel: 'No Session',
       actionEnabled: false,
       actionKind: 'none',
@@ -640,14 +790,17 @@ export function selectGameDashboardView(
         options.abandonEnabled ?? false,
       );
 
+  const lifecycleRows = selectLifecycleRows(model, options);
   return {
     bannerTone,
+    modeLabel: channelModeLabel(channel, bannerTone, options.sessionFinalized ?? false),
+    wait: selectChannelWait(model, options, lifecycleRows.length > 0),
     channelStatusLabel: channelStatusLabel(channel, options.sessionFinalized ?? false),
     channelDetail: channelStatusDetail(model),
     havePotato: channel.havePotato === true,
     handStatusLabel: collapsedHandStatusLabel(model),
     handDetail: collapsedHandDetail(model),
-    lifecycleRows: selectLifecycleRows(model),
+    lifecycleRows,
     ...action,
   };
 }

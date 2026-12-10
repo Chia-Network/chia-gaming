@@ -374,6 +374,7 @@ export class SessionController implements PollingGameSession, ReliableCommitCoor
   private durabilityDirty = false;
   private durabilityDegraded = false;
   private projectionPending = false;
+  private feeWalletCoinId: string | null = null;
   private projecting = false;
   private cancelCommitTask: (() => void) | null = null;
   private commitPromise: Promise<void> = Promise.resolve();
@@ -499,6 +500,12 @@ export class SessionController implements PollingGameSession, ReliableCommitCoor
         this.recordLocalSubmissionFailure(submission, error),
       reportError: (error) => this.reportRuntimeError(error),
       requestFreshSync: () => this.requestFreshChainSnapshot(),
+      onFeeWalletWait: (coinId) => {
+        this.enqueue(() => {
+          this.feeWalletCoinId = coinId;
+          this.projectionPending = true;
+        });
+      },
     });
     this.submissionPump.providerReady(blockchain?.rpc.isReadyForPlay?.() !== false && !!blockchain);
     this.published = this.presentation(this.state);
@@ -1504,7 +1511,11 @@ export class SessionController implements PollingGameSession, ReliableCommitCoor
         (checkpointFailed || !this.reliableTransport.hasPendingDurability())
       ) {
         const model = this.snapshotModel();
-        const coinsOfInterest = structuredClone(this.getCoinsOfInterest());
+        const coinsOfInterest = this.getCoinsOfInterest().map((coin) => {
+          const snapshot = { ...coin };
+          delete snapshot.timeout_blocks_remaining;
+          return snapshot;
+        });
         if (!this.persistenceActivated) {
           throw new Error(
             'SessionController terminal persistence sealing requires an active runtime',
@@ -1910,6 +1921,9 @@ export class SessionController implements PollingGameSession, ReliableCommitCoor
       }
     }
     this.processResultNow(result);
+    if (this.published.phase === 'on-chain') {
+      this.projectionPending = true;
+    }
     this.retryPendingCoinSolutionDeliveries();
   }
 
@@ -2253,6 +2267,7 @@ export class SessionController implements PollingGameSession, ReliableCommitCoor
       hand: this.activeHand,
       coins: this.getCoinsOfInterest(),
       channelReady: this.isChannelReady(),
+      feeWalletCoinId: this.feeWalletCoinId,
     };
   }
 

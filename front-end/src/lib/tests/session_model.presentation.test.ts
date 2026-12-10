@@ -26,6 +26,92 @@ function liveEnvelope(fields: Partial<DurableApplicationState>): DurableApplicat
 }
 
 describe('session model dashboard and on-chain presentation contracts', () => {
+  it('shows wallet and peer waits during setup and confirmation after submission', () => {
+    const dashboard = (state: 'Handshaking' | 'OurWalletMakingOffer' | 'TransactionPending') =>
+      selectGameDashboardView(
+        createSessionModel({ channel: { status: { ...INITIAL_CHANNEL_STATUS_MODEL, state } } }),
+      );
+
+    expect(dashboard('Handshaking').wait?.label).toBe('Waiting for the peer to set up the game');
+    expect(dashboard('OurWalletMakingOffer')).toMatchObject({
+      channelStatusLabel: 'Our Wallet Making Offer',
+      wait: { label: 'Approve in your wallet', needsAction: true },
+    });
+    expect(dashboard('TransactionPending')).toMatchObject({
+      modeLabel: 'On-chain · slower play',
+      wait: { label: 'Waiting for the blockchain to confirm the channel' },
+    });
+  });
+
+  it('shows independent wait reasons for two on-chain hands', () => {
+    const game = {
+      activeIds: ['1', '2'],
+      currentHandIds: ['1', '2'],
+      instances: {
+        '1': {
+          id: '1',
+          amount: '100',
+          coinHex: null,
+          presentation: 'finishing-waiting-timeout' as const,
+          terminal: INITIAL_GAME_TERMINAL_MODEL,
+        },
+        '2': {
+          id: '2',
+          amount: '100',
+          coinHex: null,
+          presentation: 'playing-move' as const,
+          terminal: INITIAL_GAME_TERMINAL_MODEL,
+        },
+      },
+    };
+    const model = createSessionModel({
+      channel: { status: { ...INITIAL_CHANNEL_STATUS_MODEL, state: 'ResolvedUnrolled' } },
+      game,
+    });
+    const coins = [
+      {
+        label: 'Game 1 coin',
+        id: 'abcd',
+        game_id: '1',
+        game_coin_kind: 'current' as const,
+        timeout_blocks_remaining: 3,
+      },
+    ];
+    const view = selectGameDashboardView(model, { coins });
+    expect(view.wait).toBeNull();
+    expect(view.lifecycleRows).toMatchObject([
+      {
+        label: 'Hand 1',
+        wait: { label: 'Waiting for the timeout', detail: '3 blocks until timeout' },
+      },
+      { label: 'Hand 2', wait: { label: 'Waiting for the blockchain' } },
+    ]);
+    const feeWait = selectGameDashboardView(model, { coins, feeWalletCoinId: 'abcd' });
+    expect(feeWait.wait).toMatchObject({ label: 'Waiting for your wallet', needsAction: true });
+    expect(feeWait.lifecycleRows.map((row) => row.wait.label)).toEqual([
+      'Waiting for your wallet',
+      'Waiting for the blockchain',
+    ]);
+
+    const unrolling = createSessionModel({
+      channel: {
+        status: {
+          ...INITIAL_CHANNEL_STATUS_MODEL,
+          state: 'Unrolling',
+          semanticPhase: 'finishing_waiting_timeout',
+        },
+      },
+    });
+    expect(
+      selectGameDashboardView(unrolling, {
+        coins: [{ label: 'Unroll coin', id: '1234', timeout_blocks_remaining: 1 }],
+      }).wait,
+    ).toEqual({
+      label: 'Waiting for the channel timeout',
+      detail: '1 block until timeout',
+    });
+  });
+
   it('keeps an acknowledged terminal handoff session live until Rust abandons it', () => {
     const model = createSessionModel({
       channel: {
@@ -1084,8 +1170,20 @@ describe('session model dashboard and on-chain presentation contracts', () => {
         }),
       ).lifecycleRows,
     ).toEqual([
-      { id: '7', label: 'Hand 1', statusLabel: 'Your turn', detail: null },
-      { id: '9', label: 'Hand 2', statusLabel: 'Their turn', detail: null },
+      {
+        id: '7',
+        label: 'Hand 1',
+        statusLabel: 'Your turn',
+        detail: null,
+        wait: { label: 'Your move', needsAction: true },
+      },
+      {
+        id: '9',
+        label: 'Hand 2',
+        statusLabel: 'Their turn',
+        detail: null,
+        wait: { label: 'Waiting for the peer to move' },
+      },
     ]);
   });
 
@@ -1128,8 +1226,20 @@ describe('session model dashboard and on-chain presentation contracts', () => {
       statusLabel: 'Your turn',
     });
     expect(multiple.lifecycleRows).toEqual([
-      { id: '7', label: 'Hand 1', statusLabel: 'Your turn', detail: null },
-      { id: '9', label: 'Hand 2', statusLabel: 'Their turn', detail: null },
+      {
+        id: '7',
+        label: 'Hand 1',
+        statusLabel: 'Your turn',
+        detail: null,
+        wait: { label: 'Your move', needsAction: true },
+      },
+      {
+        id: '9',
+        label: 'Hand 2',
+        statusLabel: 'Their turn',
+        detail: null,
+        wait: { label: 'Waiting for the peer to move' },
+      },
     ]);
   });
 

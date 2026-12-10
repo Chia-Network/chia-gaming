@@ -30,6 +30,7 @@ export interface SessionPresentation {
   hand: RegisteredGameHand | null;
   coins: CoinOfInterestEntry[];
   channelReady: boolean;
+  feeWalletCoinId?: string | null;
 }
 
 export type SessionFrontendEvent =
