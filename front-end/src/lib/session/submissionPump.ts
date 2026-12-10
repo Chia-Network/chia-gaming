@@ -463,9 +463,13 @@ export class SubmissionPump {
                 activeCradle.reject_submission_attempt(submission.attempt_token);
               }
               this.ports.requestCommit();
-              // Only now has Rust closed this attempt, so a Try Again fee
-              // upgrade can be queued; an earlier notice would be ignored.
-              if (feeMiss !== null && !abandoned) {
+              // Only an accepted broadcast sent the transaction without its
+              // fee. Unavailable or rejected results leave the fee unresolved,
+              // so the next delivery asks the wallet again. Rust has closed
+              // the attempt by now, so a Try Again fee upgrade is not ignored.
+              const delivered =
+                reported.status === 'acknowledged' || reported.status === 'provisional';
+              if (feeMiss !== null && delivered) {
                 this.ports.reportFeeOutcome({
                   submissionId: submission.id,
                   applied: false,

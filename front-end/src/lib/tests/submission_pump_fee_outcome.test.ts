@@ -31,14 +31,19 @@ function finalized(fields: {
   };
 }
 
-async function runPump(result: ReturnType<typeof finalized>) {
+async function runPump(
+  result: ReturnType<typeof finalized>,
+  walletOutcome: { status: string; detail?: string } = { status: 'acknowledged' },
+) {
   const reportFeeOutcome = jest.fn<void, [FeeOutcome]>();
   const reportWarning = jest.fn();
-  const spend = jest.fn(async () => ({ status: 'acknowledged' as const }));
+  const spend = jest.fn(async () => walletOutcome);
   const acknowledge = jest.fn();
   const cradle = {
     finalize_submission_attempt: jest.fn(() => result),
     acknowledge_submission_attempt: acknowledge,
+    reject_submission_attempt: jest.fn(),
+    submission_attempt_unavailable: jest.fn(),
     relinquish_submission_attempt: jest.fn(),
   } as unknown as ChiaGame;
   const pump = new SubmissionPump({
@@ -103,6 +108,20 @@ describe('submission pump fee outcomes', () => {
       );
     },
   );
+
+  // An unavailable or rejected broadcast never sent the fee-less transaction:
+  // its fee stays unresolved and the next delivery asks the wallet again.
+  it.each([
+    { status: 'unavailable', detail: 'wallet offline' },
+    { status: 'rejected', detail: 'invalid spend bundle' },
+  ])('offers no fee retry when the broadcast was $status', async (walletOutcome) => {
+    const { reportFeeOutcome, spend } = await runPump(
+      finalized({ disposition: 'unused', shouldBroadcast: true, warning: WARNING }),
+      walletOutcome,
+    );
+    expect(spend).toHaveBeenCalled();
+    expect(reportFeeOutcome).not.toHaveBeenCalled();
+  });
 
   it('reports a failed fee upgrade even though nothing is broadcast', async () => {
     const { reportFeeOutcome, spend } = await runPump(
