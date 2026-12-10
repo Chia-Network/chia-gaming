@@ -64,6 +64,15 @@ export interface SubmissionPumpPorts {
   requestFreshSync(): void;
 }
 
+/** The fee-not-applied warning, when this attempt's configured fee was dropped. */
+function feeMissMessage(
+  submission: TransactionSubmission,
+  finalized: FinalizedSubmission,
+): string | null {
+  if (!submission.fee_request || finalized.fee_source_disposition === 'attached') return null;
+  return finalized.warning ?? null;
+}
+
 export class SubmissionPump {
   private readonly entries = new Map<string, PumpEntry>();
   private tail: Promise<void> = Promise.resolve();
@@ -367,16 +376,8 @@ export class SubmissionPump {
         }
         const finalized = result as FinalizedSubmission;
         finalizedDisposition = finalized.fee_source_disposition;
-        if (submission.fee_request) {
-          if (finalized.fee_source_disposition === 'attached') {
-            this.ports.reportFeeOutcome({ applied: true });
-          } else if (finalized.warning && !finalized.should_broadcast) {
-            this.ports.reportFeeOutcome({
-              applied: false,
-              message: finalized.warning,
-              broadcast: false,
-            });
-          }
+        if (submission.fee_request && finalized.fee_source_disposition === 'attached') {
+          this.ports.reportFeeOutcome({ applied: true });
         }
         if (feeOfferCreated && feeOwner) {
           if (finalized.fee_source_disposition === 'attached') {
@@ -409,16 +410,9 @@ export class SubmissionPump {
             log(
               `[wasm] submitTransaction id=${submission.id} inputs=[${inputs}] blobLen=${blob.length}`,
             );
-            if (finalized.warning) {
-              if (submission.fee_request) {
-                this.ports.reportFeeOutcome({
-                  applied: false,
-                  message: finalized.warning,
-                  broadcast: true,
-                });
-              } else {
-                this.ports.reportWarning(finalized.warning);
-              }
+            const feeMiss = feeMissMessage(submission, finalized);
+            if (finalized.warning && feeMiss === null) {
+              this.ports.reportWarning(finalized.warning);
             }
             const send = () =>
               activeBlockchain.rpc.spend(
@@ -468,6 +462,11 @@ export class SubmissionPump {
                 activeCradle.reject_submission_attempt(submission.attempt_token);
               }
               this.ports.requestCommit();
+              // Only now has Rust closed this attempt, so a Try Again fee
+              // upgrade can be queued; an earlier notice would be ignored.
+              if (feeMiss !== null && !abandoned) {
+                this.ports.reportFeeOutcome({ applied: false, message: feeMiss, broadcast: true });
+              }
             });
           },
         );
@@ -476,10 +475,15 @@ export class SubmissionPump {
 
       if (!execution.finalized) return this.completion('skipped', false);
       if (!execution.finalized.should_broadcast) {
+        const finalized = execution.finalized;
         await this.ports.enqueueResult(() => {
           if (!this.isInactive(submission)) {
             this.ports.getCradle()?.acknowledge_submission_attempt(submission.attempt_token);
             this.ports.requestCommit();
+            const feeMiss = feeMissMessage(submission, finalized);
+            if (feeMiss !== null) {
+              this.ports.reportFeeOutcome({ applied: false, message: feeMiss, broadcast: false });
+            }
           }
         });
         return this.completion('acknowledged', false);

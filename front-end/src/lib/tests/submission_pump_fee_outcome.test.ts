@@ -35,9 +35,10 @@ async function runPump(result: ReturnType<typeof finalized>) {
   const reportFeeOutcome = jest.fn<void, [FeeOutcome]>();
   const reportWarning = jest.fn();
   const spend = jest.fn(async () => ({ status: 'acknowledged' as const }));
+  const acknowledge = jest.fn();
   const cradle = {
     finalize_submission_attempt: jest.fn(() => result),
-    acknowledge_submission_attempt: jest.fn(),
+    acknowledge_submission_attempt: acknowledge,
     relinquish_submission_attempt: jest.fn(),
   } as unknown as ChiaGame;
   const pump = new SubmissionPump({
@@ -69,7 +70,7 @@ async function runPump(result: ReturnType<typeof finalized>) {
   } finally {
     pump.retireAll();
   }
-  return { reportFeeOutcome, reportWarning, spend };
+  return { reportFeeOutcome, reportWarning, spend, acknowledge };
 }
 
 describe('submission pump fee outcomes', () => {
@@ -85,6 +86,22 @@ describe('submission pump fee outcomes', () => {
     });
     expect(reportWarning).not.toHaveBeenCalled();
   });
+
+  // Rust ignores a fee upgrade while the attempt is open, so Try Again only
+  // works once the notice follows the recorded wallet outcome.
+  it.each([true, false])(
+    'raises the fee notice only after the attempt is closed (broadcast=%s)',
+    async (shouldBroadcast) => {
+      const { reportFeeOutcome, acknowledge } = await runPump(
+        finalized({ disposition: 'unused', shouldBroadcast, warning: WARNING }),
+      );
+      expect(acknowledge).toHaveBeenCalledTimes(1);
+      expect(reportFeeOutcome).toHaveBeenCalledTimes(1);
+      expect(reportFeeOutcome.mock.invocationCallOrder[0]).toBeGreaterThan(
+        acknowledge.mock.invocationCallOrder[0],
+      );
+    },
+  );
 
   it('reports a failed fee upgrade even though nothing is broadcast', async () => {
     const { reportFeeOutcome, spend } = await runPump(
