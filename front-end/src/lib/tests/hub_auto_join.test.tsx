@@ -28,8 +28,17 @@ jest.mock('../../../../hub/hub-frontend/src/useHubSocket', () => ({
   })),
 }));
 
+import { AmountUnitProvider } from 'chia-gaming-ui/blocks/amount-unit';
 import HubScreen from '../../../../hub/hub-frontend/src/hub';
 import { useHubSocket } from '../../../../hub/hub-frontend/src/useHubSocket';
+
+// The hub app supplies its saved unit above HubScreen.
+const hubScreen = () =>
+  React.createElement(
+    AmountUnitProvider,
+    { unit: 'mojo', onUnitChange: () => {} },
+    React.createElement(HubScreen, { sessionId: 'ab'.repeat(16) }),
+  );
 
 describe('hub automatic join', () => {
   it('does not auto-join again when a manually entered alias is saved', () => {
@@ -47,7 +56,7 @@ describe('hub automatic join', () => {
 
     let renderer: ReactTestRenderer | undefined;
     act(() => {
-      renderer = create(React.createElement(HubScreen, { sessionId: 'ab'.repeat(16) }));
+      renderer = create(hubScreen());
     });
 
     expect(useHubSocket).toHaveBeenCalledWith('https://hub.example/hubs/beta/', 'ab'.repeat(16));
@@ -66,7 +75,7 @@ describe('hub automatic join', () => {
 
     mockSavedAlias = 'Alice';
     act(() => {
-      renderer!.update(React.createElement(HubScreen, { sessionId: 'ab'.repeat(16) }));
+      renderer!.update(hubScreen());
     });
     expect(mockJoinHub).toHaveBeenCalledTimes(1);
   });
