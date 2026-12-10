@@ -38,6 +38,9 @@ interface PumpEntry {
   state: PumpEntryState;
 }
 
+export type FeeOutcome =
+  { applied: true } | { applied: false; message: string; broadcast: boolean };
+
 export interface SubmissionPumpPorts {
   getCradle(): ChiaGame | undefined;
   getBlockchain(): { rpc: Pick<InternalBlockchainInterface, 'isReadyForPlay' | 'spend'> } | null;
@@ -50,6 +53,12 @@ export interface SubmissionPumpPorts {
   releaseAfterPersistence(key: string, launcher: () => Promise<void>): Promise<void>;
   requestCommit(): void;
   reportWarning(message: string): void;
+  /**
+   * The outcome of attaching a configured fee. `broadcast` says whether the
+   * fee-less transaction went out with this failure (a first delivery) or
+   * nothing was sent (a fee upgrade of an already-delivered transaction).
+   */
+  reportFeeOutcome(outcome: FeeOutcome): void;
   reportLocalFailure(submission: TransactionSubmission, error: unknown): void;
   reportError(error: unknown): void;
   requestFreshSync(): void;
@@ -358,6 +367,17 @@ export class SubmissionPump {
         }
         const finalized = result as FinalizedSubmission;
         finalizedDisposition = finalized.fee_source_disposition;
+        if (submission.fee_request) {
+          if (finalized.fee_source_disposition === 'attached') {
+            this.ports.reportFeeOutcome({ applied: true });
+          } else if (finalized.warning && !finalized.should_broadcast) {
+            this.ports.reportFeeOutcome({
+              applied: false,
+              message: finalized.warning,
+              broadcast: false,
+            });
+          }
+        }
         if (feeOfferCreated && feeOwner) {
           if (finalized.fee_source_disposition === 'attached') {
             this.feeAttachments.retain(feeOwner, submission.id);
@@ -389,7 +409,17 @@ export class SubmissionPump {
             log(
               `[wasm] submitTransaction id=${submission.id} inputs=[${inputs}] blobLen=${blob.length}`,
             );
-            if (finalized.warning) this.ports.reportWarning(finalized.warning);
+            if (finalized.warning) {
+              if (submission.fee_request) {
+                this.ports.reportFeeOutcome({
+                  applied: false,
+                  message: finalized.warning,
+                  broadcast: true,
+                });
+              } else {
+                this.ports.reportWarning(finalized.warning);
+              }
+            }
             const send = () =>
               activeBlockchain.rpc.spend(
                 blob,

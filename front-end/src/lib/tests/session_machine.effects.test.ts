@@ -623,4 +623,26 @@ describe('retryable channel notifications', () => {
     expect(retried.effects).toEqual([]);
     expect(reduceSessionMachineForTest(ordinary, { type: 'dismiss-channel' }).effects).toEqual([]);
   });
+
+  describe('fee not applied', () => {
+    const feeFailed = () =>
+      send(createSessionMachineState(createSessionModel()), {
+        type: 'enqueue-error',
+        kind: 'infra-error',
+        message: 'Configured fee was not applied: Request expired',
+        retry: 'fee-attachment',
+      });
+
+    it('asks the controller to retry the fee and removes the notification', () => {
+      const transition = reduceSessionMachineForTest(feeFailed(), { type: 'retry-channel' });
+      expect(transition.state.model.channel.queue).toEqual([]);
+      expect(transition.effects).toEqual([{ type: 'controller-retry-fee' }]);
+    });
+
+    it('dismisses without effects: the fee-less transaction stays as sent', () => {
+      const transition = reduceSessionMachineForTest(feeFailed(), { type: 'dismiss-channel' });
+      expect(transition.state.model.channel.queue).toEqual([]);
+      expect(transition.effects).toEqual([]);
+    });
+  });
 });

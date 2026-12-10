@@ -425,7 +425,7 @@ export function NotificationOverlay({
           <div className="flex gap-2 self-center">
             {retry && (
               <Button ref={retryButtonRef} size="sm" onClick={retry} className="min-w-[96px]">
-                Retry
+                {notification.retry === 'fee-attachment' ? 'Try Again' : 'Retry'}
               </Button>
             )}
             <Button

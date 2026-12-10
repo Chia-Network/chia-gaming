@@ -691,8 +691,10 @@ impl SubmissionBook {
                         AttachmentFailurePolicy::SubmitWithoutFee => FinalizedSubmission {
                             bundle: submission.base_bundle.clone(),
                             applied_fee: 0,
+                            // Wallet errors often end in a period already.
                             warning: Some(format!(
-                                "Configured fee was not applied: {reason}. The transaction will be attempted without a fee."
+                                "Configured fee was not applied: {}. The transaction will be attempted without a fee.",
+                                reason.trim_end().trim_end_matches('.')
                             )),
                             fee_source_disposition: FeeSourceDisposition::Unused,
                             variant_fingerprint: current_fingerprint.clone(),
