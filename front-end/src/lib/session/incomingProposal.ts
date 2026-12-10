@@ -1,6 +1,6 @@
 import type { ProposalMadePayload } from '../../types/ChiaGaming';
 import { catalogGameTypeFromWire } from '../gameIdentities';
-import { isProposalParameterValue, packageFor } from '../gameRegistry';
+import { hasValidProposalParameters, isProposalParameterValue } from '../gameRegistry';
 import { isValidGameTimeoutBlocks } from './gameTimeout';
 import type { PendingProposalModel } from './types';
 
@@ -25,17 +25,15 @@ export function pendingProposalFromProposalMade(
   ) {
     return null;
   }
+  const handProposal = {
+    gameType,
+    senderIsPlayerA: payload.sender_is_player_a,
+    gameTimeout: timeout,
+    parameters: payload.parameters,
+  };
   return {
     id: String(payload.id),
-    handProposal: {
-      gameType,
-      senderIsPlayerA: payload.sender_is_player_a,
-      gameTimeout: timeout,
-      parameters: payload.parameters,
-    },
-    lifecycle:
-      packageFor(gameType).decodeProposalParameters(payload.parameters) === null
-        ? 'peer-cancel-queued'
-        : 'peer-cached',
+    handProposal,
+    lifecycle: hasValidProposalParameters(handProposal) ? 'peer-cached' : 'peer-cancel-queued',
   };
 }

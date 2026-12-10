@@ -14,7 +14,7 @@ import {
 } from './useKrunkHand';
 import type { GameMountView } from '../../host';
 import { KrunkRules } from './KrunkRules';
-import { formatKrunkAmount } from './formatting';
+import { formatXch } from 'chia-gaming-ui/lib/currency';
 import { krunkLiveRows, useKrunkLiveDraft } from './liveDraft';
 import type { KrunkHand, KrunkHandState } from './serialize';
 
@@ -33,7 +33,7 @@ export function formatKrunkHandLog(
   betSize: bigint,
   guesses: KrunkGuess[],
   revealedWord: string | null,
-  formatAmount: (mojos: bigint) => string = formatKrunkAmount,
+  formatAmount: (mojos: bigint) => string = formatXch,
 ): string[] {
   const roleLabel = role === 'alice' ? 'picking' : 'guessing';
   const lines = [`Krunk (${roleLabel}) ${formatAmount(betSize)}`];
@@ -514,7 +514,7 @@ const Krunk: React.FC<KrunkProps> = ({ view, onGameLog }) => {
         betSize,
         aliceHand.gameState.guesses,
         aliceHand.gameState.revealedWord ?? aliceHand.gameState.secretWord,
-        formatKrunkAmount,
+        formatXch,
       ),
     );
   }, [
@@ -536,7 +536,7 @@ const Krunk: React.FC<KrunkProps> = ({ view, onGameLog }) => {
         betSize,
         bobHand.gameState.guesses,
         bobHand.gameState.revealedWord,
-        formatKrunkAmount,
+        formatXch,
       ),
     );
   }, [

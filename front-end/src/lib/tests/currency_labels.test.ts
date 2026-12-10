@@ -1,5 +1,5 @@
 import { getCurrencyLabels, isTestnet } from '../../constants/currency';
-import { formatAmount, formatMojos } from '../../util';
+import { formatAmount } from '../../util';
 import { storageRepository } from '../session/storageRepository';
 
 function selectNetwork(network: 'mainnet' | 'testnet' | undefined) {
@@ -17,10 +17,6 @@ describe('currency labels follow the network preference', () => {
     expect(isTestnet()).toBe(false);
     expect(getCurrencyLabels()).toEqual({
       xch: 'XCH',
-      chia: 'chia',
-      mojo: 'mojo',
-      mojos: 'mojos',
-      MOJO: 'MOJO',
     });
   });
 
@@ -29,36 +25,24 @@ describe('currency labels follow the network preference', () => {
     expect(isTestnet()).toBe(true);
     expect(getCurrencyLabels()).toEqual({
       xch: 'TXCH',
-      chia: 'TXCH',
-      mojo: 'TMojo',
-      mojos: 'TMojos',
-      MOJO: 'TMOJO',
     });
   });
 });
 
-describe('formatAmount / formatMojos honor the network labels', () => {
+describe('formatAmount follows the network labels', () => {
   afterEach(() => {
     storageRepository._resetForTests();
   });
 
-  it('formats mainnet amounts with XCH / MOJO / mojos', () => {
-    selectNetwork('mainnet');
-    expect(formatAmount(999_999n)).toBe('999999 MOJO');
+  it('formats exact XCH amounts down to one mojo', () => {
+    expect(formatAmount(1n)).toBe('0.000000000001 XCH');
+    expect(formatAmount(-999n)).toBe('-0.000000000999 XCH');
     expect(formatAmount(1_000_000_000_000n)).toBe('1 XCH');
-    expect(formatMojos(100_000_000n)).toBe('0.0001 XCH');
-    expect(formatMojos(10_000_000_000n)).toBe('0.01 XCH');
-    expect(formatMojos(1_000_000_000_000n)).toBe('1 XCH');
-    expect(formatMojos(999n)).toBe('999 mojos');
   });
 
-  it('formats testnet amounts with TXCH / TMOJO / TMojos', () => {
+  it('uses the testnet ticker for TXCH', () => {
     selectNetwork('testnet');
-    expect(formatAmount(999_999n)).toBe('999999 TMOJO');
+    expect(formatAmount(999_999n)).toBe('0.000000999999 TXCH');
     expect(formatAmount(1_000_000_000_000n)).toBe('1 TXCH');
-    expect(formatMojos(100_000_000n)).toBe('0.0001 TXCH');
-    expect(formatMojos(10_000_000_000n)).toBe('0.01 TXCH');
-    expect(formatMojos(1_000_000_000_000n)).toBe('1 TXCH');
-    expect(formatMojos(999n)).toBe('999 TMojos');
   });
 });

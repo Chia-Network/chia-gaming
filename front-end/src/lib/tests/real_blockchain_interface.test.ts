@@ -1832,17 +1832,17 @@ describe('RealBlockchainInterface', () => {
     [
       'the wallet does not hold enough',
       { confirmedWalletBalance: 40n, spendableBalance: 40n, maxSendAmount: 40n },
-      /^Not enough funds in the wallet: 100 mojos needed, 40 available\.$/,
+      /^Not enough funds in the wallet: 0\.0000000001 XCH needed, 0\.00000000004 XCH available\.$/,
     ],
     [
       'funds are pending or reserved by an offer',
       { confirmedWalletBalance: 500n, spendableBalance: 0n, maxSendAmount: 0n },
-      /^Wallet funds are held by a pending transaction or an open offer: 100 mojos needed, 0 spendable right now\./,
+      /^Wallet funds are held by a pending transaction or an open offer: 0\.0000000001 XCH needed, 0 XCH spendable right now\./,
     ],
     [
       'funds are split across too many coins',
       { confirmedWalletBalance: 500n, spendableBalance: 500n, maxSendAmount: 60n },
-      /^Wallet funds are split across too many small coins to spend 100 mojos at once\./,
+      /^Wallet funds are split across too many small coins to spend 0\.0000000001 XCH at once\./,
     ],
   ])('names the wallet state when funding fails because %s', async (_name, balance, reason) => {
     const blockchain = new RealBlockchainInterface();
@@ -1969,7 +1969,7 @@ describe('RealBlockchainInterface', () => {
 
     await expect(blockchain.spendShortfall(60n)).resolves.toBeNull();
     await expect(blockchain.spendShortfall(100n)).resolves.toMatch(
-      /^Wallet funds are held by a pending transaction or an open offer: 100 mojos needed, 60 spendable right now\./,
+      /^Wallet funds are held by a pending transaction or an open offer: 0\.0000000001 XCH needed, 0\.00000000006 XCH spendable right now\./,
     );
     expect(mockCreateOfferForIds).not.toHaveBeenCalled();
   });
@@ -2013,7 +2013,7 @@ describe('RealBlockchainInterface', () => {
     ).resolves.toEqual({
       kind: 'failure',
       reason: expect.stringMatching(
-        /^Wallet funds are held by a pending transaction or an open offer: 10 mojos needed, 3 spendable right now\./,
+        /^Wallet funds are held by a pending transaction or an open offer: 0\.00000000001 XCH needed, 0\.000000000003 XCH spendable right now\./,
       ),
     });
   });

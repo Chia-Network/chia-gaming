@@ -6,6 +6,7 @@ import { desktopCloudWalletBridge } from '../lib/wallet/cloudWalletOAuth';
 import { useCopyToClipboard } from '../hooks/useCopyToClipboard';
 import { WalletTopUpOptions } from '../types/ChiaGaming';
 import { Button } from 'chia-gaming-ui/components/button';
+import { mojosToXch } from 'chia-gaming-ui/lib/currency';
 
 const BUY_ORDER_MESSAGE_TYPE = 'chia-cloud-wallet/buy-order';
 
@@ -27,13 +28,6 @@ export function isBuyOrderSubmitted(
     (data as { type?: unknown }).type === BUY_ORDER_MESSAGE_TYPE &&
     (data as { status?: unknown }).status === 'submitted'
   );
-}
-
-function formatXch(mojos: bigint): string {
-  const s = mojos.toString().padStart(13, '0');
-  const whole = s.slice(0, -12).replace(/^0+/, '') || '0';
-  const frac = s.slice(-12).replace(/0+$/, '');
-  return frac ? `${whole}.${frac}` : whole;
 }
 
 // A purchase outlives any one WalletTopUp and belongs to its original wallet.
@@ -157,7 +151,7 @@ export function WalletTopUp(props: WalletTopUpProps) {
   if (!buyUrl && !depositAddress) {
     return shortfall > 0n ? (
       <p className="text-sm text-alert-text">
-        Add {formatXch(shortfall)} {currency.xch} to your wallet to play.
+        Add {mojosToXch(shortfall)} {currency.xch} to your wallet to play.
       </p>
     ) : null;
   }
@@ -168,7 +162,7 @@ export function WalletTopUp(props: WalletTopUpProps) {
         <p className="text-sm text-canvas-text-contrast">
           You need{' '}
           <strong>
-            {formatXch(shortfall)} {currency.xch}
+            {mojosToXch(shortfall)} {currency.xch}
           </strong>{' '}
           more to play.
         </p>

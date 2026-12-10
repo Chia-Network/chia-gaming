@@ -1099,7 +1099,7 @@ it('freezes both role-aware Krunk timeout boards after queued terminal reduction
     kind: 'info',
   });
   expect(krunkBoardNotice(frozenHand!.members[1], 'Bob', frozenHand!.perPlayerStake)).toEqual({
-    text: 'You got 100 mojo due to timeout.',
+    text: 'You got 0.0000000001 XCH due to timeout.',
     kind: 'info',
   });
   const frozen = renderFrozenGameMount(terminal.model, {

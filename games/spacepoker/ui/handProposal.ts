@@ -5,8 +5,12 @@ import {
   type SpacepokerHand,
   type SpacepokerHandState,
 } from './serialize';
-import { formatSpacepokerMojos } from './formatting';
-import { spacepokerProposalParameters, type SpacepokerFactoryParameters } from './unitSize';
+import { formatXch } from 'chia-gaming-ui/lib/currency';
+import {
+  MAX_STACK_SIZE,
+  spacepokerProposalParameters,
+  type SpacepokerFactoryParameters,
+} from './unitSize';
 
 export { reduceSpacepokerFeatureState, reduceSpacepokerSettlementState } from './serialize';
 
@@ -24,11 +28,9 @@ const registration: GamePackageRegistration<
     if (!params) {
       throw new Error('Space Poker proposal parameters are invalid');
     }
-    if (params.stackSize === 0n) {
-      return `No limit · minimum raise ${formatSpacepokerMojos(params.betUnitMojos)}`;
-    }
-    const stake = params.stackSize * params.betUnitMojos;
-    return `Stake ${formatSpacepokerMojos(stake)} each · minimum raise ${formatSpacepokerMojos(params.betUnitMojos)} · stack ${String(params.stackSize)}`;
+    const stack = params.stackSize || MAX_STACK_SIZE;
+    const stake = stack * params.betUnitMojos;
+    return `Up to ${stack.toLocaleString()} units per player (${formatXch(stake)} each) · minimum raise ${formatXch(params.betUnitMojos)} · limited by both reserves`;
   },
 };
 

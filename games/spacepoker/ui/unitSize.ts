@@ -1,5 +1,7 @@
 import { type ProposalParameterCodec } from '../../host';
 
+export const MAX_STACK_SIZE = 1000n;
+
 export type SpacepokerFactoryParameters = {
   stackSize: bigint;
   betUnitMojos: bigint;
@@ -12,6 +14,7 @@ export const spacepokerProposalParameters: ProposalParameterCodec<SpacepokerFact
       value.length !== 2 ||
       typeof value[0] !== 'bigint' ||
       value[0] < 0n ||
+      value[0] > MAX_STACK_SIZE ||
       typeof value[1] !== 'bigint' ||
       value[1] <= 0n
     ) {

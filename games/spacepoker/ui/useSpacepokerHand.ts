@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Program } from 'clvm-lib';
 import { requireLiveGameMount, type GameMountView, type SettlementOutcome } from '../../host';
-import { formatSpacepokerXch } from './formatting';
+import { formatXch } from 'chia-gaming-ui/lib/currency';
 import {
   type SpacepokerDisplayMode,
   type SpacepokerHand,
@@ -289,8 +289,7 @@ export function useSpacepokerHand(view: GameMountView<SpacepokerHand>): UseSpace
     (units: bigint): string => {
       if (displayMode === 'units') return String(units);
       const mojos = units * betUnit;
-      if (displayMode === 'mojos') return `${mojos.toLocaleString()} mojos`;
-      return formatSpacepokerXch(mojos);
+      return formatXch(mojos);
     },
     [betUnit, displayMode],
   );

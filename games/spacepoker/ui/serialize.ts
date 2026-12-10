@@ -11,7 +11,7 @@ function isForfeitOutcome(outcome: SettlementOutcome): boolean {
   return outcome === 'forfeited_skipped_reveal' || outcome === 'forfeited_we_accepted';
 }
 
-export type SpacepokerDisplayMode = 'xch' | 'mojos' | 'units';
+export type SpacepokerDisplayMode = 'xch' | 'units';
 export type SpHandler = 0n | 1n | 2n | 3n | 4n | 5n | 6n;
 export interface SpGameState {
   handler: SpHandler;
@@ -76,7 +76,9 @@ const TERMINALS = new Set([
   'folded-by-opponent',
   'won-by-opponent-failure',
 ]);
-const DISPLAY_MODES = new Set(['xch', 'mojos', 'units']);
+type SavedSpacepokerHandState = Omit<SpacepokerHandState, 'displayMode'> & {
+  displayMode: SpacepokerDisplayMode | 'mojos';
+};
 const ACTIONS = new Set(['check', 'raise', 'call', 'fold', 'concede', 'reveal', 'failed']);
 
 function isCardPair(value: unknown): value is [bigint, bigint] {
@@ -148,9 +150,9 @@ function isOutcome(value: unknown): value is SpOutcome {
   );
 }
 
-export function isSpacepokerHandState(value: unknown): value is SpacepokerHandState {
+export function isSpacepokerHandState(value: unknown): value is SavedSpacepokerHandState {
   if (typeof value !== 'object' || value === null) return false;
-  const state = value as Partial<SpacepokerHandState>;
+  const state = value as Partial<SavedSpacepokerHandState>;
   if (
     typeof state.perPlayerStake !== 'bigint' ||
     state.perPlayerStake <= 0n ||
@@ -192,8 +194,7 @@ export function isSpacepokerHandState(value: unknown): value is SpacepokerHandSt
     typeof state.unitSizeMojos === 'bigint' &&
     state.unitSizeMojos > 0n &&
     (state.settlementOutcome === null || isSettlementOutcome(state.settlementOutcome)) &&
-    typeof state.displayMode === 'string' &&
-    DISPLAY_MODES.has(state.displayMode)
+    (state.displayMode === 'xch' || state.displayMode === 'units' || state.displayMode === 'mojos')
   );
 }
 
@@ -222,7 +223,7 @@ function initialState(init: GameHandInitialization, unitSizeMojos: bigint): Spac
     coinTossIOpen: null,
     unitSizeMojos,
     settlementOutcome: null,
-    displayMode: unitSizeMojos >= 1_000_000n ? 'xch' : 'mojos',
+    displayMode: 'xch',
   };
 }
 
@@ -578,5 +579,8 @@ export function restoreSpacepokerHand(savedState: unknown): SpacepokerHand {
   if (!isSpacepokerHandState(savedState)) {
     throw new Error('Cannot restore Space Poker hand: saved state is invalid');
   }
-  return spacepokerHandFromState(savedState);
+  if (savedState.displayMode === 'mojos') {
+    return spacepokerHandFromState({ ...savedState, displayMode: 'xch' });
+  }
+  return spacepokerHandFromState(savedState as SpacepokerHandState);
 }
