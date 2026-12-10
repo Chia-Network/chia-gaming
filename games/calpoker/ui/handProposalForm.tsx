@@ -8,14 +8,15 @@ export const HandProposalForm = forwardRef<
   GameProposalFormHandle<CalpokerParameters>,
   HandProposalFormProps<CalpokerParameters>
 >(function HandProposalForm(
-  { disabled, maxPerHandMojos, defaultContribution, initialValues, onSubmit },
+  { disabled, maxPerHandMojos, defaultContribution, initialValues, onSubmit, currencyTicker },
   ref,
 ) {
   const initialAmount = initialValues?.parameters ?? defaultContribution;
   const [amount, setAmount] = useState(initialAmount);
+  const [draftValid, setDraftValid] = useState(true);
   useImperativeHandle(ref, () => ({
     getProposal: () =>
-      amount > 0n && (maxPerHandMojos === null || amount <= maxPerHandMojos)
+      draftValid && amount > 0n && (maxPerHandMojos === null || amount <= maxPerHandMojos)
         ? {
             ok: true,
             parameters: amount,
@@ -27,6 +28,8 @@ export const HandProposalForm = forwardRef<
       label="Per-player stake"
       valueMojos={amount}
       onChange={setAmount}
+      onDraftChange={(value) => setDraftValid(value !== null)}
+      ticker={currencyTicker}
       maxMojos={maxPerHandMojos}
       disabled={disabled}
       onEnter={onSubmit}

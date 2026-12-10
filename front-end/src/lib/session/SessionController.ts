@@ -34,7 +34,7 @@ import {
   WasmResult,
   requireWasmResult,
 } from '../../types/ChiaGaming';
-import { coerceToBytes } from '../../util';
+import { coerceToBytes, formatAmount } from '../../util';
 import { jsonStringify } from '../../util/jsonSafe';
 import { isPastDeadlineRejection } from '../../util/walletSubmit';
 import { markClientErrorReported, wasClientErrorReported } from '../clientError';
@@ -84,6 +84,7 @@ import { cancelRetiredWalletReservations } from './walletReservationRetirement';
 import { type GameIntent, type GameActionRejection } from '@games/host';
 import {
   DEFAULT_CATALOG_GAME_TYPE,
+  hasValidProposalParameters,
   packageFor,
   restoreRegisteredGameHandState,
   snapshotRegisteredGameHand,
@@ -202,7 +203,7 @@ export function rewriteFeeRateRejection(message: string): string {
       `The network rejected this transaction because its fee rate is below the node's ` +
       `5 mojos per cost unit minimum while its mempool is full. The required total fee ` +
       `depends on the complete transaction's cost; ` +
-      `${DEFAULT_TRANSACTION_FEE_MOJOS.toLocaleString('en-US')} mojos may not be enough. ` +
+      `${formatAmount(DEFAULT_TRANSACTION_FEE_MOJOS)} may not be enough. ` +
       `Use a higher fee for a new transaction attempt or wait for congestion to ease. ` +
       `A zero fee does not bypass this check. (${message})`
     );
@@ -2896,6 +2897,13 @@ export class SessionController implements PollingGameSession, ReliableCommitCoor
         }
         if (this.state.model.game.activeIds.length > 0) {
           this.commandFailed('propose-game', new Error('a game is already active'));
+          return;
+        }
+        if (!hasValidProposalParameters(effect.handProposal)) {
+          this.commandFailed(
+            'propose-game',
+            new Error('The game proposal parameters are invalid.'),
+          );
           return;
         }
         this.runControllerCommand(

@@ -3,6 +3,7 @@ import { configureSessionExecution } from './session_execution.harness';
 import type { KrunkGameState } from '@games/krunk/ui/serialize';
 import { krunkBoardNotice } from '@games/krunk/ui/useKrunkHand';
 import { Program } from 'clvm-lib';
+import { formatXch } from 'chia-gaming-ui/lib/currency';
 import type { ProposalAcceptedGroupPayload } from '../../types/ChiaGaming';
 import { terminalInfoFromGameSettled } from '../session/gameSessionEvents';
 import { channelStatusModelFromPayload, createSessionModel } from '../session/model';
@@ -335,10 +336,10 @@ async function runRealKrunkCompletionCase(poller: BlockchainPoller): Promise<voi
         );
         assert.equal(notices[loser]?.text, "You didn't win anything.");
       } else {
-        assert.equal(notices[winner]?.text, `You won ${won} mojo!`);
+        assert.equal(notices[winner]?.text, `You won ${formatXch(BigInt(won))}!`);
         assert.equal(
           notices[loser]?.text,
-          `${winner === 0 ? 'Alice' : 'Bob'} won ${byPlayer[loser].perPlayerStake} mojo!`,
+          `${winner === 0 ? 'Alice' : 'Bob'} won ${formatXch(byPlayer[loser].perPlayerStake)}!`,
         );
       }
     }

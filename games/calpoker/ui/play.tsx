@@ -7,7 +7,7 @@ import type {
 import { useCalpokerHand } from './useCalpokerHand';
 import type { CalpokerDisplaySnapshot, CalpokerHand } from './serialize';
 import type { CalpokerOutcomeShape } from './outcome';
-import { formatCalpokerAmount } from './formatting';
+import { formatXch } from 'chia-gaming-ui/lib/currency';
 
 const Calpoker = lazy(() => import('./Calpoker'));
 
@@ -62,7 +62,7 @@ export function CalpokerLiveMount(props: CalpokerLiveMountProps) {
   const handleGameLog = useCallback(
     (lines: string[]) => {
       if (view.frozen) return;
-      view.appendGameLog(`California Poker ${formatCalpokerAmount(state.perPlayerStake)}`);
+      view.appendGameLog(`California Poker ${formatXch(state.perPlayerStake)}`);
       lines.forEach(view.appendGameLog);
       view.appendGameLog('');
     },

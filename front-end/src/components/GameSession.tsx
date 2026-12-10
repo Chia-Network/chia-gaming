@@ -20,7 +20,7 @@ import {
   type ChannelStatusModel,
 } from '../lib/session/model';
 import type { SessionFrontend } from '../lib/session/sessionFrontend';
-import { formatMojos } from '../util';
+import { formatAmount } from '../util';
 import { COPY_FAILED_TITLE, CopyIcon } from './CopyIcon';
 import { SessionTransitionSurface } from './SessionTransitionSurface';
 
@@ -257,7 +257,7 @@ function CoinId({ hex }: { hex: string }) {
 function formatOptionalMojos(raw: string | null): string {
   if (raw == null) return '—';
   try {
-    return formatMojos(BigInt(raw));
+    return formatAmount(BigInt(raw));
   } catch {
     return raw;
   }

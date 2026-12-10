@@ -213,7 +213,6 @@ export type ApplicationIntent =
   | { type: 'tab'; tab: TabId }
   | { type: 'network'; network: ChiaNetwork }
   | { type: 'fee'; fee: bigint }
-  | { type: 'fee-unit'; unit: 'mojo' | 'xch' }
   | { type: 'theme'; theme: 'light' | 'dark' }
   | { type: 'card-deck'; gameType: string; deck: string }
   | { type: 'session-action'; action: GameDashboardActionKind }
@@ -258,7 +257,6 @@ export function createApplication() {
     hubAlert: boolean;
     iframeUrl: string;
     defaultFee: bigint;
-    feeUnit: 'mojo' | 'xch';
     network: ChiaNetwork;
     hubOrigin: string | null;
     hubConnectionError: string | null;
@@ -285,7 +283,6 @@ export function createApplication() {
     hubAlert: storageRepository.query('hubAlert'),
     iframeUrl: 'about:blank',
     defaultFee: storageRepository.query('defaultFee'),
-    feeUnit: storageRepository.query('feeUnit'),
     network: storageRepository.query('network'),
     hubOrigin: null,
     hubConnectionError: null,
@@ -2727,10 +2724,6 @@ export function createApplication() {
       case 'fee':
         storageRepository.updatePreference({ key: 'defaultFee', value: intent.fee });
         update('defaultFee', intent.fee);
-        return;
-      case 'fee-unit':
-        storageRepository.updatePreference({ key: 'feeUnit', value: intent.unit });
-        update('feeUnit', intent.unit);
         return;
       case 'theme':
         storageRepository.updatePreference({ key: 'theme', value: intent.theme });

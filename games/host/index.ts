@@ -116,6 +116,7 @@ export interface HandProposalFormProps<TParams> {
   ref?: Ref<GameProposalFormHandle<TParams>>;
   disabled: boolean;
   maxPerHandMojos: bigint | null;
+  currencyTicker?: string;
   defaultContribution: bigint;
   initialValues: GameProposalFormInitialValues<TParams> | null;
   onSubmit: () => void;

@@ -266,11 +266,8 @@ struct GameSetup {
 }
 
 fn setup_game(allocator: &mut AllocEncoder) -> GameSetup {
-    let factory = read_hex_puzzle(
-        allocator,
-        "games/spacepoker/clsp/factory.hex",
-    )
-    .expect("load factory");
+    let factory =
+        read_hex_puzzle(allocator, "games/spacepoker/clsp/factory.hex").expect("load factory");
     let factory_clvm = factory.to_clvm(allocator).unwrap();
     let parameters = (
         BET_SIZE,
@@ -758,11 +755,8 @@ fn test_spacepoker_setup_game() {
 }
 
 fn factory_succeeds(allocator: &mut AllocEncoder, args: NodePtr) -> bool {
-    let factory = read_hex_puzzle(
-        allocator,
-        "games/spacepoker/clsp/factory.hex",
-    )
-    .expect("load factory");
+    let factory =
+        read_hex_puzzle(allocator, "games/spacepoker/clsp/factory.hex").expect("load factory");
     let factory_clvm = factory.to_clvm(allocator).unwrap();
     run_program(
         allocator.allocator(),
@@ -803,7 +797,10 @@ fn test_spacepoker_factory_requires_canonical_parameters() {
         "bet_unit must be positive"
     );
 
-    let padded_bet_unit = allocator.allocator().new_atom(&[0, BET_UNIT as u8]).unwrap();
+    let padded_bet_unit = allocator
+        .allocator()
+        .new_atom(&[0, BET_UNIT as u8])
+        .unwrap();
     let stack = (BET_SIZE / BET_UNIT).to_clvm(&mut allocator).unwrap();
     let parameters = enlist(allocator.allocator(), &[stack, padded_bet_unit]).unwrap();
     let reserve = BET_SIZE.to_clvm(&mut allocator).unwrap();
@@ -845,33 +842,40 @@ fn test_spacepoker_factory_requires_canonical_parameters() {
 }
 
 #[test]
-fn test_spacepoker_factory_fixed_and_no_limit_reserve_results() {
+fn test_spacepoker_factory_caps_stacks_by_request_and_reserves() {
     let mut allocator = AllocEncoder::new();
-    let factory = read_hex_puzzle(
-        &mut allocator,
-        "games/spacepoker/clsp/factory.hex",
-    )
-    .expect("load factory");
+    let factory =
+        read_hex_puzzle(&mut allocator, "games/spacepoker/clsp/factory.hex").expect("load factory");
     let factory_clvm = factory.to_clvm(&mut allocator).unwrap();
 
-    let no_limit = (105i64, (95i64, (((0i64, (10i64, ())), ()))))
-        .to_clvm(&mut allocator)
-        .unwrap();
-    let result = run_clvm(&mut allocator, factory_clvm, no_limit);
-    let envelope = proper_list(allocator.allocator(), result, true).unwrap();
-    assert_eq!(int_from_node(&mut allocator, envelope[0]), 1);
-    let records = proper_list(allocator.allocator(), envelope[1], true).unwrap();
-    let member = proper_list(allocator.allocator(), records[0], true).unwrap();
-    assert_eq!(int_from_node(&mut allocator, member[0]), 90);
-    assert_eq!(int_from_node(&mut allocator, member[1]), 90);
-    let readable = proper_list(allocator.allocator(), member[10], true).unwrap();
-    assert_eq!(int_from_node(&mut allocator, readable[0]), 9);
-    assert_eq!(int_from_node(&mut allocator, readable[1]), 10);
+    for (proposer, accepter, requested, actual) in [
+        (105i64, 95i64, 0i64, 9i64),
+        (12_005, 20_000, 0, 1_000),
+        (12_005, 20_000, 1_000, 1_000),
+        (99, 200, 10, 9),
+        (99, 200, 5, 5),
+    ] {
+        let args = (proposer, (accepter, (((requested, (10i64, ())), ()))))
+            .to_clvm(&mut allocator)
+            .unwrap();
+        let result = run_clvm(&mut allocator, factory_clvm, args);
+        let envelope = proper_list(allocator.allocator(), result, true).unwrap();
+        assert_eq!(int_from_node(&mut allocator, envelope[0]), 1);
+        let records = proper_list(allocator.allocator(), envelope[1], true).unwrap();
+        let member = proper_list(allocator.allocator(), records[0], true).unwrap();
+        assert_eq!(int_from_node(&mut allocator, member[0]), actual * 10);
+        assert_eq!(int_from_node(&mut allocator, member[1]), actual * 10);
+        let readable = proper_list(allocator.allocator(), member[10], true).unwrap();
+        assert_eq!(int_from_node(&mut allocator, readable[0]), actual);
+        assert_eq!(int_from_node(&mut allocator, readable[1]), 10);
+    }
 
-    for (proposer, accepter, expected_proposer_short, expected_accepter_short) in
-        [(5i64, 20i64, 1i64, 0i64), (5, 7, 1, 1)]
-    {
-        let args = (proposer, (accepter, (((0i64, (10i64, ())), ()))))
+    for (proposer, accepter, requested, expected_proposer_short, expected_accepter_short) in [
+        (5i64, 20i64, 0i64, 1i64, 0i64),
+        (20, 5, 10, 0, 1),
+        (5, 7, 0, 1, 1),
+    ] {
+        let args = (proposer, (accepter, (((requested, (10i64, ())), ()))))
             .to_clvm(&mut allocator)
             .unwrap();
         let result = run_clvm(&mut allocator, factory_clvm, args);
@@ -887,14 +891,10 @@ fn test_spacepoker_factory_fixed_and_no_limit_reserve_results() {
         );
     }
 
-    let fixed = (99i64, (200i64, (((10i64, (10i64, ())), ()))))
+    let too_deep = (20_000i64, (20_000i64, (((1_001i64, (10i64, ())), ()))))
         .to_clvm(&mut allocator)
         .unwrap();
-    let result = run_clvm(&mut allocator, factory_clvm, fixed);
-    let shortage = proper_list(allocator.allocator(), result, true).unwrap();
-    assert_eq!(int_from_node(&mut allocator, shortage[0]), 0);
-    assert_eq!(int_from_node(&mut allocator, shortage[1]), 1);
-    assert_eq!(int_from_node(&mut allocator, shortage[2]), 0);
+    assert!(!factory_succeeds(&mut allocator, too_deep));
 }
 
 #[test]
@@ -1389,7 +1389,8 @@ fn test_spacepoker_deal_fixed_cards() {
     ];
 
     let mut a = AllocEncoder::new();
-    let program = read_hex_puzzle(&mut a, "clsp/test/test_space_deal.hex").expect("load space_deal");
+    let program =
+        read_hex_puzzle(&mut a, "clsp/test/test_space_deal.hex").expect("load space_deal");
     let program_clvm = program.to_clvm(&mut a).unwrap();
     for (alice_pre, bob_pre, expected) in cases {
         let alice_pre_node = a.allocator().new_atom(&alice_pre).unwrap();
@@ -1423,14 +1424,20 @@ fn test_spacepoker_deal_fixed_cards() {
             turn: turn[0],
             river: river[0],
         };
-        assert_eq!(actual, expected, "deal for {alice_pre:02x?} and {bob_pre:02x?}");
+        assert_eq!(
+            actual, expected,
+            "deal for {alice_pre:02x?} and {bob_pre:02x?}"
+        );
         assert_eq!(turn.len(), 1, "the turn is one card");
         assert_eq!(river.len(), 1, "the river is one card");
 
         let board = [flop, turn, river].concat();
         let (a1, a2, _) = expected.alice_hole;
         let (b1, b2, _) = expected.bob_hole;
-        assert_eq!(int_list(&mut a, alice_cards), [vec![a1, a2], board.clone()].concat());
+        assert_eq!(
+            int_list(&mut a, alice_cards),
+            [vec![a1, a2], board.clone()].concat()
+        );
         assert_eq!(int_list(&mut a, bob_cards), [vec![b1, b2], board].concat());
     }
 }
@@ -2203,8 +2210,8 @@ pub fn test_funs() -> Vec<(&'static str, &'static (dyn Fn() + Send + Sync))> {
             &test_spacepoker_factory_requires_canonical_parameters,
         ),
         (
-            "test_spacepoker_factory_fixed_and_no_limit_reserve_results",
-            &test_spacepoker_factory_fixed_and_no_limit_reserve_results,
+            "test_spacepoker_factory_caps_stacks_by_request_and_reserves",
+            &test_spacepoker_factory_caps_stacks_by_request_and_reserves,
         ),
         (
             "test_spacepoker_happy_path_alice_opens",

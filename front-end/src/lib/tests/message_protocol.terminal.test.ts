@@ -910,7 +910,7 @@ describe('transaction submission', () => {
     const rewritten = rewriteFeeRateRejection('Err.INVALID_FEE_TOO_CLOSE_TO_ZERO');
     expect(rewritten).toMatch(/fee rate/i);
     expect(rewritten).toContain('complete transaction');
-    expect(rewritten).toContain('500,000,000 mojos may not be enough');
+    expect(rewritten).toContain('0.0005 XCH may not be enough');
     expect(rewritten).toContain('A zero fee does not bypass this check');
     expect(rewritten).not.toMatch(/below 500,000,000|to at least/);
     // Original text is retained for diagnosis.

@@ -6,7 +6,7 @@ import {
   type CalpokerHandState,
 } from './serialize';
 import { CARD_DECK_IDS } from './decks';
-import { formatCalpokerMojos } from './formatting';
+import { formatXch } from 'chia-gaming-ui/lib/currency';
 
 export { reduceCalpokerFeatureState } from './serialize';
 
@@ -32,7 +32,7 @@ const registration: GamePackageRegistration<
     if (stake === null) {
       throw new Error('California Poker proposal parameters are invalid');
     }
-    return `Stake ${formatCalpokerMojos(stake)} each`;
+    return `Stake ${formatXch(stake)} each`;
   },
 };
 

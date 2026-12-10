@@ -1,9 +1,11 @@
 import { useRef } from 'react';
+import { getCurrencyLabels } from '../constants/currency';
 import type { RegisteredGameProposalFormHandle } from '../lib/gamePackage';
 import type { UseGameSessionResult } from '../hooks/useGameSession';
 import {
   describeReceivedProposal,
   gameDisplayName,
+  hasValidProposalParameters,
   packageFor,
   REGISTERED_GAMES,
 } from '../lib/gameRegistry';
@@ -73,6 +75,7 @@ export function ComposeProposalDialog({
           ref: formRef,
           disabled: session.composeProposalSent,
           maxPerHandMojos,
+          currencyTicker: getCurrencyLabels().xch,
           defaultContribution: session.perGameAmount,
           initialValues,
           onSubmit: submit,
@@ -107,23 +110,32 @@ export function ReviewProposalDialog({ session }: { session: UseGameSessionResul
   const review = session.incomingProposal;
   if (!review) return null;
   const accepting = review.lifecycle === 'peer-accept-queued';
+  const valid = hasValidProposalParameters(review.handProposal);
   return (
     <div className="mx-auto w-full max-w-xl rounded-md border border-canvas-line bg-canvas-bg p-4">
       <div className="flex flex-col gap-3 text-center">
         <p className="text-sm text-canvas-text-contrast">
-          {accepting ? 'Accepting this hand…' : 'Do you want to accept this hand?'}
+          {accepting
+            ? 'Accepting this hand…'
+            : valid
+              ? 'Do you want to accept this hand?'
+              : 'These terms are outside the limits for this game.'}
         </p>
         <p className="text-xs text-canvas-text">
           Game: {gameDisplayName(review.handProposal.gameType)}
         </p>
-        <p className="text-xs text-canvas-text">{describeReceivedProposal(review.handProposal)}</p>
+        {valid && (
+          <p className="text-xs text-canvas-text">
+            {describeReceivedProposal(review.handProposal)}
+          </p>
+        )}
         <p className="text-xs text-canvas-text">
           Timeout: {String(review.handProposal.gameTimeout)} blocks
         </p>
         <div className="flex flex-wrap items-center justify-center gap-3">
           <Button
             size="sm"
-            disabled={accepting}
+            disabled={accepting || !valid}
             onClick={() => session.acceptReviewedProposal(review.id)}
           >
             {accepting ? 'Accepting…' : 'Yes'}

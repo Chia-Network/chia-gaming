@@ -283,10 +283,11 @@ describe('terminal game controls', () => {
 
     const buttons = renderer!.root.findAllByType('button');
     const displayButtons = buttons.filter((button) =>
-      ['Rules?', 'XCH', 'mojos', 'units'].includes(button.children[0]),
+      ['Rules?', 'XCH', 'units'].includes(button.children[0]),
     );
     const protocolButtons = buttons.filter((button) => !displayButtons.includes(button));
-    expect(displayButtons).toHaveLength(4);
+    expect(displayButtons).toHaveLength(3);
+    expect(buttons.some((button) => button.children.includes('mojos'))).toBe(false);
     expect(displayButtons.every((button) => !button.props.disabled)).toBe(true);
     expect(protocolButtons).not.toHaveLength(0);
     expect(protocolButtons.every((button) => button.props.disabled)).toBe(true);
