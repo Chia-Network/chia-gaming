@@ -80,6 +80,7 @@ describe('submission pump fee outcomes', () => {
     );
     expect(spend).toHaveBeenCalledTimes(1);
     expect(reportFeeOutcome).toHaveBeenCalledWith({
+      submissionId: 'fee-outcome',
       applied: false,
       message: WARNING,
       broadcast: true,
@@ -109,6 +110,7 @@ describe('submission pump fee outcomes', () => {
     );
     expect(spend).not.toHaveBeenCalled();
     expect(reportFeeOutcome).toHaveBeenCalledWith({
+      submissionId: 'fee-outcome',
       applied: false,
       message: WARNING,
       broadcast: false,
@@ -119,7 +121,7 @@ describe('submission pump fee outcomes', () => {
     const { reportFeeOutcome } = await runPump(
       finalized({ disposition: 'attached', shouldBroadcast: true }),
     );
-    expect(reportFeeOutcome).toHaveBeenCalledWith({ applied: true });
+    expect(reportFeeOutcome).toHaveBeenCalledWith({ submissionId: 'fee-outcome', applied: true });
     expect(reportFeeOutcome).toHaveBeenCalledTimes(1);
   });
 });

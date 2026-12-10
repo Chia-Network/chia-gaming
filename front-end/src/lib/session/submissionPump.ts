@@ -39,7 +39,8 @@ interface PumpEntry {
 }
 
 export type FeeOutcome =
-  { applied: true } | { applied: false; message: string; broadcast: boolean };
+  | { submissionId: string; applied: true }
+  | { submissionId: string; applied: false; message: string; broadcast: boolean };
 
 export interface SubmissionPumpPorts {
   getCradle(): ChiaGame | undefined;
@@ -377,7 +378,7 @@ export class SubmissionPump {
         const finalized = result as FinalizedSubmission;
         finalizedDisposition = finalized.fee_source_disposition;
         if (submission.fee_request && finalized.fee_source_disposition === 'attached') {
-          this.ports.reportFeeOutcome({ applied: true });
+          this.ports.reportFeeOutcome({ submissionId: submission.id, applied: true });
         }
         if (feeOfferCreated && feeOwner) {
           if (finalized.fee_source_disposition === 'attached') {
@@ -465,7 +466,12 @@ export class SubmissionPump {
               // Only now has Rust closed this attempt, so a Try Again fee
               // upgrade can be queued; an earlier notice would be ignored.
               if (feeMiss !== null && !abandoned) {
-                this.ports.reportFeeOutcome({ applied: false, message: feeMiss, broadcast: true });
+                this.ports.reportFeeOutcome({
+                  submissionId: submission.id,
+                  applied: false,
+                  message: feeMiss,
+                  broadcast: true,
+                });
               }
             });
           },
@@ -482,7 +488,12 @@ export class SubmissionPump {
             this.ports.requestCommit();
             const feeMiss = feeMissMessage(submission, finalized);
             if (feeMiss !== null) {
-              this.ports.reportFeeOutcome({ applied: false, message: feeMiss, broadcast: false });
+              this.ports.reportFeeOutcome({
+                submissionId: submission.id,
+                applied: false,
+                message: feeMiss,
+                broadcast: false,
+              });
             }
           }
         });

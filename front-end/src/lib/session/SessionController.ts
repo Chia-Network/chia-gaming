@@ -78,6 +78,7 @@ import {
   type SessionTransportSave,
 } from './saveEnvelope';
 import { storageRepository } from './storageRepository';
+import { FeeRetryTracker } from './feeRetryTracker';
 import { SubmissionPump, type FeeOutcome } from './submissionPump';
 import { type SessionModel, type RegisteredGameType } from './types';
 import { cancelRetiredWalletReservations } from './walletReservationRetirement';
@@ -263,8 +264,7 @@ export class SessionController implements PollingGameSession, ReliableCommitCoor
     subscribe: (listener: (body: Uint8Array) => void) => () => void;
   } | null;
   private transactionPublishNerfed = false;
-  /** The player pressed Try Again on a fee that was not applied. */
-  private feeRetryRequested = false;
+  private readonly feeRetries = new FeeRetryTracker();
   private lastPeerMessageTime: number = Date.now();
   private keepaliveTimer: ReturnType<typeof setInterval> | null = null;
   readonly reliableTransport: ReliablePeerTransport;
@@ -783,19 +783,9 @@ export class SessionController implements PollingGameSession, ReliableCommitCoor
     });
   }
 
-  /**
-   * A fee-less first broadcast always offers Try Again. A failed fee upgrade
-   * (nothing broadcast) is reported only when the player asked for it, so
-   * automatic upgrades after a wallet reconnect stay quiet.
-   */
   private receiveFeeOutcome(outcome: FeeOutcome): void {
-    if (outcome.applied) {
-      this.feeRetryRequested = false;
-      return;
-    }
-    log(`[wasm] submitTransaction: ${outcome.message}`);
-    if (!outcome.broadcast && !this.feeRetryRequested) return;
-    this.feeRetryRequested = false;
+    if (!outcome.applied) log(`[wasm] submitTransaction: ${outcome.message}`);
+    if (!this.feeRetries.record(outcome) || outcome.applied) return;
     this.receiveEvent({
       type: 'error',
       error: rewritePastDeadlineRejection(rewriteFeeRateRejection(outcome.message)),
@@ -2971,7 +2961,7 @@ export class SessionController implements PollingGameSession, ReliableCommitCoor
       case 'controller-retry-fee':
         // Ask the wallet again for every active transaction still missing its
         // fee. A success replaces the fee-less broadcast in the mempool.
-        this.feeRetryRequested = true;
+        this.feeRetries.retryAll();
         this.requestFeeUpgrades();
         return;
       case 'controller-abandon-funding':
