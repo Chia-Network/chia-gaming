@@ -1,13 +1,7 @@
 import type { ReactNode } from 'react';
 
 import { Button } from 'chia-gaming-ui/components/button';
-import { AmountWarningNotice, useAmountConfirmation } from 'chia-gaming-ui/blocks/amount-input';
 import { useAmountUnit } from 'chia-gaming-ui/blocks/amount-unit';
-import {
-  HIGH_BUY_IN_BALANCE_PERCENT,
-  HIGH_BUY_IN_MOJOS,
-  highBuyInReason,
-} from 'chia-gaming-ui/lib/amount';
 
 import {
   DEFAULT_CHANNEL_TIMEOUT_BLOCKS,
@@ -72,7 +66,6 @@ export function SessionConsentDialog({
   theirAmount,
   channelTimeout,
   unrollTimeout,
-  balance,
   status,
   acceptDisabled,
   checkingFunds,
@@ -85,8 +78,6 @@ export function SessionConsentDialog({
   theirAmount: string;
   channelTimeout?: string;
   unrollTimeout?: string;
-  /** Wallet balance in mojos, when known. */
-  balance: bigint | undefined;
   /** Balance and top-up notices. */
   status: ReactNode;
   acceptDisabled: boolean;
@@ -94,17 +85,6 @@ export function SessionConsentDialog({
   onAccept: () => void;
   onDecline: () => void;
 }) {
-  const { format } = useAmountUnit();
-  const buyIn = parseBuyIn(myAmount);
-  const reason = buyIn === null ? null : highBuyInReason(buyIn, balance);
-  const confirmation = useAmountConfirmation(
-    buyIn,
-    reason === 'above-limit'
-      ? `Your buy-in is more than ${format(HIGH_BUY_IN_MOJOS)}.`
-      : reason === 'share-of-balance'
-        ? `Your buy-in is more than ${HIGH_BUY_IN_BALANCE_PERCENT}% of your wallet balance.`
-        : null,
-  );
   return (
     <div className="absolute inset-0 flex items-center justify-center bg-canvas-bg/80 backdrop-blur-sm z-50">
       <div className="bg-canvas-bg border border-canvas-border rounded-lg p-6 shadow-lg max-w-sm text-center">
@@ -119,15 +99,8 @@ export function SessionConsentDialog({
           />
         </p>
         {status}
-        {confirmation.warning && (
-          <div className="mb-4 text-left">
-            <AmountWarningNotice
-              warning={{ ...confirmation.warning, confirmLabel: 'Play for this buy-in' }}
-            />
-          </div>
-        )}
         <div className="flex gap-3 justify-center">
-          <Button onClick={onAccept} disabled={acceptDisabled || confirmation.unconfirmed}>
+          <Button onClick={onAccept} disabled={acceptDisabled}>
             {checkingFunds ? 'Checking funds…' : 'Accept'}
           </Button>
           <Button onClick={onDecline} variant="outline">

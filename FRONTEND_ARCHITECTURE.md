@@ -1775,8 +1775,7 @@ defined in `ChiaGaming.ts`. Shell receives setup/status data and sends intents:
   fee editors accept any nonnegative amount without promising admission. A
   fee above 0.01 XCH or 10% of the wallet balance needs an explicit
   confirmation before it is saved; the thresholds live in
-  `chia-gaming-ui/lib/amount` with the buy-in ones (above 1 XCH, or 50% of the
-  balance in the New Session dialog). Error
+  `chia-gaming-ui/lib/amount`. Buy-ins have no soft limit. Error
   messages distinguish the rate floor from the competitive threshold and do not
   recommend zero as a bypass. For ordinary WalletConnect submissions,
   `createFeeSpend` makes a persisted signed offer whose wallet spend asserts the

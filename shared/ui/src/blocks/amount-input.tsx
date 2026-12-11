@@ -20,8 +20,6 @@ export interface AmountWarning {
   message: ReactNode;
   confirmed: boolean;
   onConfirmedChange: (confirmed: boolean) => void;
-  /** Defaults to "Use this amount". */
-  confirmLabel?: string;
 }
 
 /**
@@ -49,7 +47,7 @@ export function useAmountConfirmation(
 }
 
 /** A soft-limit warning with its confirmation checkbox. */
-export function AmountWarningNotice({
+function AmountWarningNotice({
   warning,
   disabled,
 }: {
@@ -69,7 +67,7 @@ export function AmountWarningNotice({
           disabled={disabled}
           onCheckedChange={(checked) => warning.onConfirmedChange(checked === true)}
         />
-        {warning.confirmLabel ?? 'Use this amount'}
+        Use this amount
       </label>
     </div>
   );

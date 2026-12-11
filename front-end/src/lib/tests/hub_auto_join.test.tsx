@@ -3,12 +3,15 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 const mockJoinHub = jest.fn();
 const mockSetAlias = jest.fn();
+const mockSendChallenge = jest.fn();
 let mockSavedAlias: string | null = null;
+let mockPlayers: { id: string; alias: string; status: 'waiting' }[] = [];
+let mockPublicId: string | null = null;
 
 jest.mock('../../../../hub/hub-frontend/src/useHubSocket', () => ({
   useHubSocket: jest.fn(() => ({
-    players: [],
-    hubUpdateReceived: false,
+    players: mockPlayers,
+    hubUpdateReceived: mockPlayers.length > 0,
     pendingChallenge: null,
     challengeSent: false,
     isConnected: true,
@@ -19,12 +22,12 @@ jest.mock('../../../../hub/hub-frontend/src/useHubSocket', () => ({
     aliasLoaded: true,
     joinHub: mockJoinHub,
     setAlias: mockSetAlias,
-    sendChallenge: jest.fn(),
+    sendChallenge: mockSendChallenge,
     acceptChallenge: jest.fn(),
     declineChallenge: jest.fn(),
     cancelChallenge: jest.fn(),
     setHubAlias: jest.fn(),
-    publicId: null,
+    publicId: mockPublicId,
   })),
 }));
 
@@ -78,5 +81,41 @@ describe('hub automatic join', () => {
       renderer!.update(hubScreen());
     });
     expect(mockJoinHub).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends a large buy-in without asking for confirmation', () => {
+    mockSavedAlias = 'Alice';
+    mockPublicId = 'me';
+    mockPlayers = [
+      { id: 'me', alias: 'Alice', status: 'waiting' },
+      { id: 'bob', alias: 'Bob', status: 'waiting' },
+    ];
+    mockSendChallenge.mockClear();
+    try {
+      let renderer: ReactTestRenderer | undefined;
+      act(() => {
+        renderer = create(hubScreen());
+      });
+      const button = (label: string) =>
+        renderer!.root.findAll(
+          (node) => node.props.children === label && typeof node.props.onClick === 'function',
+        )[0]!;
+      act(() => button('Challenge').props.onClick());
+
+      const hundredXch = (100n * 1_000_000_000_000n).toString();
+      const buyIn = renderer!.root.find(
+        (node) => node.type === 'input' && node.props.inputMode !== undefined,
+      );
+      act(() => buyIn.props.onChange({ target: { value: hundredXch } }));
+
+      expect(renderer!.root.findAllByProps({ 'data-slot': 'amount-warning' })).toHaveLength(0);
+      const send = button('Send Challenge');
+      expect(send.props.disabled).toBe(false);
+      act(() => send.props.onClick());
+      expect(mockSendChallenge).toHaveBeenCalledWith('bob', hundredXch, hundredXch, '15', '15');
+    } finally {
+      mockPlayers = [];
+      mockPublicId = null;
+    }
   });
 });

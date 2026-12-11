@@ -691,7 +691,6 @@ const Shell = ({ application }: { application: ApplicationFrontend }) => {
   const statusBarBalances = selectStatusBarBalances(statusBarModel);
   const dashboardCoins = statusBarModel ? selectDashboardCoins(statusBarModel, coins) : coins;
   const consentProps = {
-    balance,
     status: (
       <>
         {balanceStatus}

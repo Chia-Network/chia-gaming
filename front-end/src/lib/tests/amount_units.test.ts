@@ -1,9 +1,7 @@
 import {
   amountText,
   formatAmount,
-  HIGH_BUY_IN_MOJOS,
   HIGH_FEE_MOJOS,
-  highBuyInReason,
   highFeeReason,
   MOJOS_PER_XCH,
   mojosToXch,
@@ -63,7 +61,7 @@ describe('amount units', () => {
   });
 });
 
-describe('high-amount thresholds', () => {
+describe('high-fee thresholds', () => {
   it('flags fees above 0.01 XCH', () => {
     expect(HIGH_FEE_MOJOS).toBe(MOJOS_PER_XCH / 100n);
     expect(highFeeReason(HIGH_FEE_MOJOS)).toBeNull();
@@ -78,15 +76,5 @@ describe('high-amount thresholds', () => {
     expect(highFeeReason(101n)).toBeNull();
     // A zero fee is never high, even with an empty wallet.
     expect(highFeeReason(0n, 0n)).toBeNull();
-  });
-
-  it('flags buy-ins above 1 XCH or half of a known balance', () => {
-    expect(HIGH_BUY_IN_MOJOS).toBe(MOJOS_PER_XCH);
-    expect(highBuyInReason(MOJOS_PER_XCH)).toBeNull();
-    expect(highBuyInReason(MOJOS_PER_XCH + 1n)).toBe('above-limit');
-    expect(highBuyInReason(500n, 1_000n)).toBeNull();
-    expect(highBuyInReason(501n, 1_000n)).toBe('share-of-balance');
-    // The absolute limit is reported first.
-    expect(highBuyInReason(2n * MOJOS_PER_XCH, MOJOS_PER_XCH)).toBe('above-limit');
   });
 });

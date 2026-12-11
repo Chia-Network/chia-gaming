@@ -69,42 +69,26 @@ export function formatAmount(
   return `${sign}${frac ? `${grouped}.${frac}` : grouped} ${labels.xch}`;
 }
 
-// ── High-amount warnings ─────────────────────────────────────────────
-// Soft limits: an amount above one of these still works, but the player has
-// to confirm it first. Hard limits such as an available reserve stay with the
-// caller (`AmountInput`'s `maxMojos`).
+// ── High-fee warning ─────────────────────────────────────────────────
+// A soft limit: a fee above it still works, but the player has to confirm it
+// first, because a fee is paid on every transaction whether or not the game is
+// played. Buy-ins have no soft limit; high-stakes play is fine. Hard limits
+// such as an available reserve stay with the caller (`AmountInput`'s
+// `maxMojos`).
 
 /** A transaction fee above this asks for confirmation: 0.01 XCH. */
 export const HIGH_FEE_MOJOS = 10_000_000_000n;
 /** A fee above this percentage of the wallet balance asks for confirmation. */
 export const HIGH_FEE_BALANCE_PERCENT = 10n;
-/** A buy-in above this asks for confirmation: 1 XCH. */
-export const HIGH_BUY_IN_MOJOS = MOJOS_PER_XCH;
-/** A buy-in above this percentage of the wallet balance asks for confirmation. */
-export const HIGH_BUY_IN_BALANCE_PERCENT = 50n;
 
-/** Why an amount needs confirmation, or null if it does not. */
-export type HighAmountReason = 'above-limit' | 'share-of-balance' | null;
+/** Why a fee needs confirmation, or null if it does not. */
+export type HighFeeReason = 'above-limit' | 'share-of-balance' | null;
 
-function highAmountReason(
-  mojos: bigint,
-  limit: bigint,
-  balancePercent: bigint,
-  balance: bigint | undefined,
-): HighAmountReason {
-  if (mojos > limit) return 'above-limit';
-  if (balance !== undefined && mojos > 0n && mojos * 100n > balance * balancePercent) {
+/** `balance` is the wallet balance in mojos, when known. */
+export function highFeeReason(fee: bigint, balance?: bigint): HighFeeReason {
+  if (fee > HIGH_FEE_MOJOS) return 'above-limit';
+  if (balance !== undefined && fee > 0n && fee * 100n > balance * HIGH_FEE_BALANCE_PERCENT) {
     return 'share-of-balance';
   }
   return null;
-}
-
-/** `balance` is the wallet balance in mojos, when known. */
-export function highFeeReason(fee: bigint, balance?: bigint): HighAmountReason {
-  return highAmountReason(fee, HIGH_FEE_MOJOS, HIGH_FEE_BALANCE_PERCENT, balance);
-}
-
-/** `balance` is the wallet balance in mojos, when known. */
-export function highBuyInReason(buyIn: bigint, balance?: bigint): HighAmountReason {
-  return highAmountReason(buyIn, HIGH_BUY_IN_MOJOS, HIGH_BUY_IN_BALANCE_PERCENT, balance);
 }

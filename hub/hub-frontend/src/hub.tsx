@@ -2,9 +2,8 @@ import { useState, useEffect, useRef } from 'react';
 import { useHubSocket, ChallengeReceived } from './useHubSocket';
 import { Edit, Cross, User, Crown, Swords } from 'lucide-react';
 import timeoutBounds from 'chia-gaming-protocol-constants';
-import { AmountInput, useAmountConfirmation } from 'chia-gaming-ui/blocks/amount-input';
+import { AmountInput } from 'chia-gaming-ui/blocks/amount-input';
 import { useAmountUnit } from 'chia-gaming-ui/blocks/amount-unit';
-import { HIGH_BUY_IN_MOJOS, highBuyInReason } from 'chia-gaming-ui/lib/amount';
 import { Button } from './button';
 import { aliasError } from './alias';
 
@@ -178,16 +177,8 @@ const HubScreen = ({ sessionId }: { sessionId: string }) => {
     isTimeoutInRange(challengeChannelTimeout) && isTimeoutInRange(challengeUnrollTimeout);
   const myBuyIn = asymmetricAmounts ? challengerAmount : challengeAmount;
   const theirBuyIn = asymmetricAmounts ? targetAmount : challengeAmount;
-  const amountUnit = useAmountUnit();
-  const buyInConfirmation = useAmountConfirmation(
-    myBuyIn,
-    highBuyInReason(myBuyIn) === null
-      ? null
-      : `This buy-in is more than ${amountUnit.format(HIGH_BUY_IN_MOJOS)}. Check the amount and unit.`,
-  );
   const amountsValid = invalidAmounts.size === 0;
-  const canSendChallenge =
-    timeoutsValid && amountsValid && !buyInConfirmation.unconfirmed && !challengeSent;
+  const canSendChallenge = timeoutsValid && amountsValid && !challengeSent;
 
   function submitChallenge() {
     if (!challengeTarget || !canSendChallenge) return;
@@ -360,7 +351,6 @@ const HubScreen = ({ sessionId }: { sessionId: string }) => {
                   valueMojos={challengerAmount}
                   onChange={setChallengerAmount}
                   onDraftChange={trackAmountDraft('mine')}
-                  warning={buyInConfirmation.warning}
                   onEnter={submitChallenge}
                 />
                 <AmountInput
@@ -379,7 +369,6 @@ const HubScreen = ({ sessionId }: { sessionId: string }) => {
                 valueMojos={challengeAmount}
                 onChange={setChallengeAmount}
                 onDraftChange={trackAmountDraft('each')}
-                warning={buyInConfirmation.warning}
                 onEnter={submitChallenge}
               />
             )}
