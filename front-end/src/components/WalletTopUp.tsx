@@ -6,7 +6,7 @@ import { desktopCloudWalletBridge } from '../lib/wallet/cloudWalletOAuth';
 import { useCopyToClipboard } from '../hooks/useCopyToClipboard';
 import { WalletTopUpOptions } from '../types/ChiaGaming';
 import { Button } from 'chia-gaming-ui/components/button';
-import { useAmountUnit } from 'chia-gaming-ui/blocks/amount-unit';
+import { Amount } from 'chia-gaming-ui/blocks/amount-unit';
 
 const BUY_ORDER_MESSAGE_TYPE = 'chia-cloud-wallet/buy-order';
 
@@ -64,7 +64,6 @@ export type WalletTopUpProps = {
 export function WalletTopUp(props: WalletTopUpProps) {
   const { options, shortfall } = props;
   const currency = getCurrencyLabels();
-  const { format: formatAmount } = useAmountUnit();
   const [showDeposit, setShowDeposit] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState('');
   const { state: copyState, copy } = useCopyToClipboard();
@@ -152,7 +151,7 @@ export function WalletTopUp(props: WalletTopUpProps) {
   if (!buyUrl && !depositAddress) {
     return shortfall > 0n ? (
       <p className="text-sm text-alert-text">
-        Add {formatAmount(shortfall)} to your wallet to play.
+        Add <Amount mojos={shortfall} /> to your wallet to play.
       </p>
     ) : null;
   }
@@ -161,7 +160,11 @@ export function WalletTopUp(props: WalletTopUpProps) {
     <div className="flex flex-col items-center gap-3 w-full">
       {shortfall > 0n && (
         <p className="text-sm text-canvas-text-contrast">
-          You need <strong>{formatAmount(shortfall)}</strong> more to play.
+          You need{' '}
+          <strong>
+            <Amount mojos={shortfall} />
+          </strong>{' '}
+          more to play.
         </p>
       )}
       <div className="flex gap-2 justify-center">

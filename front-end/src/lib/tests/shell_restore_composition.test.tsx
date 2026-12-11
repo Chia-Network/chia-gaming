@@ -1199,15 +1199,19 @@ describe('Shell production restore composition', () => {
     expect(setFeeButton().props.disabled).toBe(false);
     await act(async () => setFeeButton().props.onClick());
     expect(storageRepository.query('defaultFee')).toBe(20_000_000_000n);
-    // The fee field's unit switch is the app-wide saved preference.
+    // Every unit label, read-only or in a field, switches the app-wide
+    // saved preference.
     expect(storageRepository.query('amountUnit')).toBe('mojo');
-    act(() =>
-      renderer!.root
-        .find((node) => node.type === 'button' && node.props['aria-label'] === 'Enter in XCH')
-        .props.onClick(),
-    );
+    const unitToggles = () =>
+      renderer!.root.findAll(
+        (node) => node.type === 'button' && node.props['data-slot'] === 'unit-toggle',
+      );
+    // The wallet balance and the fee field.
+    expect(unitToggles()).toHaveLength(2);
+    act(() => unitToggles()[0].props.onClick());
     expect(storageRepository.query('amountUnit')).toBe('xch');
     expect(feeInput().props.value).toBe('0.02');
+    expect(unitToggles().every((toggle) => toggle.props['aria-pressed'] === true)).toBe(true);
     expect(renderer!.root.findAllByProps({ children: 'Reconnect' })).toHaveLength(0);
     act(() => connectionChanged(true, false));
     expect(walletTab()).toBeDefined();

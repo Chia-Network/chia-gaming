@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { Button } from 'chia-gaming-ui/components/button';
 import { AmountInput, useAmountConfirmation } from 'chia-gaming-ui/blocks/amount-input';
-import { useAmountUnit } from 'chia-gaming-ui/blocks/amount-unit';
+import { Amount } from 'chia-gaming-ui/blocks/amount-unit';
 import { HIGH_FEE_BALANCE_PERCENT, HIGH_FEE_MOJOS, highFeeReason } from 'chia-gaming-ui/lib/amount';
 
 /**
@@ -20,7 +20,6 @@ export function FeeSetting({
   balance: bigint | undefined;
   onSet: (fee: bigint) => void;
 }) {
-  const { format } = useAmountUnit();
   const [value, setValue] = useState(fee);
   const [draft, setDraft] = useState<bigint | null>(fee);
   // Remounting the field discards its text, valid or not.
@@ -34,11 +33,13 @@ export function FeeSetting({
   const reason = changed ? highFeeReason(draft, balance) : null;
   const confirmation = useAmountConfirmation(
     draft,
-    reason === 'above-limit'
-      ? `This fee is more than ${format(HIGH_FEE_MOJOS)}. It is paid on every transaction.`
-      : reason === 'share-of-balance'
-        ? `This fee is more than ${HIGH_FEE_BALANCE_PERCENT}% of your wallet balance. It is paid on every transaction.`
-        : null,
+    reason === 'above-limit' ? (
+      <>
+        This fee is more than <Amount mojos={HIGH_FEE_MOJOS} />. It is paid on every transaction.
+      </>
+    ) : reason === 'share-of-balance' ? (
+      `This fee is more than ${HIGH_FEE_BALANCE_PERCENT}% of your wallet balance. It is paid on every transaction.`
+    ) : null,
   );
   const canSet = changed && !confirmation.unconfirmed;
   const set = () => {

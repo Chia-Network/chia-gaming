@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 
 import { AmountUnitProvider } from 'chia-gaming-ui/blocks/amount-unit';
 
@@ -26,8 +26,10 @@ describe('New Session dialog', () => {
         </AmountUnitProvider>,
       );
     });
-    const text = JSON.stringify(renderer!.toJSON());
-    expect(text).toContain('100 XCH');
+    const amount = renderer!.root.findByProps({ 'data-slot': 'amount' });
+    const textOf = (node: ReactTestInstance | string): string =>
+      typeof node === 'string' ? node : node.children.map(textOf).join(' ');
+    expect(textOf(amount)).toBe('100 XCH');
     expect(renderer!.root.findAllByProps({ 'data-slot': 'amount-warning' })).toHaveLength(0);
     expect(renderer!.root.findAllByProps({ 'data-slot': 'checkbox' })).toHaveLength(0);
 

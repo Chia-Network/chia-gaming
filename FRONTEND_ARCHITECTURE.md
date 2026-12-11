@@ -2217,10 +2217,11 @@ such as `AmountInput`). They do not share currency formatting, settlement copy,
 or keyboard shortcuts. Mojo values are absolute; each package formats its own
 amounts. The one shared context is the mojo/XCH unit preference:
 `AmountUnitProvider` (`chia-gaming-ui/blocks/amount-unit`) wraps Shell, so every
-`AmountInput` in the player app and its games, and any display that reads
-`useAmountUnit()`, follows the saved `amountUnit` preference and the network's
-unit labels. Switching the unit in any field saves it and converts every other
-field. Games choose whether their own read-only text uses it. The hub is a
+`AmountInput` and `Amount` display in the player app and its games follows the
+saved `amountUnit` preference and the network's unit labels. Each shows its unit
+as the same `UnitToggle` chip; clicking any of them saves the other unit, and
+every display and field follows (fields convert their typed text). Games choose
+whether their own read-only text uses it. The hub is a
 separate app and keeps its own unit preference in its origin's `localStorage`,
 with the same default (mojos). The player
 app separately owns network-aware formatting and terminal notification policy.

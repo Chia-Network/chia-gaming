@@ -46,8 +46,8 @@ import { NativeSelect, NativeSelectOption } from 'chia-gaming-ui/components/nati
 import { Textarea } from 'chia-gaming-ui/components/textarea';
 import { Tabs, TabsList, TabsTrigger } from 'chia-gaming-ui/components/tabs';
 import { ToggleGroup, ToggleGroupItem } from 'chia-gaming-ui/components/toggle-group';
-import { AmountUnitProvider } from 'chia-gaming-ui/blocks/amount-unit';
-import { formatAmount, type AmountUnit, type AmountUnitLabels } from 'chia-gaming-ui/lib/amount';
+import { Amount, AmountUnitProvider } from 'chia-gaming-ui/blocks/amount-unit';
+import type { AmountUnit, AmountUnitLabels } from 'chia-gaming-ui/lib/amount';
 import { FeeSetting } from './FeeSetting';
 import { SessionConsentDialog } from './SessionConsentDialog';
 
@@ -1004,7 +1004,7 @@ const Shell = ({ application }: { application: ApplicationFrontend }) => {
                 {balanceStatus}
                 {balance !== undefined && (
                   <p className="text-2xl font-bold text-canvas-text-contrast">
-                    {formatAmount(balance, amountUnit, amountUnitLabels)}
+                    <Amount mojos={balance} />
                   </p>
                 )}
                 {topUpOptions && <WalletTopUp options={topUpOptions} shortfall={0n} />}

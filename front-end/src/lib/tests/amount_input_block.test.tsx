@@ -6,17 +6,19 @@ import {
   useAmountConfirmation,
   type AmountInputProps,
 } from 'chia-gaming-ui/blocks/amount-input';
-import { AmountUnitProvider } from 'chia-gaming-ui/blocks/amount-unit';
-import type { AmountUnit } from 'chia-gaming-ui/lib/amount';
+import { Amount, AmountUnitProvider } from 'chia-gaming-ui/blocks/amount-unit';
+import type { AmountUnit, AmountUnitLabels } from 'chia-gaming-ui/lib/amount';
 
 /** The app side: one saved unit for every field below it. */
 function UnitHost({
   initialUnit = 'mojo',
   onUnitChange,
+  labels,
   children,
 }: {
   initialUnit?: AmountUnit;
   onUnitChange?: (unit: AmountUnit) => void;
+  labels?: AmountUnitLabels;
   children: React.ReactNode;
 }) {
   const [unit, setUnit] = useState(initialUnit);
@@ -27,6 +29,7 @@ function UnitHost({
         onUnitChange?.(next);
         setUnit(next);
       }}
+      labels={labels}
     >
       {children}
     </AmountUnitProvider>
@@ -83,8 +86,7 @@ function fieldApi(renderer: ReactTestRenderer, name = 'Stake') {
     text: () => JSON.stringify(renderer.toJSON()),
     blocked: () => within((n) => n.type === 'span').props['data-blocked'] as boolean,
     hasWarning: () => root().findAll((n) => n.props['data-slot'] === 'amount-warning').length > 0,
-    unitButton: () =>
-      within((n) => n.type === 'button' && n.props['aria-label']?.startsWith('Enter in')),
+    unitButton: () => within((n) => n.type === 'button' && n.props['data-slot'] === 'unit-toggle'),
     useMax: () =>
       within(
         (n) =>
@@ -249,6 +251,80 @@ describe('shared AmountInput block', () => {
     field.type('300');
     expect(field.text()).toContain('Exceeds available reserve.');
     expect(field.hasWarning()).toBe(false);
+  });
+
+  it('names the unit toggle the same way in fields and read-only amounts', () => {
+    const renderer = render(
+      <UnitHost>
+        <Field name="Stake" initial={10n} />
+        <Amount mojos={5n} />
+      </UnitHost>,
+    );
+    const toggles = renderer.root.findAll(
+      (n) => n.type === 'button' && n.props['data-slot'] === 'unit-toggle',
+    );
+    expect(toggles).toHaveLength(2);
+    for (const toggle of toggles) {
+      // A native button: Enter and Space activate it, and it takes focus.
+      expect(toggle.props.type).toBe('button');
+      expect(toggle.props['aria-label']).toBe('Show amounts in XCH');
+      expect(toggle.props['aria-pressed']).toBe(false);
+      expect(toggle.children.join('')).toBe('mojos');
+    }
+  });
+
+  it("switches every amount and field when a read-only amount's unit is clicked", () => {
+    const saved: AmountUnit[] = [];
+    const renderer = render(
+      <UnitHost onUnitChange={(unit) => saved.push(unit)} labels={{ mojo: 'TMojos', xch: 'TXCH' }}>
+        <Field name="Fee" initial={500_000_000n} />
+        <div data-balance>
+          <Amount mojos={1_500n * 1_000_000_000_000n} />
+        </div>
+      </UnitHost>,
+    );
+    const fee = fieldApi(renderer, 'Fee');
+    const balance = () => renderer.root.find((n) => n.props['data-balance'] === true);
+    const balanceToggle = () =>
+      balance().find((n) => n.type === 'button' && n.props['data-slot'] === 'unit-toggle');
+    const balanceText = () =>
+      balance()
+        .findAll(
+          (n) => typeof n.type === 'string' && n.children.every((c) => typeof c === 'string'),
+        )
+        .map((n) => n.children.join(''))
+        .join(' ');
+    expect(balanceText()).toBe('1,500,000,000,000,000 TMojos');
+
+    fee.type('600000000');
+    act(() => {
+      balanceToggle().props.onClick();
+    });
+    expect(saved).toEqual(['xch']);
+    expect(balanceText()).toBe('1,500 TXCH');
+    expect(balanceToggle().props['aria-pressed']).toBe(true);
+    // The typed draft converts, keeping the amount.
+    expect(fee.input().props.value).toBe('0.0006');
+    expect(fee.value()).toBe('600000000');
+    expect(fee.unitButton().children.join('')).toBe('TXCH');
+
+    act(() => {
+      balanceToggle().props.onClick();
+    });
+    expect(saved).toEqual(['xch', 'mojo']);
+    expect(balanceText()).toBe('1,500,000,000,000,000 TMojos');
+    expect(fee.input().props.value).toBe('600000000');
+  });
+
+  it('keeps the unit toggle disabled with its field', () => {
+    const renderer = render(
+      <UnitHost>
+        <div data-field="Stake">
+          <AmountInput label="Stake" valueMojos={1n} onChange={() => {}} disabled />
+        </div>
+      </UnitHost>,
+    );
+    expect(fieldApi(renderer).unitButton().props.disabled).toBe(true);
   });
 
   it('requires an AmountUnitProvider', () => {

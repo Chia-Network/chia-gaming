@@ -55,18 +55,14 @@ export function parseAmount(raw: string, unit: AmountUnit): bigint | null {
   return BigInt((whole || '0') + frac.padEnd(XCH_DECIMALS, '0'));
 }
 
-/** Exact read-only display, e.g. "1,000 mojos" or "0.0005 XCH". */
-export function formatAmount(
-  mojos: bigint,
-  unit: AmountUnit,
-  labels: AmountUnitLabels = DEFAULT_AMOUNT_UNIT_LABELS,
-): string {
+/** Exact read-only number in `unit`, grouped, e.g. "1,000" or "0.0005". */
+export function formatAmountNumber(mojos: bigint, unit: AmountUnit): string {
   const sign = mojos < 0n ? '-' : '';
   const magnitude = mojos < 0n ? -mojos : mojos;
-  if (unit === 'mojo') return `${sign}${magnitude.toLocaleString('en-US')} ${labels.mojo}`;
+  if (unit === 'mojo') return `${sign}${magnitude.toLocaleString('en-US')}`;
   const [whole, frac] = mojosToXch(magnitude).split('.');
   const grouped = BigInt(whole).toLocaleString('en-US');
-  return `${sign}${frac ? `${grouped}.${frac}` : grouped} ${labels.xch}`;
+  return `${sign}${frac ? `${grouped}.${frac}` : grouped}`;
 }
 
 // ── High-fee warning ─────────────────────────────────────────────────

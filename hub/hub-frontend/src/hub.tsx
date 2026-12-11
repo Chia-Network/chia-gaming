@@ -3,7 +3,7 @@ import { useHubSocket, ChallengeReceived } from './useHubSocket';
 import { Edit, Cross, User, Crown, Swords } from 'lucide-react';
 import timeoutBounds from 'chia-gaming-protocol-constants';
 import { AmountInput } from 'chia-gaming-ui/blocks/amount-input';
-import { useAmountUnit } from 'chia-gaming-ui/blocks/amount-unit';
+import { Amount } from 'chia-gaming-ui/blocks/amount-unit';
 import { Button } from './button';
 import { aliasError } from './alias';
 
@@ -552,8 +552,6 @@ function IncomingChallengeDialog({
 }) {
   const symmetric = challenge.challenger_amount === challenge.target_amount;
   // The caller shows this dialog only for valid positive integer amounts.
-  const { format } = useAmountUnit();
-  const formatAmount = (mojos: string) => format(BigInt(mojos));
   return (
     <div className="mb-4 p-4 rounded-lg bg-canvas-base border border-canvas-border">
       <p className="text-canvas-text-contrast font-medium mb-2">
@@ -561,12 +559,14 @@ function IncomingChallengeDialog({
       </p>
       <p className="text-sm text-canvas-text mb-3">
         {symmetric ? (
-          <>Buy-in: {formatAmount(challenge.challenger_amount)} each</>
+          <>
+            Buy-in: <Amount mojos={BigInt(challenge.challenger_amount)} /> each
+          </>
         ) : (
           <>
-            Their buy-in: {formatAmount(challenge.challenger_amount)}
+            Their buy-in: <Amount mojos={BigInt(challenge.challenger_amount)} />
             <br />
-            Your buy-in: {formatAmount(challenge.target_amount)}
+            Your buy-in: <Amount mojos={BigInt(challenge.target_amount)} />
           </>
         )}
         {challenge.channel_timeout && (

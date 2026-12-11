@@ -196,7 +196,7 @@ export function krunkBoardNotice(
   return krunkTerminalNotice(state, opponentLabel, perPlayerStake);
 }
 
-/** Win banner copy: mojo below 1e6, chia at/above (same crossover as formatAmount). */
+/** Win banner copy: mojo below 1e6, chia at/above. */
 export function krunkWinMessage(moverShare: bigint): string {
   return krunkWinnerMessage('You', moverShare);
 }

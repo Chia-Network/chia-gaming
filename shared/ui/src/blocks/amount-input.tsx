@@ -5,12 +5,11 @@ import { Field, FieldDescription, FieldError, FieldLabel } from 'chia-gaming-ui/
 import {
   InputGroup,
   InputGroupAddon,
-  InputGroupButton,
   InputGroupInput,
 } from 'chia-gaming-ui/components/input-group';
 import { amountText, parseAmount, type AmountUnit } from 'chia-gaming-ui/lib/amount';
 
-import { useAmountUnit } from './amount-unit';
+import { UnitToggle, useAmountUnit } from './amount-unit';
 
 /**
  * A soft limit the amount is over. The field stays valid, but the caller
@@ -119,7 +118,7 @@ export function AmountInput({
   onEscape,
 }: AmountInputProps) {
   const id = useId();
-  const { unit, setUnit, labels } = useAmountUnit();
+  const { unit, labels } = useAmountUnit();
   // The text and the unit it was typed in. When the shared unit changes, the
   // text is converted on the next render.
   const [draft, setDraft] = useState(() => ({ raw: amountText(valueMojos, unit), unit }));
@@ -166,7 +165,6 @@ export function AmountInput({
   const parsed = parseAmount(raw, unit);
   const valid = isValidAmount(parsed);
   const exceeds = valid && maxMojos != null && parsed > maxMojos;
-  const otherUnit: AmountUnit = unit === 'mojo' ? 'xch' : 'mojo';
   const invalid = !valid || exceeds || !!error;
   const unitLabel = (u: AmountUnit) => (u === 'xch' ? labels.xch : labels.mojo);
 
@@ -193,17 +191,9 @@ export function AmountInput({
           }}
         />
         <InputGroupAddon align="inline-end">
-          <InputGroupButton
-            disabled={disabled}
-            aria-label={`Enter in ${unitLabel(otherUnit)}`}
-            title={`Enter in ${unitLabel(otherUnit)}`}
-            onClick={() => {
-              showText(convertedText(otherUnit), otherUnit);
-              setUnit(otherUnit);
-            }}
-          >
-            {unitLabel(unit)}
-          </InputGroupButton>
+          {/* Switching the shared unit converts this field's text, like any
+              other field's, through the unit-change effect above. */}
+          <UnitToggle disabled={disabled} />
         </InputGroupAddon>
       </InputGroup>
       {description ? <FieldDescription>{description}</FieldDescription> : null}

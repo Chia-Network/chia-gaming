@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 import { Button } from 'chia-gaming-ui/components/button';
-import { useAmountUnit } from 'chia-gaming-ui/blocks/amount-unit';
+import { Amount } from 'chia-gaming-ui/blocks/amount-unit';
 
 import {
   DEFAULT_CHANNEL_TIMEOUT_BLOCKS,
@@ -27,10 +27,9 @@ function SessionBuyIn({
   channelTimeout?: string;
   unrollTimeout?: string;
 }) {
-  const { format } = useAmountUnit();
   const show = (raw: string) => {
     const mojos = parseBuyIn(raw);
-    return mojos === null ? raw : format(mojos);
+    return mojos === null ? raw : <Amount mojos={mojos} />;
   };
   const effectiveChannelTimeout =
     parseOptionalBigInt(channelTimeout) ?? DEFAULT_CHANNEL_TIMEOUT_BLOCKS;

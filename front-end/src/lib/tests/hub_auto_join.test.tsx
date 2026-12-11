@@ -32,6 +32,10 @@ jest.mock('../../../../hub/hub-frontend/src/useHubSocket', () => ({
 }));
 
 import { AmountUnitProvider } from 'chia-gaming-ui/blocks/amount-unit';
+import {
+  AMOUNT_UNIT_STORAGE_KEY,
+  useSavedAmountUnit,
+} from '../../../../hub/hub-frontend/src/amountUnit';
 import HubScreen from '../../../../hub/hub-frontend/src/hub';
 import { useHubSocket } from '../../../../hub/hub-frontend/src/useHubSocket';
 
@@ -113,6 +117,65 @@ describe('hub automatic join', () => {
       expect(send.props.disabled).toBe(false);
       act(() => send.props.onClick());
       expect(mockSendChallenge).toHaveBeenCalledWith('bob', hundredXch, hundredXch, '15', '15');
+    } finally {
+      mockPlayers = [];
+      mockPublicId = null;
+    }
+  });
+
+  it("switches the hub's own saved unit from the buy-in field", () => {
+    const saved = new Map<string, string>();
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      value: {
+        location: { origin: 'https://hub.example' },
+        localStorage: {
+          getItem: (key: string) => saved.get(key) ?? null,
+          setItem: (key: string, value: string) => saved.set(key, value),
+        },
+      },
+    });
+    mockSavedAlias = 'Alice';
+    mockPublicId = 'me';
+    mockPlayers = [
+      { id: 'me', alias: 'Alice', status: 'waiting' },
+      { id: 'bob', alias: 'Bob', status: 'waiting' },
+    ];
+    // As the hub app composes it: its own saved unit above HubScreen.
+    function HubWithSavedUnit() {
+      const [unit, setUnit] = useSavedAmountUnit();
+      return (
+        <AmountUnitProvider unit={unit} onUnitChange={setUnit}>
+          <HubScreen sessionId={'ab'.repeat(16)} />
+        </AmountUnitProvider>
+      );
+    }
+    try {
+      let renderer: ReactTestRenderer | undefined;
+      act(() => {
+        renderer = create(<HubWithSavedUnit />);
+      });
+      act(() =>
+        renderer!.root
+          .findAll(
+            (node) =>
+              node.props.children === 'Challenge' && typeof node.props.onClick === 'function',
+          )[0]!
+          .props.onClick(),
+      );
+      const toggle = () =>
+        renderer!.root.find(
+          (node) => node.type === 'button' && node.props['data-slot'] === 'unit-toggle',
+        );
+      const buyIn = () =>
+        renderer!.root.find((node) => node.type === 'input' && node.props.inputMode !== undefined);
+      expect(toggle().props['aria-pressed']).toBe(false);
+      expect(buyIn().props.value).toBe('100');
+
+      act(() => toggle().props.onClick());
+      expect(saved.get(AMOUNT_UNIT_STORAGE_KEY)).toBe('xch');
+      expect(toggle().props['aria-pressed']).toBe(true);
+      expect(buyIn().props.value).toBe('0.0000000001');
     } finally {
       mockPlayers = [];
       mockPublicId = null;

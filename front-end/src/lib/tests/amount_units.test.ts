@@ -1,6 +1,6 @@
 import {
   amountText,
-  formatAmount,
+  formatAmountNumber,
   HIGH_FEE_MOJOS,
   highFeeReason,
   MOJOS_PER_XCH,
@@ -51,13 +51,11 @@ describe('amount units', () => {
     expect(parseAmount('1.2.3', 'xch')).toBeNull();
   });
 
-  it('formats read-only amounts in the chosen unit with network labels', () => {
-    expect(formatAmount(1_234_567n, 'mojo')).toBe('1,234,567 mojos');
-    expect(formatAmount(1_234_567n, 'xch')).toBe('0.000001234567 XCH');
-    expect(formatAmount(1_500n * MOJOS_PER_XCH, 'xch')).toBe('1,500 XCH');
-    expect(formatAmount(-500_000_000n, 'xch')).toBe('-0.0005 XCH');
-    expect(formatAmount(1_000n, 'mojo', { mojo: 'TMojos', xch: 'TXCH' })).toBe('1,000 TMojos');
-    expect(formatAmount(MOJOS_PER_XCH, 'xch', { mojo: 'TMojos', xch: 'TXCH' })).toBe('1 TXCH');
+  it('formats read-only amounts in the chosen unit with grouping', () => {
+    expect(formatAmountNumber(1_234_567n, 'mojo')).toBe('1,234,567');
+    expect(formatAmountNumber(1_234_567n, 'xch')).toBe('0.000001234567');
+    expect(formatAmountNumber(1_500n * MOJOS_PER_XCH, 'xch')).toBe('1,500');
+    expect(formatAmountNumber(-500_000_000n, 'xch')).toBe('-0.0005');
   });
 });
 
