@@ -21,6 +21,11 @@ import {
   type StatusBarBalanceSegment,
 } from '../lib/session/model';
 import { parseOptionalBigInt } from '../lib/session/peerSessionParams';
+import {
+  hubBannerStatus,
+  installHubFrameConnection,
+  type HubFrameState,
+} from '../services/hubFrameConnection';
 import { installHubIframeAuthentication } from '../services/hubIframeAuthentication';
 import { CoinOfInterestEntry, HubLiveness, WalletIdentity } from '../types/ChiaGaming';
 import { formatMojos } from '../util';
@@ -584,6 +589,34 @@ const Shell = ({ application }: { application: ApplicationFrontend }) => {
     if (iframe === null) return;
     return installHubIframeAuthentication({ iframe, iframeUrl, sessionId });
   }, [hubOrigin, iframeUrl, sessionId]);
+  // The hub frame has its own socket. It reports that socket's state here so
+  // one banner covers both connections, and it reconnects when told to.
+  const [hubFrame, setHubFrame] = useState<{ url: string; state: HubFrameState } | null>(null);
+  const hubFrameLink = useRef<{ reconnectNow(): void } | null>(null);
+  useEffect(() => {
+    if (hubOrigin === null || iframeUrl === 'about:blank') return;
+    const iframe = document.getElementById('hub-iframe') as HTMLIFrameElement | null;
+    if (iframe === null) return;
+    const link = installHubFrameConnection({
+      iframe,
+      iframeUrl,
+      onState: (state) => setHubFrame({ url: iframeUrl, state }),
+    });
+    hubFrameLink.current = link;
+    return () => {
+      link.dispose();
+      if (hubFrameLink.current === link) hubFrameLink.current = null;
+    };
+  }, [hubOrigin, iframeUrl]);
+  // When the player app's connection is back, bring the frame back with it
+  // rather than leaving it to its own, possibly long, backoff.
+  useEffect(() => {
+    if (hubLiveness === 'connected') hubFrameLink.current?.reconnectNow();
+  }, [hubLiveness]);
+  const hubBanner = hubBannerStatus(
+    hubLiveness,
+    hubFrame?.url === iframeUrl ? hubFrame.state : null,
+  );
   if (bootState.kind === 'loading') {
     return (
       <div className="min-h-screen flex items-center justify-center bg-canvas-bg-subtle text-canvas-text">
@@ -921,7 +954,7 @@ const Shell = ({ application }: { application: ApplicationFrontend }) => {
                     pipeConnected = walletConnected || walletRecovering;
                     break;
                   case 'hub':
-                    pipeConnected = hubLiveness === 'connected';
+                    pipeConnected = hubBanner.liveness === 'connected';
                     break;
                   case 'game':
                     pipeConnected = selectGameTabConnected({ sessionPhase, peerLiveness });
@@ -1457,14 +1490,19 @@ const Shell = ({ application }: { application: ApplicationFrontend }) => {
               <>
                 <div className="flex items-center justify-between px-4 py-2 border-b border-canvas-border bg-canvas-bg-subtle text-sm text-canvas-text shrink-0">
                   <span>
-                    {hubLiveness === 'connected'
+                    {hubBanner.liveness === 'connected'
                       ? `Connected to ${hubOrigin}`
-                      : `${TRACKER_LIVENESS_LABELS[hubLiveness ?? 'disconnected']} from ${hubOrigin}`}
+                      : hubBanner.liveness === 'reconnecting'
+                        ? `Reconnecting to ${hubOrigin}`
+                        : `${TRACKER_LIVENESS_LABELS[hubBanner.liveness]} from ${hubOrigin}`}
                   </span>
                   <div className="flex items-center gap-2">
-                    {hubLiveness === 'disconnected' && (
+                    {hubBanner.canRetry && (
                       <Button
-                        onClick={() => dispatch({ type: 'hub-retry' })}
+                        onClick={() => {
+                          dispatch({ type: 'hub-retry' });
+                          hubFrameLink.current?.reconnectNow();
+                        }}
                         variant="outline"
                         size="sm"
                       >
