@@ -1,3 +1,4 @@
+import { AMOUNT_UNITS, type AmountUnit } from 'chia-gaming-ui/lib/amount';
 import type {
   LiveSessionSave,
   PreHandshakeSessionSave,
@@ -104,7 +105,7 @@ const PREFERENCE_FIELDS = new Set([
   'theme',
   'cardDecks',
   'defaultFee',
-  'feeUnit',
+  'amountUnit',
   'hubUrl',
   'lastHubUrl',
   'knownHubUrls',
@@ -235,13 +236,13 @@ function parsePreferences(value: unknown): SessionPreferencesSave {
           new Set(['dark', 'light']),
           'preferences.theme',
         );
-  const feeUnit =
-    fields.feeUnit === undefined
+  const amountUnit =
+    fields.amountUnit === undefined
       ? undefined
-      : parseDiscriminant<'mojo' | 'xch'>(
-          fields.feeUnit,
-          new Set(['mojo', 'xch']),
-          'preferences.feeUnit',
+      : parseDiscriminant<AmountUnit>(
+          fields.amountUnit,
+          new Set(AMOUNT_UNITS),
+          'preferences.amountUnit',
         );
   const blockchainType =
     fields.blockchainType === undefined
@@ -267,7 +268,7 @@ function parsePreferences(value: unknown): SessionPreferencesSave {
       fields.defaultFee === undefined
         ? undefined
         : requireBigint(fields.defaultFee, 'preferences.defaultFee'),
-    feeUnit,
+    amountUnit,
     hubUrl: optionalString(fields.hubUrl, 'preferences.hubUrl'),
     lastHubUrl: optionalString(fields.lastHubUrl, 'preferences.lastHubUrl'),
     knownHubUrls:

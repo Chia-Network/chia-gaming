@@ -16,6 +16,7 @@ import {
   type LiveGamePort,
   type PersistedGameState,
 } from '../../host';
+import { AmountUnitProvider } from 'chia-gaming-ui/blocks/amount-unit';
 import { HandProposalForm } from './handProposalForm';
 import {
   isCalpokerHandState,
@@ -120,14 +121,18 @@ describe('Calpoker bigint domain helpers', () => {
     let renderer: ReactTestRenderer;
     act(() => {
       renderer = create(
-        React.createElement(HandProposalForm, {
-          ref,
-          disabled: false,
-          maxPerHandMojos: 200n,
-          defaultContribution: 100n,
-          initialValues: null,
-          onSubmit: () => {},
-        }),
+        React.createElement(
+          AmountUnitProvider,
+          { unit: 'mojo', onUnitChange: () => {} },
+          React.createElement(HandProposalForm, {
+            ref,
+            disabled: false,
+            maxPerHandMojos: 200n,
+            defaultContribution: 100n,
+            initialValues: null,
+            onSubmit: () => {},
+          }),
+        ),
       );
     });
     expect(ref.current?.getProposal()).toEqual({

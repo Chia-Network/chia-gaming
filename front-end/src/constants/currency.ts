@@ -15,8 +15,6 @@ export interface CurrencyLabels {
   mojo: string;
   /** Plural sub-unit, lowercase: mojos / TMojos. */
   mojos: string;
-  /** Uppercase sub-unit: MOJO / TMOJO. */
-  MOJO: string;
 }
 
 function readNetworkIsTestnet(): boolean {
@@ -34,6 +32,5 @@ export function getCurrencyLabels(): CurrencyLabels {
     chia: t ? 'TXCH' : 'chia',
     mojo: t ? 'TMojo' : 'mojo',
     mojos: t ? 'TMojos' : 'mojos',
-    MOJO: t ? 'TMOJO' : 'MOJO',
   };
 }

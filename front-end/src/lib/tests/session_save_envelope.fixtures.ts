@@ -105,7 +105,7 @@ function common(fields: LegacyFields) {
       alias: fields.alias,
       theme: fields.theme,
       defaultFee: fields.defaultFee,
-      feeUnit: fields.feeUnit,
+      amountUnit: fields.amountUnit,
       hubUrl: fields.hubUrl,
       activeTab: fields.activeTab,
       unreadGame: fields.unreadGame,

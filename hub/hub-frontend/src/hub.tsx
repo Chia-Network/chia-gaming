@@ -2,13 +2,14 @@ import { useState, useEffect, useRef } from 'react';
 import { useHubSocket, ChallengeReceived } from './useHubSocket';
 import { Edit, Cross, User, Crown, Swords } from 'lucide-react';
 import timeoutBounds from 'chia-gaming-protocol-constants';
+import { AmountInput } from 'chia-gaming-ui/blocks/amount-input';
+import { Amount } from 'chia-gaming-ui/blocks/amount-unit';
 import { Button } from './button';
 import { aliasError } from './alias';
 
 const MIN_TIMEOUT_BLOCKS = timeoutBounds.sessionTimeoutBlocks.min;
 const MAX_TIMEOUT_BLOCKS = timeoutBounds.sessionTimeoutBlocks.max;
-const MOJOS_PER_XCH = 1_000_000_000_000n;
-const MOJO_DISPLAY_THRESHOLD = 1_000_000n;
+const DEFAULT_BUY_IN_MOJOS = 100n;
 
 function isTimeoutInRange(value: string | undefined): boolean {
   if (!value) return true;
@@ -18,25 +19,6 @@ function isTimeoutInRange(value: string | undefined): boolean {
 
 function isAmountValid(value: string | undefined): boolean {
   return !!value && /^[1-9][0-9]*$/.test(value);
-}
-
-function formatAmount(mojoStr: string): string {
-  let mojos: bigint;
-  try {
-    mojos = BigInt(mojoStr);
-  } catch {
-    return `${mojoStr} mojos`;
-  }
-  if (mojos < MOJO_DISPLAY_THRESHOLD) {
-    return `${mojos.toLocaleString()} mojos`;
-  }
-  const whole = mojos / MOJOS_PER_XCH;
-  const frac = mojos % MOJOS_PER_XCH;
-  if (frac === 0n) {
-    return `${whole.toLocaleString()} XCH`;
-  }
-  const fracStr = frac.toString().padStart(12, '0').replace(/0+$/, '');
-  return `${whole.toLocaleString()}.${fracStr} XCH`;
 }
 
 const BUSY_REASON_LABELS: ReadonlyArray<[string, string]> = [
@@ -166,36 +148,49 @@ const HubScreen = ({ sessionId }: { sessionId: string }) => {
   const [challengeTarget, setChallengeTarget] = useState<{ id: string; alias: string } | null>(
     null,
   );
-  const [challengeAmount, setChallengeAmount] = useState('100');
+  const [challengeAmount, setChallengeAmount] = useState(DEFAULT_BUY_IN_MOJOS);
   const [asymmetricAmounts, setAsymmetricAmounts] = useState(false);
-  const [challengerAmount, setChallengerAmount] = useState('100');
-  const [targetAmount, setTargetAmount] = useState('100');
+  const [challengerAmount, setChallengerAmount] = useState(DEFAULT_BUY_IN_MOJOS);
+  const [targetAmount, setTargetAmount] = useState(DEFAULT_BUY_IN_MOJOS);
+  // Fields whose text is not currently a valid amount.
+  const [invalidAmounts, setInvalidAmounts] = useState<ReadonlySet<string>>(new Set());
+  const trackAmountDraft = (field: string) => (mojos: bigint | null) =>
+    setInvalidAmounts((prev) => {
+      if ((mojos === null) === prev.has(field)) return prev;
+      const next = new Set(prev);
+      if (mojos === null) next.add(field);
+      else next.delete(field);
+      return next;
+    });
   const [challengeChannelTimeout, setChallengeChannelTimeout] = useState('15');
   const [challengeUnrollTimeout, setChallengeUnrollTimeout] = useState('15');
 
   function openChallengeDialog(targetId: string, targetAlias: string) {
     setChallengeTarget({ id: targetId, alias: targetAlias });
     setAsymmetricAmounts(false);
+    setInvalidAmounts(new Set());
     setChallengerAmount(challengeAmount);
     setTargetAmount(challengeAmount);
   }
 
+  const timeoutsValid =
+    isTimeoutInRange(challengeChannelTimeout) && isTimeoutInRange(challengeUnrollTimeout);
+  const myBuyIn = asymmetricAmounts ? challengerAmount : challengeAmount;
+  const theirBuyIn = asymmetricAmounts ? targetAmount : challengeAmount;
+  const amountsValid = invalidAmounts.size === 0;
+  const canSendChallenge = timeoutsValid && amountsValid && !challengeSent;
+
   function submitChallenge() {
-    if (!challengeTarget || !timeoutsValid || challengeSent) return;
-    const myAmt = asymmetricAmounts ? challengerAmount : challengeAmount;
-    const theirAmt = asymmetricAmounts ? targetAmount : challengeAmount;
+    if (!challengeTarget || !canSendChallenge) return;
     sendChallenge(
       challengeTarget.id,
-      myAmt,
-      theirAmt,
+      myBuyIn.toString(),
+      theirBuyIn.toString(),
       challengeChannelTimeout,
       challengeUnrollTimeout,
     );
     setChallengeTarget(null);
   }
-
-  const timeoutsValid =
-    isTimeoutInRange(challengeChannelTimeout) && isTimeoutInRange(challengeUnrollTimeout);
 
   if (initialConnectionFailed) {
     return (
@@ -347,41 +342,35 @@ const HubScreen = ({ sessionId }: { sessionId: string }) => {
           <p className="text-canvas-text-contrast font-medium">
             Challenge <strong>{challengeTarget.alias}</strong>
           </p>
-          <div className="space-y-2">
+          <div className="space-y-2 text-canvas-text">
             {asymmetricAmounts ? (
               <>
-                <label className="block text-sm text-canvas-text">
-                  Your buy-in (mojos)
-                  <input
-                    type="number"
-                    min="1"
-                    value={challengerAmount}
-                    onChange={(e) => setChallengerAmount(e.target.value)}
-                    className="mt-1 block w-full px-3 py-2 rounded bg-canvas-bg-subtle text-canvas-text border border-canvas-border outline-none"
-                  />
-                </label>
-                <label className="block text-sm text-canvas-text">
-                  Their buy-in (mojos)
-                  <input
-                    type="number"
-                    min="1"
-                    value={targetAmount}
-                    onChange={(e) => setTargetAmount(e.target.value)}
-                    className="mt-1 block w-full px-3 py-2 rounded bg-canvas-bg-subtle text-canvas-text border border-canvas-border outline-none"
-                  />
-                </label>
+                <AmountInput
+                  key="mine"
+                  label="Your buy-in"
+                  valueMojos={challengerAmount}
+                  onChange={setChallengerAmount}
+                  onDraftChange={trackAmountDraft('mine')}
+                  onEnter={submitChallenge}
+                />
+                <AmountInput
+                  key="theirs"
+                  label="Their buy-in"
+                  valueMojos={targetAmount}
+                  onChange={setTargetAmount}
+                  onDraftChange={trackAmountDraft('theirs')}
+                  onEnter={submitChallenge}
+                />
               </>
             ) : (
-              <label className="block text-sm text-canvas-text">
-                Buy-in per player (mojos)
-                <input
-                  type="number"
-                  min="1"
-                  value={challengeAmount}
-                  onChange={(e) => setChallengeAmount(e.target.value)}
-                  className="mt-1 block w-full px-3 py-2 rounded bg-canvas-bg-subtle text-canvas-text border border-canvas-border outline-none"
-                />
-              </label>
+              <AmountInput
+                key="each"
+                label="Buy-in per player"
+                valueMojos={challengeAmount}
+                onChange={setChallengeAmount}
+                onDraftChange={trackAmountDraft('each')}
+                onEnter={submitChallenge}
+              />
             )}
             <label className="flex items-center gap-2 text-sm text-canvas-text cursor-pointer">
               <input
@@ -389,6 +378,7 @@ const HubScreen = ({ sessionId }: { sessionId: string }) => {
                 checked={asymmetricAmounts}
                 onChange={(e) => {
                   setAsymmetricAmounts(e.target.checked);
+                  setInvalidAmounts(new Set());
                   if (e.target.checked) {
                     setChallengerAmount(challengeAmount);
                     setTargetAmount(challengeAmount);
@@ -440,7 +430,7 @@ const HubScreen = ({ sessionId }: { sessionId: string }) => {
               color="primary"
               size="sm"
               onClick={submitChallenge}
-              disabled={!timeoutsValid || challengeSent}
+              disabled={!canSendChallenge}
             >
               Send Challenge
             </Button>
@@ -561,6 +551,7 @@ function IncomingChallengeDialog({
   onDecline: () => void;
 }) {
   const symmetric = challenge.challenger_amount === challenge.target_amount;
+  // The caller shows this dialog only for valid positive integer amounts.
   return (
     <div className="mb-4 p-4 rounded-lg bg-canvas-base border border-canvas-border">
       <p className="text-canvas-text-contrast font-medium mb-2">
@@ -568,12 +559,14 @@ function IncomingChallengeDialog({
       </p>
       <p className="text-sm text-canvas-text mb-3">
         {symmetric ? (
-          <>Buy-in: {formatAmount(challenge.challenger_amount)} each</>
+          <>
+            Buy-in: <Amount mojos={BigInt(challenge.challenger_amount)} /> each
+          </>
         ) : (
           <>
-            Their buy-in: {formatAmount(challenge.challenger_amount)}
+            Their buy-in: <Amount mojos={BigInt(challenge.challenger_amount)} />
             <br />
-            Your buy-in: {formatAmount(challenge.target_amount)}
+            Your buy-in: <Amount mojos={BigInt(challenge.target_amount)} />
           </>
         )}
         {challenge.channel_timeout && (

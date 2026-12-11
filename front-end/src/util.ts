@@ -119,17 +119,6 @@ export function spend_bundle_to_clvm(sbundle: SpendBundle): string {
   return bundle_clvm;
 }
 
-export function formatAmount(mojos: bigint): string {
-  const labels = getCurrencyLabels();
-  if (mojos < 1_000_000n) return `${mojos} ${labels.MOJO}`;
-  const trillion = 1_000_000_000_000n;
-  const whole = mojos / trillion;
-  const frac = mojos % trillion;
-  if (frac === 0n) return `${whole} ${labels.xch}`;
-  const fracStr = frac.toString().padStart(12, '0').replace(/0+$/, '');
-  return `${whole}.${fracStr} ${labels.xch}`;
-}
-
 export function formatMojos(mojos: bigint): string {
   const labels = getCurrencyLabels();
   const trillion = 1_000_000_000_000n;
