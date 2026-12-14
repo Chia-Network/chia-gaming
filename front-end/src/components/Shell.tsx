@@ -595,10 +595,10 @@ const Shell = ({ application }: { application: ApplicationFrontend }) => {
   const hubFrameLink = useRef<{ reconnectNow(): void } | null>(null);
   useEffect(() => {
     if (hubOrigin === null || iframeUrl === 'about:blank') return;
-    const iframe = document.getElementById('hub-iframe') as HTMLIFrameElement | null;
-    if (iframe === null) return;
+    // The frame may mount later (e.g. after a restoring screen), so it is
+    // looked up whenever a message arrives or a reconnect is requested.
     const link = installHubFrameConnection({
-      iframe,
+      getIframe: () => document.getElementById('hub-iframe') as HTMLIFrameElement | null,
       iframeUrl,
       onState: (state) => setHubFrame({ url: iframeUrl, state }),
     });
@@ -954,7 +954,7 @@ const Shell = ({ application }: { application: ApplicationFrontend }) => {
                     pipeConnected = walletConnected || walletRecovering;
                     break;
                   case 'hub':
-                    pipeConnected = hubBanner.liveness === 'connected';
+                    pipeConnected = hubBanner.state === 'connected';
                     break;
                   case 'game':
                     pipeConnected = selectGameTabConnected({ sessionPhase, peerLiveness });
@@ -1490,11 +1490,13 @@ const Shell = ({ application }: { application: ApplicationFrontend }) => {
               <>
                 <div className="flex items-center justify-between px-4 py-2 border-b border-canvas-border bg-canvas-bg-subtle text-sm text-canvas-text shrink-0">
                   <span>
-                    {hubBanner.liveness === 'connected'
+                    {hubBanner.state === 'connected'
                       ? `Connected to ${hubOrigin}`
-                      : hubBanner.liveness === 'reconnecting'
+                      : hubBanner.state === 'reconnecting'
                         ? `Reconnecting to ${hubOrigin}`
-                        : `${TRACKER_LIVENESS_LABELS[hubBanner.liveness]} from ${hubOrigin}`}
+                        : hubBanner.state === 'blocked'
+                          ? `Active in another tab or window on ${hubOrigin}`
+                          : `${TRACKER_LIVENESS_LABELS[hubBanner.state]} from ${hubOrigin}`}
                   </span>
                   <div className="flex items-center gap-2">
                     {hubBanner.canRetry && (

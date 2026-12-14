@@ -17,33 +17,42 @@ function message(source: unknown, data: unknown, origin = FRAME_ORIGIN): Message
 describe('hub banner status', () => {
   it('offers Retry only once the player app has given up', () => {
     expect(hubBannerStatus('disconnected', 'connected')).toEqual({
-      liveness: 'disconnected',
+      state: 'disconnected',
       canRetry: true,
     });
-    expect(hubBannerStatus(null, null)).toEqual({ liveness: 'disconnected', canRetry: true });
+    expect(hubBannerStatus(null, null)).toEqual({ state: 'disconnected', canRetry: true });
     expect(hubBannerStatus('reconnecting', 'connected')).toEqual({
-      liveness: 'reconnecting',
+      state: 'reconnecting',
       canRetry: false,
     });
   });
 
   it('reads Connected only when the frame is not reconnecting either', () => {
     expect(hubBannerStatus('connected', 'connected')).toEqual({
-      liveness: 'connected',
+      state: 'connected',
       canRetry: false,
     });
     expect(hubBannerStatus('connected', 'reconnecting')).toEqual({
-      liveness: 'reconnecting',
+      state: 'reconnecting',
       canRetry: false,
     });
-    // A frame still loading, or showing its other-tab notice, is not a reconnect.
-    expect(hubBannerStatus('connected', null).liveness).toBe('connected');
-    expect(hubBannerStatus('connected', 'connecting').liveness).toBe('connected');
-    expect(hubBannerStatus('connected', 'blocked').liveness).toBe('connected');
+    // A frame still loading is not a reconnect.
+    expect(hubBannerStatus('connected', null).state).toBe('connected');
+    expect(hubBannerStatus('connected', 'connecting').state).toBe('connected');
+  });
+
+  it('says so when another tab holds the lobby, never Connected', () => {
+    expect(hubBannerStatus('connected', 'blocked')).toEqual({ state: 'blocked', canRetry: false });
+    expect(hubBannerStatus('reconnecting', 'blocked').state).toBe('blocked');
+    // A player app that has given up still offers Retry.
+    expect(hubBannerStatus('disconnected', 'blocked')).toEqual({
+      state: 'disconnected',
+      canRetry: true,
+    });
   });
 
   it('keeps the player app inactive state', () => {
-    expect(hubBannerStatus('inactive', 'connected').liveness).toBe('inactive');
+    expect(hubBannerStatus('inactive', 'connected').state).toBe('inactive');
   });
 });
 
@@ -89,14 +98,19 @@ describe('hub frame connection messages', () => {
     };
     const onState = jest.fn();
     const postMessage = jest.fn();
+    // The frame is not mounted when the link is installed (e.g. during resume).
+    let iframe: { contentWindow: { postMessage: jest.Mock } } | null = null;
     const link = installHubFrameConnection({
-      iframe: { contentWindow: { postMessage } },
+      getIframe: () => iframe,
       iframeUrl: `${FRAME_ORIGIN}/hub/`,
       onState,
       messageTarget,
     });
+    link.reconnectNow();
+    expect(postMessage).not.toHaveBeenCalled();
 
-    const frame = { postMessage } as unknown;
+    iframe = { contentWindow: { postMessage } };
+    const frame = iframe.contentWindow as unknown;
     for (const handler of handlers) {
       handler(message(frame, { type: 'hub-connection', state: 'connected' }));
     }

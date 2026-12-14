@@ -22,7 +22,8 @@ type MessageTarget = {
 };
 
 type HubFrameConnectionOptions = {
-  iframe: { readonly contentWindow: HubFrameWindow | null };
+  /** Looked up on use: the frame can mount after this is installed. */
+  getIframe: () => { readonly contentWindow: HubFrameWindow | null } | null;
   iframeUrl: string;
   onState: (state: HubFrameState) => void;
   messageTarget?: MessageTarget;
@@ -44,38 +45,45 @@ export function hubFrameStateFromMessage(
 
 /** Listen for the frame's connection state; `reconnectNow` skips its backoff. */
 export function installHubFrameConnection({
-  iframe,
+  getIframe,
   iframeUrl,
   onState,
   messageTarget = window,
 }: HubFrameConnectionOptions): { reconnectNow(): void; dispose(): void } {
   const frameOrigin = new URL(iframeUrl).origin;
   const handleMessage = (event: MessageEvent) => {
-    const state = hubFrameStateFromMessage(event, iframe.contentWindow, frameOrigin);
+    const frameWindow = getIframe()?.contentWindow ?? null;
+    if (frameWindow === null) return;
+    const state = hubFrameStateFromMessage(event, frameWindow, frameOrigin);
     if (state !== null) onState(state);
   };
   messageTarget.addEventListener('message', handleMessage);
   return {
     reconnectNow: () =>
-      iframe.contentWindow?.postMessage({ type: 'hub-reconnect-now' }, frameOrigin),
+      getIframe()?.contentWindow?.postMessage({ type: 'hub-reconnect-now' }, frameOrigin),
     dispose: () => messageTarget.removeEventListener('message', handleMessage),
   };
 }
 
+/** What the hub banner reports: a connection state, or a lobby held by another tab. */
+export type HubBannerState = HubLiveness | 'blocked';
+
 /**
  * The one hub banner, combining the player app's hub connection with the hub
  * frame's. Both talk to the same hub, so the banner reads Connected only when
- * neither is reconnecting. Retry is offered only once the player app's
- * connection has given up; it restarts both.
+ * neither is reconnecting. A lobby refused because another tab holds this
+ * player says so. Retry is offered only once the player app's connection has
+ * given up; it restarts both.
  */
 export function hubBannerStatus(
   liveness: HubLiveness | null,
   frame: HubFrameState | null,
-): { liveness: HubLiveness; canRetry: boolean } {
+): { state: HubBannerState; canRetry: boolean } {
   const player = liveness ?? 'disconnected';
-  if (player === 'disconnected') return { liveness: 'disconnected', canRetry: true };
+  if (player === 'disconnected') return { state: 'disconnected', canRetry: true };
+  if (frame === 'blocked') return { state: 'blocked', canRetry: false };
   if (player === 'connected' && frame === 'reconnecting') {
-    return { liveness: 'reconnecting', canRetry: false };
+    return { state: 'reconnecting', canRetry: false };
   }
-  return { liveness: player, canRetry: false };
+  return { state: player, canRetry: false };
 }

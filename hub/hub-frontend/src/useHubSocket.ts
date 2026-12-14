@@ -74,6 +74,9 @@ export function useHubSocket(hubUrl: string, sessionId: string) {
   const joinedAliasRef = useRef<string | null>(null);
   const hasConnectedRef = useRef(false);
   const reconnectNowRef = useRef<() => void>(() => {});
+  // Set by a 4001 close: another tab holds this player. Stays until reload,
+  // so nothing here dials back in and displaces that tab.
+  const blockedRef = useRef(false);
 
   const send = useCallback((payload: Record<string, unknown>, queueIfClosed = true) => {
     const ws = wsRef.current;
@@ -93,6 +96,7 @@ export function useHubSocket(hubUrl: string, sessionId: string) {
     const wsUrl = toWsUrl(hubUrl);
 
     closingRef.current = false;
+    blockedRef.current = false;
     setReconnectBlocked(false);
     setInitialConnectionFailed(false);
     hasConnectedRef.current = false;
@@ -225,6 +229,7 @@ export function useHubSocket(hubUrl: string, sessionId: string) {
           setInitialConnectionFailed(true);
         }
         if (event.code === 4001) {
+          blockedRef.current = true;
           setReconnectBlocked(true);
           return;
         }
@@ -253,7 +258,9 @@ export function useHubSocket(hubUrl: string, sessionId: string) {
 
     // Skip any backoff wait; a socket that is open or opening is left alone.
     reconnectNowRef.current = () => {
-      if (closingRef.current || wsRef.current || pendingWsRef.current) return;
+      if (closingRef.current || blockedRef.current || wsRef.current || pendingWsRef.current) {
+        return;
+      }
       if (reconnectTimerRef.current !== null) {
         clearTimeout(reconnectTimerRef.current);
         reconnectTimerRef.current = null;

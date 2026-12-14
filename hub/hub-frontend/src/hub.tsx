@@ -217,8 +217,17 @@ const HubScreen = ({ sessionId }: { sessionId: string }) => {
     return (
       <div className="p-4 sm:p-6 min-h-screen bg-canvas-bg-subtle flex items-center justify-center">
         <div className="w-full max-w-sm space-y-3 text-center">
-          <h2 className="text-xl font-bold text-canvas-text-contrast">Waiting for the hub</h2>
-          <p className="text-sm text-canvas-text">The connection status is shown above.</p>
+          {reconnectBlocked ? (
+            <p className="text-sm text-canvas-text">
+              This player is active in another tab/window. Close the other tab or use a separate
+              browser profile for Alice/Bob.
+            </p>
+          ) : (
+            <>
+              <h2 className="text-xl font-bold text-canvas-text-contrast">Waiting for the hub</h2>
+              <p className="text-sm text-canvas-text">The connection status is shown above.</p>
+            </>
+          )}
         </div>
       </div>
     );
