@@ -4,7 +4,7 @@ import { Edit, Cross, User, Crown, Swords } from 'lucide-react';
 import timeoutBounds from 'chia-gaming-protocol-constants';
 import { Button } from './button';
 import { aliasError } from './alias';
-import { isReconnectRequest, postConnectionState } from './parentLink';
+import { embeddingParent, isReconnectRequest, postConnectionState } from './parentLink';
 
 const MIN_TIMEOUT_BLOCKS = timeoutBounds.sessionTimeoutBlocks.min;
 const MAX_TIMEOUT_BLOCKS = timeoutBounds.sessionTimeoutBlocks.max;
@@ -93,12 +93,14 @@ const HubScreen = ({ sessionId }: { sessionId: string }) => {
   // The player app shows the one connection banner for both its own hub
   // connection and this frame's, and asks this frame to reconnect with it.
   useEffect(() => {
-    if (window.parent !== window) postConnectionState(window.parent, connectionState);
+    const parent = embeddingParent();
+    if (parent) postConnectionState(parent, connectionState);
   }, [connectionState]);
   useEffect(() => {
-    if (window.parent === window) return;
+    const parent = embeddingParent();
+    if (!parent) return;
     const handleMessage = (event: MessageEvent) => {
-      if (isReconnectRequest(event, window.parent)) reconnectNow();
+      if (isReconnectRequest(event, parent)) reconnectNow();
     };
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);

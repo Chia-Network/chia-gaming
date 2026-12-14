@@ -6,6 +6,12 @@
  */
 export type HubFrameState = 'connecting' | 'connected' | 'reconnecting' | 'blocked';
 
+/** The player app embedding this frame, or null when there is none. */
+export function embeddingParent(): Window | null {
+  const parent = window.parent as Window | undefined;
+  return parent && parent !== window ? parent : null;
+}
+
 export function postConnectionState(parentWindow: Window, state: HubFrameState): void {
   // Carries no secret, and the player app checks this frame as the source.
   parentWindow.postMessage({ type: 'hub-connection', state }, '*');
