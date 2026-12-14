@@ -29,7 +29,8 @@ export const KRUNK_LIVE_EXPIRY_MS = 10_000;
  * A clear is repeated this many times, so one lost frame cannot leave deleted
  * letters on the opponent's screen until they expire. It then stops: an empty
  * draft shows nothing to a reloaded opponent either. A starting sender sends
- * a clear too, for letters it showed before it reloaded.
+ * a clear too, for letters it showed before it reloaded. A clear for a new
+ * row, sent when a queued guess is played, is repeated the same way.
  */
 const CLEAR_REPEATS = 2;
 /**
@@ -337,10 +338,11 @@ export function recordKrunkLiveSend(
   frame: KrunkLiveFrame,
   now: number,
 ): KrunkLiveSender {
-  const clearsLeft =
-    !isEmptyKrunkLiveDraft(frame.draft) || state.sent === null || !isEmptyKrunkLiveDraft(state.sent)
-      ? CLEAR_REPEATS
-      : state.clearsLeft - 1;
+  // Only a repeat of the same clear uses one up. A clear on a new row, sent
+  // when a queued guess is played, starts its own repeats.
+  const repeatedClear =
+    isEmptyKrunkLiveDraft(frame.draft) && state.sent !== null && sameDraft(state.sent, frame.draft);
+  const clearsLeft = repeatedClear ? state.clearsLeft - 1 : CLEAR_REPEATS;
   return {
     ...state,
     seq: frame.seq,

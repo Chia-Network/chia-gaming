@@ -549,13 +549,13 @@ whole draft, not a keystroke, so a lost or repeated frame cannot corrupt the
 display. A sender repeats a draft that shows anything every 2.5 seconds, and
 the receiver hides a draft it has not heard for 10 seconds, so a draft whose
 clear was lost, or whose sender went away, does not stay on screen. A starting
-sender sends an empty draft, and an emptied draft is sent three times. Senders
-spend at most a burst of 20 frames, refilled at 12 a second, so every
-keystroke of normal typing goes out as its own frame. Consecutive frames must
-be one honest step apart: a letter typed at the end, the last letter deleted,
-or a clear. A turn starts with whatever was typed while waiting for it, so any
-typing may follow an empty draft or move to a later row. A frame that skips a
-number is checked on its own.
+sender sends an empty draft, and each new empty draft is sent three times, then
+no more until the draft changes. Senders spend at most a burst of 20 frames,
+refilled at 12 a second, so every keystroke of normal typing goes out as its
+own frame. Consecutive frames must be one honest step apart: a letter typed at
+the end, the last letter deleted, or a clear. A turn starts with whatever was
+typed while waiting for it, so any typing may follow an empty draft or move to
+a later row. A frame that skips a number is checked on its own.
 
 The receiver shows typing only on the opponent's next board row, the one after
 the guesses of theirs it has received. Drafts and moves arrive separately, so a

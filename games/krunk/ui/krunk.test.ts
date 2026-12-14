@@ -528,6 +528,24 @@ describe('Krunk live drafts', () => {
     expect(link.shown()).toBeNull();
   });
 
+  it('stops repeating a clear that moves to the next row', () => {
+    // A queued guess plays while nothing is shared, so the empty draft's row
+    // advances long after its clears stopped.
+    const link = liveLink(7);
+    link.advance(60_000);
+    expect(link.frames).toEqual([draft(0, ''), draft(0, ''), draft(0, '')]);
+    link.edit(draft(1, ''));
+    link.advance(60_000);
+    expect(link.frames.slice(3)).toEqual([draft(1, ''), draft(1, ''), draft(1, '')]);
+    // The same while the earlier clear is still repeating.
+    link.edit(draft(2, ''));
+    link.edit(draft(3, ''));
+    link.advance(60_000);
+    expect(link.frames.slice(6)).toEqual([draft(2, ''), draft(3, ''), draft(3, ''), draft(3, '')]);
+    expect(planKrunkLiveSend(link.sender, draft(3, ''), link.now)).toEqual({ kind: 'idle' });
+    expect(link.receiver.ignored).toBeNull();
+  });
+
   it('clears the opponent board when the sender restarts with an empty draft', () => {
     const before = liveLink(7);
     before.edit(draft(1, 'SL'));
@@ -811,12 +829,13 @@ describe('Krunk live drafts', () => {
     let from = sent.length;
     respond();
     expect(view.hand.getState().members[1].guesses.map((guess) => guess.word)).toEqual(['SLATE']);
-    expect(sentSince(from)).toEqual(new Set(['1:']));
+    // The clear for the new row is repeated twice, then stops.
+    expect(sent.slice(from)).toEqual(['1:', '1:', '1:']);
     from = sent.length;
     respond();
     expect(view.hand.getState().members[1].queuedGuesses).toEqual([]);
     expect(view.hand.getState().members[1].handler).toBe(KrunkHandler.BobWaiting);
-    expect(sentSince(from)).toEqual(new Set(['2:']));
+    expect(sent.slice(from)).toEqual(['2:', '2:', '2:']);
 
     // The queue is empty when the last clue arrives, so the typing is shared.
     respond();
