@@ -47,6 +47,8 @@ build_simulator() {
     local platform=$1
     [[ "$platform" =~ ^[a-z]+-[a-z0-9]+$ ]] || usage
 
+    # build.rs reads the Rue outputs, as in run-local-demo.sh.
+    "$SCRIPT_DIR/build-rue.sh"
     # A debug build, as run-local-demo.sh runs it.
     cargo build --locked --features sim-server --bin chia-gaming-sim
 
