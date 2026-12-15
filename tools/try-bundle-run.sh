@@ -145,13 +145,12 @@ echo "════════════════════════�
 
 # The services are already up and the URLs printed, so a browser that fails
 # to open is reported, not fatal.
+# By platform: on Debian and Ubuntu, `open` is kbd's alias for openvt.
 open_url() {
-    if command -v open >/dev/null 2>&1; then
+    if [ "$(uname -s)" = Darwin ]; then
         open "$1"
-    elif command -v xdg-open >/dev/null 2>&1; then
-        xdg-open "$1" >/dev/null 2>&1
     else
-        false
+        xdg-open "$1" >/dev/null 2>&1
     fi || echo "Could not open a browser; open $1 yourself." >&2
 }
 if [ "$OPEN_BROWSER" -eq 1 ]; then

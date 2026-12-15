@@ -2,19 +2,24 @@
 # Keep a pull request's "try it" comment in step with its bundle build. Run by
 # .github/workflows/try-pr.yml.
 #
-# Usage: tools/try-pr-comment.sh <building|ready|failed>
+# Usage: tools/try-pr-comment.sh <building|ready|failed|cancelled>
 #
-#   ready     creates the comment, or updates it, with the command to run the
-#             bundle.
-#   building  marks an existing comment as rebuilding. It creates none.
-#   failed    marks an existing comment as failed. It creates none.
+#   ready      creates the comment, or updates it, with the command to run the
+#              bundle.
+#   building   marks an existing comment as rebuilding. It creates none.
+#   failed     marks an existing comment as failed. It creates none.
+#   cancelled  marks an existing comment as cancelled. It creates none.
+#
+# Every state is skipped once the pull request has moved past HEAD_SHA, so a
+# rerun or cancellation of an older run never overwrites the newer run's
+# status.
 #
 # Environment: GH_REPO (owner/repo), PR_NUMBER, HEAD_SHA (the commit the
 # bundle was built for), RUN_URL, RETENTION_DAYS, and GH_TOKEN for gh.
 # DRY_RUN=1 prints the comment instead of posting it.
 set -euo pipefail
 
-STATE="${1:?usage: $0 <building|ready|failed>}"
+STATE="${1:?usage: $0 <building|ready|failed|cancelled>}"
 : "${GH_REPO:?}" "${PR_NUMBER:?}" "${HEAD_SHA:?}" "${RUN_URL:?}" "${RETENTION_DAYS:?}"
 [[ "$PR_NUMBER" =~ ^[0-9]+$ ]] || { echo "PR_NUMBER must be a number" >&2; exit 1; }
 [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "HEAD_SHA must be a full commit SHA" >&2; exit 1; }
@@ -23,7 +28,7 @@ MARKER='<!-- try-pr-bundle -->'
 SHORT_SHA="${HEAD_SHA:0:7}"
 
 # A newer push supersedes this run: its own run owns the comment now.
-if [ "$STATE" != building ] && [ -z "${DRY_RUN:-}" ]; then
+if [ -z "${DRY_RUN:-}" ]; then
     current=$(gh pr view "$PR_NUMBER" --json headRefOid --jq .headRefOid)
     if [ "$current" != "$HEAD_SHA" ]; then
         echo "The pull request has moved on to $current; leaving the comment to its run."
@@ -44,8 +49,11 @@ case "$STATE" in
     failed)
         status="**Failed** to build a bundle for $SHORT_SHA ([build]($RUN_URL))."
         ;;
+    cancelled)
+        status="**Cancelled** the bundle build for $SHORT_SHA ([build]($RUN_URL)). Re-run it to build the bundle."
+        ;;
     *)
-        echo "usage: $0 <building|ready|failed>" >&2
+        echo "usage: $0 <building|ready|failed|cancelled>" >&2
         exit 1
         ;;
 esac
