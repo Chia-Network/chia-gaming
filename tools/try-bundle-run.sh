@@ -32,8 +32,11 @@ if ! node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 24 ? 0
     exit 1
 fi
 
+# Both loopback addresses: the browser may resolve localhost to ::1 first,
+# where another server would shadow ours on 127.0.0.1.
 for port in "$GAME_PORT" "$HUB_PORT" "$SIM_PORT"; do
-    if curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$port/"; then
+    if curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$port/" ||
+        curl -s -o /dev/null --max-time 2 "http://[::1]:$port/"; then
         echo "Port $port is already in use. Stop whatever is using it (run-local-demo.sh?) and try again." >&2
         [ "$port" = "$SIM_PORT" ] || echo "Or set GAME_PORT / HUB_PORT to free ports." >&2
         exit 1
