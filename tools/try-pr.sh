@@ -17,7 +17,8 @@
 # head commit. It runs that PR's code on this machine with your permissions.
 set -eo pipefail
 
-REPO="${TRY_PR_REPO:-Chia-Network/chia-gaming}"
+DEFAULT_REPO="${TRY_PR_REPO:-Chia-Network/chia-gaming}"
+REPO="$DEFAULT_REPO"
 # The name: in .github/workflows/try-pr.yml.
 WORKFLOW_NAME="Try PR bundle"
 # Field separator for gh templates. Not whitespace, so `read` keeps empty
@@ -59,7 +60,7 @@ for arg in "$@"; do
 done
 [ -n "$PR" ] || die "usage: try-pr.sh <pull-request-number-or-url> [--yes] [--no-open]"
 # Accept https://github.com/<owner>/<repo>/pull/<n>[/...] as well as <n>.
-if [[ "$PR" =~ ^https://github\.com/([^/]+/[^/]+)/pull/([0-9]+) ]]; then
+if [[ "$PR" =~ ^https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/pull/([0-9]+) ]]; then
     REPO="${BASH_REMATCH[1]}"
     PR="${BASH_REMATCH[2]}"
 fi
@@ -150,6 +151,12 @@ echo "  $TITLE"
 echo "  $PR_URL ($STATE)"
 echo "  Author: $AUTHOR    Branch: $HEAD"
 echo "  Commit: $SHA"
+# A PR URL can name any repository, whose own branches are not forks.
+if [ "$(echo "$REPO" | tr '[:upper:]' '[:lower:]')" != "$(echo "$DEFAULT_REPO" | tr '[:upper:]' '[:lower:]')" ]; then
+    echo ""
+    echo "  This pull request is in $REPO, not $DEFAULT_REPO. Its bundle is built"
+    echo "  and published by that repository. Only run it if you trust that repository."
+fi
 if [ "$FROM_FORK" = true ]; then
     echo ""
     echo "  This pull request comes from a fork. Read its changes before running it."
