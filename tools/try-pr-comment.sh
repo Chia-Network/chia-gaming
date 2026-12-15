@@ -64,7 +64,7 @@ body="$MARKER
 $status
 
 \`\`\`bash
-bash <(curl -fsSL https://raw.githubusercontent.com/$GH_REPO/main/tools/try-pr.sh) $PR_NUMBER
+bash <(curl -fsSL https://raw.githubusercontent.com/$GH_REPO/main/tools/try-pr.sh) https://github.com/$GH_REPO/pull/$PR_NUMBER
 \`\`\`
 
 This downloads the bundle CI built for the pull request's latest commit, merged with \`main\`. It runs the simulator, hub and development player app on your machine and opens a browser window per player. It needs Node.js 24 and the GitHub CLI (\`gh\`), and offers to install and log in to \`gh\` if needed. Bundles are built for Apple Silicon macOS and x86-64 Linux; on Windows, use WSL.
