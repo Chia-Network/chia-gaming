@@ -128,38 +128,49 @@ TITLE=$(strip_controls "$TITLE")
 HEAD=$(strip_controls "$HEAD")
 [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || die "could not read the head commit of $REPO#$PR"
 
-# Matched by name rather than with --workflow, which only finds workflows
-# that are already on the default branch. Candidates in order of preference:
-# successful runs, newest first, so a later cancelled or failed run for the
-# same commit (a manual cancel, a reopened pull request) does not hide a
-# working bundle; then runs still going; then the rest.
-list_runs() {
-    gh run list --repo "$REPO" --commit "$SHA" --limit 100 \
-        --json databaseId,status,conclusion,url,workflowName \
-        --jq "map(select(.workflowName == \"$WORKFLOW_NAME\"))
-              | (map(select(.conclusion == \"success\")) + map(select(.status != \"completed\")) + .)
-              | .[] | [(.databaseId | tostring), .status, .conclusion, .url] | join(\"\\u001f\")"
-}
+# This commit's runs of the workflow, newest first, one per line. Matched by
+# name rather than with --workflow, which only finds workflows that are
+# already on the default branch.
+RUNS=$(gh run list --repo "$REPO" --commit "$SHA" --limit 100 \
+    --json databaseId,status,conclusion,url,workflowName \
+    --jq "map(select(.workflowName == \"$WORKFLOW_NAME\"))
+          | .[] | [(.databaseId | tostring), .status, .conclusion, .url] | join(\"\\u001f\")")
+[ -n "$RUNS" ] || die "no \"$WORKFLOW_NAME\" run for $SHA yet. CI may not have started; check $PR_URL/checks"
 
-# has_bundle <run-id>: whether the run still holds both artifacts this
-# platform needs. They expire, and a newer run may be building meanwhile.
-has_bundle() {
-    [ "$(gh api "repos/$REPO/actions/runs/$1/artifacts" --jq \
-        "[.artifacts[] | select(.expired | not) | .name
-          | select(. == \"chia-gaming-try-web\" or . == \"chia-gaming-try-sim-$PLATFORM\")] | length")" = 2 ]
-}
-
+# Pick, in order: the newest successful run that still has this platform's
+# artifacts, so a later cancelled or failed run for the same commit (a
+# manual cancel, a reopened pull request) does not hide a working bundle;
+# else the newest run still going, to wait for; else report expiry if a
+# successful run's bundle expired; else the newest run, to report its result.
 RUN_FIELDS=""
-while IFS= read -r candidate; do
-    [ -n "$candidate" ] || continue
-    IFS="$SEP" read -r RUN_ID RUN_STATUS RUN_CONCLUSION RUN_URL <<< "$candidate"
-    if [ "$RUN_CONCLUSION" = success ] && ! has_bundle "$RUN_ID"; then
-        continue
+RUNNING_FIELDS=""
+EXPIRED=0
+while IFS= read -r run; do
+    IFS="$SEP" read -r RUN_ID RUN_STATUS RUN_CONCLUSION RUN_URL <<< "$run"
+    if [ "$RUN_CONCLUSION" = success ]; then
+        # Not in a condition, so set -e stops on an API error rather than
+        # reading it as a missing bundle.
+        artifacts=$(gh api "repos/$REPO/actions/runs/$RUN_ID/artifacts" --jq \
+            "[.artifacts[] | select(.expired | not) | .name
+              | select(. == \"chia-gaming-try-web\" or . == \"chia-gaming-try-sim-$PLATFORM\")] | length")
+        if [ "$artifacts" = 2 ]; then
+            RUN_FIELDS=$run
+            break
+        fi
+        EXPIRED=1
+    elif [ "$RUN_STATUS" != completed ] && [ -z "$RUNNING_FIELDS" ]; then
+        RUNNING_FIELDS=$run
     fi
-    RUN_FIELDS=$candidate
-    break
-done <<< "$(list_runs)"
-[ -n "$RUN_FIELDS" ] || die "no \"$WORKFLOW_NAME\" run with a bundle for $SHA. CI may not have started, or its bundles expired; check $PR_URL/checks"
+done <<< "$RUNS"
+if [ -z "$RUN_FIELDS" ]; then
+    if [ -n "$RUNNING_FIELDS" ]; then
+        RUN_FIELDS=$RUNNING_FIELDS
+    elif [ "$EXPIRED" -eq 1 ]; then
+        die "the bundle for $SHA has expired. Re-run the \"$WORKFLOW_NAME\" workflow, or push a commit, to build a new one: $PR_URL/checks"
+    else
+        RUN_FIELDS=$(printf '%s\n' "$RUNS" | sed -n 1p)
+    fi
+fi
 IFS="$SEP" read -r RUN_ID RUN_STATUS RUN_CONCLUSION RUN_URL <<< "$RUN_FIELDS"
 
 if [ "$RUN_STATUS" != completed ]; then

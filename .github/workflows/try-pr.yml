@@ -174,6 +174,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      # tools/try-pr-comment.sh reads the run's artifact expiry.
+      actions: read
       pull-requests: write
     steps:
       - name: Check out the comment script
