@@ -1,5 +1,6 @@
 import { CoinRecord } from './rpc/CoinRecord';
 import type * as WasmContract from '../../../wasm/contract';
+import type { NotificationRetry } from '../lib/session/types';
 
 export type ProtocolGameId = WasmContract.ProtocolGameId;
 
@@ -188,7 +189,7 @@ export type WasmNotification = WasmContract.WasmNotification;
 
 export type WasmEvent =
   | { type: 'notification'; data: WasmNotification }
-  | { type: 'error'; error: string }
+  | { type: 'error'; error: string; retry?: NotificationRetry }
   | {
       type: 'game-action-error';
       gameId: string;

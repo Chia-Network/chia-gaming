@@ -11,11 +11,11 @@
     "test": "pnpm exec tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@radix-ui/react-slot": "1.5.0",
+    "@radix-ui/react-slot": "1.5.3",
     "class-variance-authority": "0.7.1",
     "chia-gaming-protocol-constants": "workspace:*",
     "chia-gaming-ui": "workspace:*",
-    "lucide-react": "1.85.0",
+    "lucide-react": "1.89.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

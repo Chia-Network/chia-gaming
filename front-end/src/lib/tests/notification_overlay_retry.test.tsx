@@ -64,6 +64,24 @@ describe('notification overlay retry', () => {
     act(() => renderer.unmount());
   });
 
+  it('labels a fee retry Try Again', () => {
+    const onRetry = jest.fn();
+    const { renderer, buttons } = render(
+      {
+        ...refusal,
+        message: 'Configured fee was not applied: Request expired',
+        retry: 'fee-attachment',
+      },
+      onRetry,
+    );
+
+    expect(buttons('Retry')).toHaveLength(0);
+    expect(buttons('Try Again')).toHaveLength(1);
+    act(() => buttons('Try Again')[0].props.onClick());
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    act(() => renderer.unmount());
+  });
+
   it('shows only Dismiss for an ordinary notification', () => {
     const { renderer, buttons } = render({ ...refusal, retry: undefined }, jest.fn());
 

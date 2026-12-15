@@ -5,6 +5,7 @@ import timeoutBounds from 'chia-gaming-protocol-constants';
 import { Button } from './button';
 import { aliasError } from './alias';
 import { formatXch, mojosToXch, parseXch } from 'chia-gaming-ui/lib/currency';
+import { embeddingParent, isReconnectRequest, postConnectionState } from './parentLink';
 
 const MIN_TIMEOUT_BLOCKS = timeoutBounds.sessionTimeoutBlocks.min;
 const MAX_TIMEOUT_BLOCKS = timeoutBounds.sessionTimeoutBlocks.max;
@@ -58,9 +59,10 @@ const HubScreen = ({ sessionId }: { sessionId: string }) => {
     pendingChallenge,
     challengeSent,
     isConnected,
-    isReconnecting,
     initialConnectionFailed,
     reconnectBlocked,
+    connectionState,
+    reconnectNow,
     savedAlias,
     aliasLoaded,
     joinHub,
@@ -72,6 +74,22 @@ const HubScreen = ({ sessionId }: { sessionId: string }) => {
     setHubAlias,
     publicId,
   } = useHubSocket(new URL('../../', document.baseURI).href, sessionId);
+
+  // The player app shows the one connection banner for both its own hub
+  // connection and this frame's, and asks this frame to reconnect with it.
+  useEffect(() => {
+    const parent = embeddingParent();
+    if (parent) postConnectionState(parent, connectionState);
+  }, [connectionState]);
+  useEffect(() => {
+    const parent = embeddingParent();
+    if (!parent) return;
+    const handleMessage = (event: MessageEvent) => {
+      if (isReconnectRequest(event, parent)) reconnectNow();
+    };
+    window.addEventListener('message', handleMessage);
+    return () => window.removeEventListener('message', handleMessage);
+  }, [reconnectNow]);
 
   const autoJoinedRef = useRef(false);
   useEffect(() => {
@@ -188,10 +206,17 @@ const HubScreen = ({ sessionId }: { sessionId: string }) => {
     return (
       <div className="p-4 sm:p-6 min-h-screen bg-canvas-bg-subtle flex items-center justify-center">
         <div className="w-full max-w-sm space-y-3 text-center">
-          <h2 className="text-xl font-bold text-canvas-text-contrast">Unable to connect to hub</h2>
-          <p className="text-sm text-canvas-text">
-            Check the hub URL and its availability. Retrying automatically…
-          </p>
+          {reconnectBlocked ? (
+            <p className="text-sm text-canvas-text">
+              This player is active in another tab/window. Close the other tab or use a separate
+              browser profile for Alice/Bob.
+            </p>
+          ) : (
+            <>
+              <h2 className="text-xl font-bold text-canvas-text-contrast">Waiting for the hub</h2>
+              <p className="text-sm text-canvas-text">The connection status is shown above.</p>
+            </>
+          )}
         </div>
       </div>
     );
@@ -446,17 +471,12 @@ const HubScreen = ({ sessionId }: { sessionId: string }) => {
           </Button>
         </div>
       )}
-      {reconnectBlocked ? (
+      {/* Reconnecting is reported by the player app's banner above this frame. */}
+      {reconnectBlocked && (
         <div className="mb-4 p-3 rounded-lg bg-canvas-base border border-canvas-border text-canvas-text text-sm">
           This player is active in another tab/window. Close the other tab or use a separate browser
           profile for Alice/Bob.
         </div>
-      ) : (
-        isReconnecting && (
-          <div className="mb-4 p-3 rounded-lg bg-canvas-base border border-canvas-border text-canvas-text text-sm">
-            Reconnecting to hub...
-          </div>
-        )
       )}
 
       <h3 className="text-lg font-semibold text-canvas-text-contrast mb-3">Connected Players</h3>

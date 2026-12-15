@@ -3,6 +3,7 @@ import { readApplicationState, SESSION_DB_NAME } from '../session/indexedDb';
 import { decodeDurableApplicationState } from '../session/model';
 import { hasSavedSessionMarker, markSavedSession } from '../session/saveCoordination';
 import { DURABLE_APPLICATION_STATE_VERSION as CURRENT_VERSION } from '../session/saveEnvelope';
+import { KNOWN_HUB_LIMIT, withKnownHub } from '../session/sessionPreferences';
 import { clearGameSessionState } from '../session/sessionStateTransitions';
 import { storageRepository } from '../session/storageRepository';
 import {
@@ -259,6 +260,35 @@ describe('flat state', () => {
 
     expect(storageRepository.query('lastHubUrl')).toBe('https://my-hub.test');
     expect(storageRepository.query('hubUrl')).toBeUndefined();
+  });
+
+  it('keeps the known-hub list most recent first, without duplicates, and bounded', () => {
+    expect(withKnownHub(['https://a.test', 'https://b.test'], 'https://b.test')).toEqual([
+      'https://b.test',
+      'https://a.test',
+    ]);
+    const full = Array.from({ length: KNOWN_HUB_LIMIT }, (_, i) => `https://hub${i}.test`);
+    const next = withKnownHub(full, 'https://new.test');
+    expect(next).toHaveLength(KNOWN_HUB_LIMIT);
+    expect(next[0]).toBe('https://new.test');
+    expect(next).not.toContain(full[KNOWN_HUB_LIMIT - 1]);
+  });
+
+  it('remembers hubs that registered us across an app restart', async () => {
+    expect(storageRepository.query('knownHubUrls')).toEqual([]);
+    await storageRepository.updatePreference({
+      key: 'knownHubUrls',
+      value: ['https://my-hub.test', 'https://other-hub.test'],
+    });
+    await storageRepository.checkpointDomainMutations();
+
+    storageRepository._resetForTests();
+    await storageRepository.claimApplicationState();
+
+    expect(storageRepository.query('knownHubUrls')).toEqual([
+      'https://my-hub.test',
+      'https://other-hub.test',
+    ]);
   });
 
   it('aggregate clear keeps logs, connection prefs, and pre-cradle handshake', async () => {

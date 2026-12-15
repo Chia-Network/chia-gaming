@@ -78,7 +78,8 @@ import {
   type SessionTransportSave,
 } from './saveEnvelope';
 import { storageRepository } from './storageRepository';
-import { SubmissionPump } from './submissionPump';
+import { FeeRetryTracker } from './feeRetryTracker';
+import { SubmissionPump, type FeeOutcome } from './submissionPump';
 import { type SessionModel, type RegisteredGameType } from './types';
 import { cancelRetiredWalletReservations } from './walletReservationRetirement';
 import { type GameIntent, type GameActionRejection } from '@games/host';
@@ -264,6 +265,7 @@ export class SessionController implements PollingGameSession, ReliableCommitCoor
     subscribe: (listener: (body: Uint8Array) => void) => () => void;
   } | null;
   private transactionPublishNerfed = false;
+  private readonly feeRetries = new FeeRetryTracker();
   private lastPeerMessageTime: number = Date.now();
   private keepaliveTimer: ReturnType<typeof setInterval> | null = null;
   readonly reliableTransport: ReliablePeerTransport;
@@ -496,10 +498,12 @@ export class SessionController implements PollingGameSession, ReliableCommitCoor
           error: rewritePastDeadlineRejection(rewriteFeeRateRejection(message)),
         });
       },
+      reportFeeOutcome: (outcome) => this.receiveFeeOutcome(outcome),
       reportLocalFailure: (submission, error) =>
         this.recordLocalSubmissionFailure(submission, error),
       reportError: (error) => this.reportRuntimeError(error),
       requestFreshSync: () => this.requestFreshChainSnapshot(),
+      onFeeWalletWait: (coinId) => this.publishFeeWalletWait(coinId),
     });
     this.submissionPump.providerReady(blockchain?.rpc.isReadyForPlay?.() !== false && !!blockchain);
     this.published = this.presentation(this.state);
@@ -778,6 +782,16 @@ export class SessionController implements PollingGameSession, ReliableCommitCoor
         if (this.pendingFunding === pending) this.pendingFunding = null;
         this.requestCommit();
       }
+    });
+  }
+
+  private receiveFeeOutcome(outcome: FeeOutcome): void {
+    if (!outcome.applied) log(`[wasm] submitTransaction: ${outcome.message}`);
+    if (!this.feeRetries.record(outcome) || outcome.applied) return;
+    this.receiveEvent({
+      type: 'error',
+      error: rewritePastDeadlineRejection(rewriteFeeRateRejection(outcome.message)),
+      retry: 'fee-attachment',
     });
   }
 
@@ -1505,7 +1519,11 @@ export class SessionController implements PollingGameSession, ReliableCommitCoor
         (checkpointFailed || !this.reliableTransport.hasPendingDurability())
       ) {
         const model = this.snapshotModel();
-        const coinsOfInterest = structuredClone(this.getCoinsOfInterest());
+        const coinsOfInterest = this.getCoinsOfInterest().map((coin) => {
+          const snapshot = { ...coin };
+          delete snapshot.timeout_blocks_remaining;
+          return snapshot;
+        });
         if (!this.persistenceActivated) {
           throw new Error(
             'SessionController terminal persistence sealing requires an active runtime',
@@ -1911,6 +1929,9 @@ export class SessionController implements PollingGameSession, ReliableCommitCoor
       }
     }
     this.processResultNow(result);
+    if (this.published.phase === 'on-chain') {
+      this.projectionPending = true;
+    }
     this.retryPendingCoinSolutionDeliveries();
   }
 
@@ -2254,12 +2275,20 @@ export class SessionController implements PollingGameSession, ReliableCommitCoor
       hand: this.activeHand,
       coins: this.getCoinsOfInterest(),
       channelReady: this.isChannelReady(),
+      feeWalletCoinId: this.published?.feeWalletCoinId ?? null,
     };
   }
 
   private render(state: SessionMachineState): void {
     this.published = this.presentation(state);
     this.publishFrontend({ type: 'batch-complete', presentation: this.published });
+  }
+
+  private publishFeeWalletWait(coinId: string | null): void {
+    if (coinId !== null && this.executionRetired) return;
+    if ((this.published.feeWalletCoinId ?? null) === coinId) return;
+    this.published = { ...this.published, feeWalletCoinId: coinId };
+    this.publishFrontend({ type: 'fee-wallet-wait', coinId });
   }
 
   publishReadiness(ready: boolean): void {
@@ -2331,6 +2360,7 @@ export class SessionController implements PollingGameSession, ReliableCommitCoor
     this.pendingEvents.length = 0;
     this.detachStorageRuntime?.();
     this.detachStorageRuntime = null;
+    this.publishFeeWalletWait(null);
   }
 
   receiveEvent(event: WasmEvent): void {
@@ -2351,7 +2381,12 @@ export class SessionController implements PollingGameSession, ReliableCommitCoor
         this.dispatchHostProjection();
         break;
       case 'error':
-        this.dispatch({ type: 'enqueue-error', kind: 'infra-error', message: event.error });
+        this.dispatch({
+          type: 'enqueue-error',
+          kind: 'infra-error',
+          message: event.error,
+          ...(event.retry ? { retry: event.retry } : {}),
+        });
         break;
       case 'game-action-error':
         this.dispatch({ type: 'enqueue-error', kind: 'action-failed', message: event.error });
@@ -2947,6 +2982,12 @@ export class SessionController implements PollingGameSession, ReliableCommitCoor
       }
       case 'controller-retry-funding':
         this.retryFunding();
+        return;
+      case 'controller-retry-fee':
+        // Ask the wallet again for every active transaction still missing its
+        // fee. A success replaces the fee-less broadcast in the mempool.
+        this.feeRetries.retryAll();
+        this.requestFeeUpgrades();
         return;
       case 'controller-abandon-funding':
         this.abandonFunding();

@@ -20,6 +20,7 @@ export interface SessionPreferenceQueries {
   hubAlert: boolean;
   hubUrl: string | undefined;
   lastHubUrl: string | undefined;
+  knownHubUrls: readonly string[];
 }
 
 export type SessionPreferenceUpdate =
@@ -30,7 +31,16 @@ export type SessionPreferenceUpdate =
   | { key: 'defaultFee'; value: bigint }
   | { key: 'activeTab'; value: string }
   | { key: 'unreadGame' | 'walletAlert' | 'hubAlert'; value: boolean }
-  | { key: 'hubUrl' | 'lastHubUrl'; value: string | undefined };
+  | { key: 'hubUrl' | 'lastHubUrl'; value: string | undefined }
+  | { key: 'knownHubUrls'; value: string[] };
+
+/** Most hubs remembered as previously connected. */
+export const KNOWN_HUB_LIMIT = 20;
+
+/** Move `origin` to the front of the known-hub list, keeping it bounded. */
+export function withKnownHub(known: readonly string[], origin: string): string[] {
+  return [origin, ...known.filter((url) => url !== origin)].slice(0, KNOWN_HUB_LIMIT);
+}
 
 export function selectSessionPreference<K extends keyof SessionPreferenceQueries>(
   state: DurableApplicationState,
@@ -51,6 +61,7 @@ export function selectSessionPreference<K extends keyof SessionPreferenceQueries
     hubAlert: preferences.hubAlert ?? false,
     hubUrl: preferences.hubUrl,
     lastHubUrl: preferences.lastHubUrl,
+    knownHubUrls: preferences.knownHubUrls ?? [],
   };
   return values[key];
 }
@@ -77,6 +88,8 @@ function preferencePatch(update: SessionPreferenceUpdate): Partial<SessionPrefer
     case 'hubUrl':
     case 'lastHubUrl':
       return { [update.key]: update.value || undefined };
+    case 'knownHubUrls':
+      return { knownHubUrls: update.value.length > 0 ? update.value : undefined };
     default:
       return { [update.key]: update.value };
   }

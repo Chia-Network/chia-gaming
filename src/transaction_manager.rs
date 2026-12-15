@@ -668,6 +668,10 @@ pub struct WatchedCoin {
 }
 
 impl WatchedCoin {
+    fn timeout_maturity_height(&self) -> Option<u64> {
+        self.birthday?.checked_add(self.timeout_blocks.to_u64())
+    }
+
     fn new(coin: CoinString, timeout_blocks: Timeout, name: Option<String>) -> Self {
         WatchedCoin {
             coin,
@@ -1081,6 +1085,22 @@ impl<C> TransactionManager<C> {
         self.watched_coins.get(coin)
     }
 
+    /// Confirmed blocks still needed before a locally registered timeout claim can be submitted.
+    pub fn timeout_blocks_remaining(&self, coin: &CoinString) -> Option<u64> {
+        let watched = self.watched_coins.get(coin)?;
+        if watched.timeout_claim_semantic.is_none()
+            || watched.claim_submitted
+            || watched.spent_confirmed_at.is_some()
+            || !self.present_coins.contains(coin)
+        {
+            return None;
+        }
+        watched
+            .timeout_maturity_height()?
+            .checked_sub(self.last_snapshot_height)
+            .filter(|blocks| *blocks > 0)
+    }
+
     /// Drain transactions queued for submission to the network.  Each drained
     /// transaction is retained under its monotonic public id and exact canonical
     /// intent fingerprint so its outputs can be resubmitted if a reorg rolls
@@ -1477,12 +1497,9 @@ impl<C: ManagedGameSession> TransactionManager<C> {
     fn evaluate_mature_timeout_claims(&mut self, height: u64) -> Result<(), Error> {
         let mut to_submit: Vec<(TransactionSubmission, Option<TimeoutClaimSemantic>)> = Vec::new();
         for (coin, watched) in self.watched_coins.iter_mut() {
-            let ripe = match watched.birthday {
-                Some(birthday) => birthday
-                    .checked_add(watched.timeout_blocks.to_u64())
-                    .is_some_and(|maturity_height| maturity_height <= height),
-                None => false,
-            };
+            let ripe = watched
+                .timeout_maturity_height()
+                .is_some_and(|maturity_height| maturity_height <= height);
             if ripe
                 && !watched.claim_submitted
                 && watched.spent_confirmed_at.is_none()
@@ -3315,11 +3332,21 @@ mod tests {
         let mut mgr = TransactionManager::new(mock);
         mgr.flush_and_collect(&mut allocator).expect("register");
 
+        assert_eq!(mgr.timeout_blocks_remaining(&coin), None);
         let live = vec![CoinStateRecord {
             coin: coin.clone(),
             created_height: Some(10),
             spent_height: None,
         }];
+        mgr.report_coin_states(&mut allocator, 10, &live)
+            .expect("observe creation");
+        assert_eq!(mgr.timeout_blocks_remaining(&coin), Some(5));
+        mgr.report_coin_states(&mut allocator, 14, &live)
+            .expect("advance height");
+        assert_eq!(mgr.timeout_blocks_remaining(&coin), Some(1));
+        mgr.report_coin_states(&mut allocator, 11, &live)
+            .expect("roll back height");
+        assert_eq!(mgr.timeout_blocks_remaining(&coin), Some(4));
         mgr.report_coin_states(&mut allocator, 15, &live)
             .expect("mature claim");
 
@@ -3327,6 +3354,7 @@ mod tests {
             mgr.cradle().submitted_timeout_claims,
             vec![TimeoutClaimSemantic::ChannelTimeoutFinish]
         );
+        assert_eq!(mgr.timeout_blocks_remaining(&coin), None);
         assert_eq!(mgr.drain_submissions().unwrap().submissions.len(), 1);
     }
 
@@ -5901,6 +5929,42 @@ mod tests {
     }
 
     #[test]
+    fn fee_attachment_failure_warning_has_no_doubled_period() {
+        let target_coin = test_coin(0x73);
+        let protocol_bundle = test_bundle("fallback-period");
+        let mut manager = TransactionManager::new(PersistableMockGameSession);
+        manager.configure_fee(FeeConfiguration {
+            amount: Amount::new(15),
+            attachment_failure_policy: AttachmentFailurePolicy::SubmitWithoutFee,
+        });
+        manager.pending_submissions.push(PendingSubmission {
+            id: None,
+            submission: TransactionSubmission::attach_to(protocol_bundle, None, &target_coin),
+            fee_intent: SubmissionFeeIntent::Attach {
+                target: target_coin.to_coin_id(),
+                amount: Amount::new(15),
+                attachment_failure_policy: AttachmentFailurePolicy::SubmitWithoutFee,
+            },
+        });
+        let drained = manager.drain_submissions().unwrap().submissions.remove(0);
+        let finalized = manager
+            .finalize_submission_attempt(
+                drained.attempt_token,
+                SubmissionFeeSource::Failed("Request expired. Please try again.".to_string()),
+                &Hash::default(),
+                1,
+            )
+            .unwrap()
+            .expect("test attempt must remain current");
+        assert_eq!(
+            finalized.warning.as_deref(),
+            Some(
+                "Configured fee was not applied: Request expired. Please try again. The transaction will be attempted without a fee."
+            )
+        );
+    }
+
+    #[test]
     fn fee_attachment_failure_uses_captured_liveness_policy() {
         let target_coin = test_coin(0x72);
         let protocol_bundle = test_bundle("fallback-protocol");
@@ -6044,6 +6108,13 @@ mod tests {
             .unwrap()
             .expect("test attempt must remain current");
         assert!(!unavailable_upgrade.should_broadcast);
+        // Nothing new is sent: the notice must not promise another broadcast.
+        assert_eq!(
+            unavailable_upgrade.warning.as_deref(),
+            Some(
+                "Configured fee was not applied: still unavailable. The transaction is still pending without a fee."
+            )
+        );
         assert!(restored.drain_submissions().unwrap().submissions.is_empty());
 
         let mut allocator = AllocEncoder::new();

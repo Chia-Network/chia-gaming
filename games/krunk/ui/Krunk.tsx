@@ -787,7 +787,9 @@ const Krunk: React.FC<KrunkProps> = ({ view, onGameLog }) => {
       <div className="flex gap-6 items-start justify-center">
         {/* Left: Bob's guessing board (my guesses) */}
         <div className={boardClass(guessBoardActive)}>
-          <p className="text-sm font-semibold text-canvas-text-contrast">Your guesses</p>
+          <p className="text-center text-sm font-semibold text-canvas-text-contrast">
+            Hand {bobMemberIndex + 1} · Your guesses
+          </p>
           <Grid
             guesses={displayedBobGuesses}
             draft={guessDraft}
@@ -818,8 +820,8 @@ const Krunk: React.FC<KrunkProps> = ({ view, onGameLog }) => {
 
         {/* Right: Alice's board (opponent guessing my word) */}
         <div className={boardClass(wordBoardActive)}>
-          <p className="text-sm font-semibold text-canvas-text-contrast">
-            {themLabel}&apos;s guesses
+          <p className="text-center text-sm font-semibold text-canvas-text-contrast">
+            Hand {aliceMemberIndex + 1} · {themLabel}&apos;s guesses
           </p>
           <Grid
             guesses={krunkGuessesWithQueued(aliceHand.gameState.guesses, opponentRows.slice(0, -1))}

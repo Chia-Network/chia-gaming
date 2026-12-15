@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 
+import type { HubFrameState } from './parentLink';
+
 export interface Player {
   id: string;
   alias: string;
@@ -71,6 +73,10 @@ export function useHubSocket(hubUrl: string, sessionId: string) {
   const pendingOutboundRef = useRef<Record<string, unknown>[]>([]);
   const joinedAliasRef = useRef<string | null>(null);
   const hasConnectedRef = useRef(false);
+  const reconnectNowRef = useRef<() => void>(() => {});
+  // Set by a 4001 close: another tab holds this player. Stays until reload,
+  // so nothing here dials back in and displaces that tab.
+  const blockedRef = useRef(false);
 
   const send = useCallback((payload: Record<string, unknown>, queueIfClosed = true) => {
     const ws = wsRef.current;
@@ -90,6 +96,7 @@ export function useHubSocket(hubUrl: string, sessionId: string) {
     const wsUrl = toWsUrl(hubUrl);
 
     closingRef.current = false;
+    blockedRef.current = false;
     setReconnectBlocked(false);
     setInitialConnectionFailed(false);
     hasConnectedRef.current = false;
@@ -120,6 +127,7 @@ export function useHubSocket(hubUrl: string, sessionId: string) {
         pendingWsRef.current = null;
         wsRef.current = ws;
         reconnectAttemptRef.current = 0;
+        setReconnectBlocked(false);
         setIsConnected(true);
         setHasConnected(true);
         hasConnectedRef.current = true;
@@ -221,6 +229,7 @@ export function useHubSocket(hubUrl: string, sessionId: string) {
           setInitialConnectionFailed(true);
         }
         if (event.code === 4001) {
+          blockedRef.current = true;
           setReconnectBlocked(true);
           return;
         }
@@ -247,6 +256,19 @@ export function useHubSocket(hubUrl: string, sessionId: string) {
 
     connect();
 
+    // Skip any backoff wait; a socket that is open or opening is left alone.
+    reconnectNowRef.current = () => {
+      if (closingRef.current || blockedRef.current || wsRef.current || pendingWsRef.current) {
+        return;
+      }
+      if (reconnectTimerRef.current !== null) {
+        clearTimeout(reconnectTimerRef.current);
+        reconnectTimerRef.current = null;
+      }
+      reconnectAttemptRef.current = 0;
+      connect();
+    };
+
     const onBeforeUnload = () => {
       try {
         wsRef.current?.close();
@@ -263,6 +285,7 @@ export function useHubSocket(hubUrl: string, sessionId: string) {
 
     return () => {
       window.removeEventListener('beforeunload', onBeforeUnload);
+      reconnectNowRef.current = () => {};
       closingRef.current = true;
       setIsConnected(false);
       if (reconnectTimerRef.current !== null) {
@@ -376,6 +399,14 @@ export function useHubSocket(hubUrl: string, sessionId: string) {
   );
 
   const isReconnecting = hasConnected && !isConnected;
+  const connectionState: HubFrameState = reconnectBlocked
+    ? 'blocked'
+    : isConnected
+      ? 'connected'
+      : hasConnected || initialConnectionFailed
+        ? 'reconnecting'
+        : 'connecting';
+  const reconnectNow = useCallback(() => reconnectNowRef.current(), []);
 
   return {
     players,
@@ -387,6 +418,8 @@ export function useHubSocket(hubUrl: string, sessionId: string) {
     isReconnecting,
     initialConnectionFailed,
     reconnectBlocked,
+    connectionState,
+    reconnectNow,
     savedAlias,
     aliasLoaded,
     joinHub,

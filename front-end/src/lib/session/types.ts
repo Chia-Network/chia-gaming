@@ -151,7 +151,7 @@ export interface QueuedNotificationModel {
 }
 
 /** Retryable operation; dismissing its notification gives the operation up. */
-export type NotificationRetry = 'channel-funding';
+export type NotificationRetry = 'channel-funding' | 'fee-attachment';
 
 export type PendingProposalLifecycle =
   | 'local-outgoing'
@@ -240,14 +240,28 @@ export type GameDashboardActionLabel =
 
 export type BannerTone = 'idle' | 'playing' | 'pings-bad' | 'on-chain' | 'ended';
 
+export interface DashboardWait {
+  label: string;
+  detail?: string;
+  needsAction?: boolean;
+}
+
 export interface GameDashboardViewModel {
   bannerTone: BannerTone;
+  modeLabel: string | null;
+  wait: DashboardWait | null;
   channelStatusLabel: string;
   channelDetail: string | null;
   havePotato: boolean;
   handStatusLabel: string;
   handDetail: string | null;
-  lifecycleRows: Array<{ id: string; label: string; statusLabel: string; detail: string | null }>;
+  lifecycleRows: Array<{
+    id: string;
+    label: string;
+    statusLabel: string;
+    detail: string | null;
+    wait: DashboardWait;
+  }>;
   actionLabel: GameDashboardActionLabel;
   actionEnabled: boolean;
   actionKind: GameDashboardActionKind;

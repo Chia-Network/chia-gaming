@@ -11,8 +11,8 @@
   "dependencies": {
     "class-variance-authority": "0.7.1",
     "cn": "0.5.2",
-    "lucide-react": "1.85.0",
-    "radix-ui": "1.8.1"
+    "lucide-react": "1.89.0",
+    "radix-ui": "1.8.4"
   },
   "peerDependencies": {
     "react": "19.3.1"

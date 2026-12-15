@@ -174,7 +174,9 @@ export function reduceChannelEvent(
     }
     case 'retry-channel': {
       const failed = state.model.channel.queue[0];
-      if (failed?.retry !== 'channel-funding') return { state, effects: [] };
+      if (failed?.retry !== 'channel-funding' && failed?.retry !== 'fee-attachment') {
+        return { state, effects: [] };
+      }
       return {
         state: {
           ...state,
@@ -183,7 +185,11 @@ export function reduceChannelEvent(
             channel: { ...state.model.channel, queue: state.model.channel.queue.slice(1) },
           },
         },
-        effects: [{ type: 'controller-retry-funding' }],
+        effects: [
+          failed.retry === 'channel-funding'
+            ? { type: 'controller-retry-funding' }
+            : { type: 'controller-retry-fee' },
+        ],
       };
     }
     case 'dismiss-game-notification':
