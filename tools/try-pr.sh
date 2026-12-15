@@ -18,6 +18,11 @@
 # head commit. It runs that PR's code on this machine with your permissions.
 set -eo pipefail
 
+# Bash reads a script as it runs it. Wrapping the body in a group makes it
+# parse the whole file first, so editing or replacing the file mid-run (a
+# checkout or pull while a prompt waits) can't break the run.
+{
+
 DEFAULT_REPO="${TRY_PR_REPO:-Chia-Network/chia-gaming}"
 REPO="$DEFAULT_REPO"
 # The name: in .github/workflows/try-pr.yml.
@@ -256,6 +261,7 @@ tar -xzf "$BUNDLE/download/chia-gaming-try-sim-$PLATFORM/chia-gaming-try-sim-$PL
 # stop_run ignores further signals while run.sh stops its services: a second
 # Ctrl-C would otherwise end this wait early and delete the bundle under them.
 RUN_PID=""
+# shellcheck disable=SC2329 # called from the traps below
 stop_run() {
     trap '' INT TERM HUP
     # $! covers a signal between starting run.sh and recording RUN_PID: this
@@ -283,3 +289,5 @@ set -m
 RUN_PID=$!
 set +m
 wait "$RUN_PID"
+exit
+}

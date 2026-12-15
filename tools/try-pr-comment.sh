@@ -71,8 +71,6 @@ $status
 bash <(curl -fsSL https://raw.githubusercontent.com/$GH_REPO/main/tools/try-pr.sh) https://github.com/$GH_REPO/pull/$PR_NUMBER
 \`\`\`
 
-This downloads the bundle CI built for the pull request's latest commit, merged with \`main\`. It runs the simulator, hub and development player app on your machine and opens a browser window per player. It needs Node.js 24 and the GitHub CLI (\`gh\`), and offers to install and log in to \`gh\` if needed. Bundles are built for Apple Silicon macOS and for x86-64 Linux with glibc 2.34 or later (Ubuntu 22.04, Debian 12, RHEL 9 or newer); on Windows, use WSL.
-
 It runs this pull request's code with your permissions. Read the changes first if you don't know the author."
 
 if [ -n "${DRY_RUN:-}" ]; then
