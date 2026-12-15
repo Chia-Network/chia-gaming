@@ -113,9 +113,15 @@ fi
 # ── Pull request and CI run ──────────────────────────────────────────
 
 echo "=== Looking up $REPO#$PR ==="
-PR_FIELDS=$(gh pr view "$PR" --repo "$REPO" \
-    --json headRefOid,title,url,state,author,headRefName,headRepositoryOwner,isCrossRepository \
-    --template '{{.headRefOid}}{{"\x1f"}}{{.state}}{{"\x1f"}}{{.author.login}}{{"\x1f"}}{{with .headRepositoryOwner}}{{.login}}{{else}}(deleted){{end}}:{{.headRefName}}{{"\x1f"}}{{.isCrossRepository}}{{"\x1f"}}{{.url}}{{"\x1f"}}{{.title}}')
+# GitHub's REST API through `gh api`, here and below, rather than newer gh
+# subcommand flags: Linux distributions ship old gh releases.
+# A deleted fork leaves head.repo null.
+PR_FIELDS=$(gh api "repos/$REPO/pulls/$PR" --jq '[
+    .head.sha, .state, .user.login,
+    ((.head.repo.owner.login // "(deleted)") + ":" + .head.ref),
+    (.head.repo.full_name != .base.repo.full_name | tostring),
+    .html_url, .title
+] | join("\u001f")')
 IFS="$SEP" read -r SHA STATE AUTHOR HEAD FROM_FORK PR_URL TITLE <<< "$PR_FIELDS"
 # The title and branch come from the pull request's author and are shown
 # right before asking to run their code: drop control characters, so escape
@@ -129,12 +135,10 @@ HEAD=$(strip_controls "$HEAD")
 [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || die "could not read the head commit of $REPO#$PR"
 
 # This commit's runs of the workflow, newest first, one per line. Matched by
-# name rather than with --workflow, which only finds workflows that are
-# already on the default branch.
-RUNS=$(gh run list --repo "$REPO" --commit "$SHA" --limit 100 \
-    --json databaseId,status,conclusion,url,workflowName \
-    --jq "map(select(.workflowName == \"$WORKFLOW_NAME\"))
-          | .[] | [(.databaseId | tostring), .status, .conclusion, .url] | join(\"\\u001f\")")
+# name, which also finds the workflow before it reaches the default branch.
+RUNS=$(gh api "repos/$REPO/actions/runs?head_sha=$SHA&per_page=100" --jq "
+    .workflow_runs | map(select(.name == \"$WORKFLOW_NAME\")) | sort_by(.created_at) | reverse
+    | .[] | [(.id | tostring), .status, (.conclusion // \"\"), .html_url] | join(\"\\u001f\")")
 [ -n "$RUNS" ] || die "no \"$WORKFLOW_NAME\" run for $SHA yet. CI may not have started; check $PR_URL/checks"
 
 # Pick, in order: the newest successful run that still has this platform's
@@ -152,7 +156,7 @@ while IFS= read -r run; do
         # reading it as a missing bundle.
         artifacts=$(gh api "repos/$REPO/actions/runs/$RUN_ID/artifacts" --jq \
             "[.artifacts[] | select(.expired | not) | .name
-              | select(. == \"chia-gaming-try-web\" or . == \"chia-gaming-try-sim-$PLATFORM\")] | length")
+              | select(. == \"chia-gaming-try-web\" or . == \"chia-gaming-try-sim-$PLATFORM\")] | unique | length")
         if [ "$artifacts" = 2 ]; then
             RUN_FIELDS=$run
             break
@@ -166,7 +170,7 @@ if [ -z "$RUN_FIELDS" ]; then
     if [ -n "$RUNNING_FIELDS" ]; then
         RUN_FIELDS=$RUNNING_FIELDS
     elif [ "$EXPIRED" -eq 1 ]; then
-        die "the bundle for $SHA has expired. Re-run the \"$WORKFLOW_NAME\" workflow, or push a commit, to build a new one: $PR_URL/checks"
+        die "the bundle for $SHA ($PLATFORM) is no longer available; bundles expire after 14 days. Re-run the \"$WORKFLOW_NAME\" workflow, or push a commit, to build a new one: $PR_URL/checks"
     else
         RUN_FIELDS=$(printf '%s\n' "$RUNS" | sed -n 1p)
     fi
@@ -177,7 +181,7 @@ if [ "$RUN_STATUS" != completed ]; then
     echo "The bundle for $SHA is still building ($RUN_URL)."
     [ "$ASSUME_YES" -eq 1 ] || ask "Wait for it?" || exit 1
     gh run watch "$RUN_ID" --repo "$REPO" > /dev/null
-    RUN_CONCLUSION=$(gh run view "$RUN_ID" --repo "$REPO" --json conclusion --jq .conclusion)
+    RUN_CONCLUSION=$(gh api "repos/$REPO/actions/runs/$RUN_ID" --jq '.conclusion // ""')
 fi
 case "$RUN_CONCLUSION" in
     success) ;;
@@ -247,22 +251,30 @@ tar -xzf "$BUNDLE/download/chia-gaming-try-sim-$PLATFORM/chia-gaming-try-sim-$PL
 # and is passed on, rather than waiting for run.sh to exit on its own. Job
 # control puts it in its own process group: Ctrl-C then reaches only this
 # shell, which stops run.sh in order, instead of also killing its services
-# under it.
-set -m
-"$BUNDLE/web/run.sh" "$BUNDLE/sim/chia-gaming-sim" "${RUN_ARGS[@]}" &
-RUN_PID=$!
-set +m
-# Ignores further signals while run.sh stops its services: a second Ctrl-C
-# would otherwise end this wait early and delete the bundle under them.
+# under it. The traps go in first, so no signal falls between the start of
+# run.sh and its traps.
+#
+# stop_run ignores further signals while run.sh stops its services: a second
+# Ctrl-C would otherwise end this wait early and delete the bundle under them.
+RUN_PID=""
 stop_run() {
     trap '' INT TERM HUP
-    kill -TERM "$RUN_PID" 2>/dev/null || true
-    while kill -0 "$RUN_PID" 2>/dev/null; do
-        wait "$RUN_PID" || true
-    done
+    # $! covers a signal between starting run.sh and recording RUN_PID: this
+    # shell starts no other background job.
+    RUN_PID=${RUN_PID:-$!}
+    if [ -n "$RUN_PID" ]; then
+        kill -TERM "$RUN_PID" 2>/dev/null || true
+        while kill -0 "$RUN_PID" 2>/dev/null; do
+            wait "$RUN_PID" || true
+        done
+    fi
     exit "$1"
 }
 trap 'stop_run 130' INT
 trap 'stop_run 143' TERM
 trap 'stop_run 129' HUP
+set -m
+"$BUNDLE/web/run.sh" "$BUNDLE/sim/chia-gaming-sim" "${RUN_ARGS[@]}" &
+RUN_PID=$!
+set +m
 wait "$RUN_PID"
