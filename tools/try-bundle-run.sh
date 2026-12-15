@@ -171,12 +171,16 @@ echo "════════════════════════�
 # The services are already up and the URLs printed, so a browser that fails
 # to open is reported, not fatal.
 # By platform: on Debian and Ubuntu, `open` is kbd's alias for openvt.
+# xdg-open runs detached, because it may start the browser and wait for it
+# to exit, which would hold run.sh here and keep it from stopping.
 open_url() {
     if [ "$(uname -s)" = Darwin ]; then
-        open "$1"
+        open "$1" || echo "Could not open a browser; open $1 yourself." >&2
+    elif command -v xdg-open >/dev/null 2>&1; then
+        nohup xdg-open "$1" >/dev/null 2>&1 &
     else
-        xdg-open "$1" >/dev/null 2>&1
-    fi || echo "Could not open a browser; open $1 yourself." >&2
+        echo "No xdg-open to open a browser with; open $1 yourself." >&2
+    fi
 }
 if [ "$OPEN_BROWSER" -eq 1 ]; then
     open_url "$PLAYER_URL"
