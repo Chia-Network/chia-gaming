@@ -32,9 +32,11 @@ overrides:
   minimatch@9.0.9: ^11.0.1
   minimatch@10.2.6: ^11.0.1
   zod@4.4.3: 4.6.7
-  # electron-builder pins tar ^7; every node-tar advisory is fixed only in 8.x.
-  # app-builder-lib uses just tar.create/tar.extract.
+  # electron-builder and node-gyp pin tar ^7; every node-tar advisory is fixed
+  # only in 8.x. app-builder-lib uses just tar.create/tar.extract, node-gyp
+  # just tar.extract.
   'app-builder-lib>tar': ^8.0.2
+  'node-gyp>tar': ^8.0.2
 
 auditConfig:
   ignoreGhsas:
