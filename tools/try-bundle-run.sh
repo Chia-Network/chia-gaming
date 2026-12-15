@@ -32,11 +32,19 @@ if ! node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 24 ? 0
     exit 1
 fi
 
-# Both loopback addresses: the browser may resolve localhost to ::1 first,
-# where another server would shadow ours on 127.0.0.1.
+# Local probes bypass any HTTP proxy, which would otherwise answer for them.
+probe() {
+    curl -s -o /dev/null --max-time 2 --noproxy '*' "$@"
+}
+
+# The player app and hub also on ::1, where a browser may resolve localhost
+# first and another server would shadow ours on 127.0.0.1. The app reaches
+# the simulator only at 127.0.0.1.
+port_in_use() {
+    probe "http://127.0.0.1:$1/" || { [ "$1" != "$SIM_PORT" ] && probe "http://[::1]:$1/"; }
+}
 for port in "$GAME_PORT" "$HUB_PORT" "$SIM_PORT"; do
-    if curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$port/" ||
-        curl -s -o /dev/null --max-time 2 "http://[::1]:$port/"; then
+    if port_in_use "$port"; then
         echo "Port $port is already in use. Stop whatever is using it (run-local-demo.sh?) and try again." >&2
         [ "$port" = "$SIM_PORT" ] || echo "Or set GAME_PORT / HUB_PORT to free ports." >&2
         exit 1
@@ -96,7 +104,7 @@ wait_ready() {
         [ "${NAMES[$i]}" = "$name" ] && pid=${PIDS[$i]}
     done
     for _ in $(seq 1 60); do
-        if curl -s -o /dev/null --max-time 2 "$@"; then
+        if probe "$@"; then
             return
         fi
         if ! kill -0 "$pid" 2>/dev/null; then
