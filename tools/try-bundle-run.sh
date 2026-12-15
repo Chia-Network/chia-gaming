@@ -1,0 +1,166 @@
+#!/bin/bash
+# Run an unpacked try bundle: the simulator, the hub, and the development
+# player app, all on this machine. tools/build-try-bundle.sh stages this file
+# as run.sh at the root of chia-gaming-try-web.tgz, and tools/try-pr.sh runs it.
+#
+# Usage: run.sh <simulator-binary> [--no-open]
+#
+# GAME_PORT (default 3002) and HUB_PORT (default 3003) move the player app and
+# hub. The simulator always uses port 5800, which the player app expects.
+# Press Ctrl-C to stop everything.
+set -eo pipefail
+
+BUNDLE_DIR="$(cd "$(dirname "$0")" && pwd)"
+SIM_BIN="${1:?usage: $0 <simulator-binary> [--no-open]}"
+OPEN_BROWSER=1
+if [ $# -gt 1 ]; then
+    [ $# -eq 2 ] && [ "$2" = --no-open ] || { echo "usage: $0 <simulator-binary> [--no-open]" >&2; exit 1; }
+    OPEN_BROWSER=0
+fi
+
+GAME_PORT="${GAME_PORT:-3002}"
+HUB_PORT="${HUB_PORT:-3003}"
+SIM_PORT=5800
+PLAYER_URL="http://localhost:$GAME_PORT/"
+# A second origin for the second player, so the two keep separate browser
+# storage instead of fighting over one session.
+PLAYER_2_URL="http://127.0.0.1:$GAME_PORT/"
+HUB_URL="http://localhost:$HUB_PORT"
+
+if ! node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 24 ? 0 : 1)' 2>/dev/null; then
+    echo "Node.js 24 or later is required (found: $(node --version 2>/dev/null || echo none))." >&2
+    exit 1
+fi
+
+for port in "$GAME_PORT" "$HUB_PORT" "$SIM_PORT"; do
+    if curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$port/"; then
+        echo "Port $port is already in use. Stop whatever is using it (run-local-demo.sh?) and try again." >&2
+        [ "$port" = "$SIM_PORT" ] || echo "Or set GAME_PORT / HUB_PORT to free ports." >&2
+        exit 1
+    fi
+done
+
+LOG_DIR="$(mktemp -d "${TMPDIR:-/tmp}/chia-gaming-try-logs.XXXXXX")"
+NAMES=()
+PIDS=()
+CLEANED_UP=0
+
+cleanup() {
+    [ "$CLEANED_UP" -eq 0 ] || return
+    CLEANED_UP=1
+    echo ""
+    echo "=== Stopping services ==="
+    for pid in "${PIDS[@]}"; do
+        kill -TERM "$pid" 2>/dev/null || true
+    done
+    for _ in $(seq 1 50); do
+        local running=0
+        for pid in "${PIDS[@]}"; do
+            if kill -0 "$pid" 2>/dev/null; then
+                running=1
+                break
+            fi
+        done
+        [ "$running" -eq 0 ] && break
+        sleep 0.1
+    done
+    for pid in "${PIDS[@]}"; do
+        kill -KILL "$pid" 2>/dev/null || true
+        wait "$pid" 2>/dev/null || true
+    done
+    echo "Stopped. Logs are in $LOG_DIR"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+# start <name> <command...>: run a service in the background, logging to a file.
+start() {
+    local name=$1
+    shift
+    "$@" > "$LOG_DIR/$name.log" 2>&1 &
+    NAMES+=("$name")
+    PIDS+=($!)
+}
+
+# wait_ready <name> <curl args...>: wait until the service answers, failing
+# with its log if it exits or takes longer than 30 seconds.
+wait_ready() {
+    local name=$1
+    shift
+    local pid=""
+    for i in "${!NAMES[@]}"; do
+        [ "${NAMES[$i]}" = "$name" ] && pid=${PIDS[$i]}
+    done
+    for _ in $(seq 1 60); do
+        if curl -s -o /dev/null --max-time 2 "$@"; then
+            return
+        fi
+        if ! kill -0 "$pid" 2>/dev/null; then
+            echo "The $name exited during startup. Last lines of its log:" >&2
+            tail -n 30 "$LOG_DIR/$name.log" >&2
+            exit 1
+        fi
+        sleep 0.5
+    done
+    echo "The $name did not start within 30 seconds. Last lines of its log:" >&2
+    tail -n 30 "$LOG_DIR/$name.log" >&2
+    exit 1
+}
+
+echo "=== Starting simulator on port $SIM_PORT ==="
+start simulator env CHIA_GAMING_SIM_LISTEN_ADDR="127.0.0.1:$SIM_PORT" "$SIM_BIN"
+
+echo "=== Starting player app on $PLAYER_URL ==="
+start player node "$BUNDLE_DIR/player/static-server.js" "$BUNDLE_DIR/player" "$GAME_PORT"
+
+echo "=== Starting hub on $HUB_URL ==="
+start hub env PORT="$HUB_PORT" node "$BUNDLE_DIR/hub/service.js" \
+    --self "$HUB_URL" \
+    --dir "$BUNDLE_DIR/hub" \
+    --redirect-html-to "$PLAYER_URL"
+
+wait_ready simulator -X POST "http://127.0.0.1:$SIM_PORT/health"
+wait_ready player "$PLAYER_URL"
+wait_ready hub "$HUB_URL/"
+
+echo ""
+echo "════════════════════════════════════════════════════════"
+echo "  Built from: $(cat "$BUNDLE_DIR/SOURCE_SHA")"
+echo ""
+echo "  Player 1:   $PLAYER_URL"
+echo "  Player 2:   $PLAYER_2_URL"
+echo "  Hub:        $HUB_URL"
+echo ""
+echo "  In each window choose \"Continue with Simulator\", then"
+if [ "$HUB_PORT" = 3003 ]; then
+    echo "  connect to the local hub."
+else
+    echo "  enter $HUB_URL as the hub."
+fi
+echo ""
+echo "  Logs:       $LOG_DIR"
+echo "  Press Ctrl-C to stop."
+echo "════════════════════════════════════════════════════════"
+
+if [ "$OPEN_BROWSER" -eq 1 ]; then
+    if command -v open >/dev/null 2>&1; then
+        open "$PLAYER_URL"
+        open "$PLAYER_2_URL"
+    elif command -v xdg-open >/dev/null 2>&1; then
+        xdg-open "$PLAYER_URL" >/dev/null 2>&1 || true
+        xdg-open "$PLAYER_2_URL" >/dev/null 2>&1 || true
+    fi
+fi
+
+# Stop everything as soon as any service exits.
+while true; do
+    for i in "${!PIDS[@]}"; do
+        if ! kill -0 "${PIDS[$i]}" 2>/dev/null; then
+            echo "The ${NAMES[$i]} stopped unexpectedly. Last lines of its log:" >&2
+            tail -n 30 "$LOG_DIR/${NAMES[$i]}.log" >&2
+            exit 1
+        fi
+    done
+    sleep 1
+done

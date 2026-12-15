@@ -32,6 +32,43 @@ There are two game modes: playing on a simulated blockchain, or on Chia's mainne
 To play on mainnet, you must have the Chia Wallet 2.7.1 or later running and
 configured, with at least 1000 mojos in your wallet.
 
+## Try a pull request without building it
+
+CI builds a runnable bundle for every pull request into `main`
+(`.github/workflows/try-pr.yml`). To download and run one, with no checkout
+needed:
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/Chia-Network/chia-gaming/main/tools/try-pr.sh) <pr-number>
+```
+
+From a checkout, `tools/try-pr.sh <pr-number>` does the same. It accepts a pull request
+number or URL.
+
+The script finds the bundle built from the pull request's head commit and asks
+before running it. It then starts the simulator, the hub and the development
+player app, and opens one browser window per player. The two windows use
+`localhost` and `127.0.0.1`, so each player gets its own browser storage. In
+each one, choose "Continue with Simulator" and connect to the local hub. Press
+Ctrl-C to stop.
+
+- It needs Node 24, and the GitHub CLI logged in to github.com, because GitHub
+  only lets signed-in users download CI artifacts. If `gh` is missing or logged
+  out, the script offers to install it with Homebrew and runs `gh auth login`.
+- The simulator is built for Apple Silicon macOS and x86-64 Linux. On
+  Windows, run the script in WSL.
+- It uses the same ports as `run-local-demo.sh`, so stop that first.
+  `GAME_PORT` and `HUB_PORT` move the player app and hub.
+- If the build is still running, the script offers to wait for it.
+  Bundles expire after 14 days; rerun the workflow to rebuild one.
+- Downloads are kept under `~/.cache/chia-gaming-try/`. `--clean` deletes
+  them.
+- The bundle is the pull request's own code, running on your machine with your
+  permissions. The script names the author and warns about forks; read the
+  changes first when you don't know the author.
+
+`tools/build-try-bundle.sh` builds the same archives locally.
+
 ## Prerequisites
 
 - **Rust** via rustup. The repository pins Rust 1.97.1 and the
