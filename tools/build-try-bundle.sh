@@ -20,6 +20,9 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 OUT_DIR="$ROOT_DIR/deploy_try"
+# From the repository root, wherever the script is run from: cargo finds the
+# root crate there, and rustup reads rust-toolchain.toml from there.
+cd "$ROOT_DIR"
 
 usage() {
     echo "Usage: $0 web [--source-sha=<sha>] | simulator --platform=<os>-<arch>" >&2
