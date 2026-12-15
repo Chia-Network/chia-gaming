@@ -111,7 +111,7 @@ describe('game package proposal adapters', () => {
   });
 
   it('projects display text through the package codec', () => {
-    expect(describeReceivedProposal(SPACE_PROPOSAL)).toContain('minimum raise 10 mojos');
+    expect(describeReceivedProposal(SPACE_PROPOSAL)).toContain('minimum raise 0.00000000001 XCH');
     expect(() => describeReceivedProposal({ ...SPACE_PROPOSAL, parameters: '10' })).toThrow(
       'parameters are invalid',
     );
@@ -146,7 +146,7 @@ describe('game package proposal adapters', () => {
     };
     expect(pendingProposalFromProposalMade({ ...base, id: null as never })).toBeNull();
     expect(pendingProposalFromProposalMade({ ...base, sender_is_player_a: 1 })).toBeNull();
-    for (const parameters of ['10', Uint8Array.of(10)]) {
+    for (const parameters of ['10', Uint8Array.of(10), [1_001n, 10n]]) {
       expect(pendingProposalFromProposalMade({ ...base, parameters })).toMatchObject({
         id: '4',
         lifecycle: 'peer-cancel-queued',

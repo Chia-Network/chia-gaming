@@ -37,6 +37,7 @@ export interface SessionPreferencesSave {
   /** The chosen card deck id for each game that offers decks. */
   cardDecks?: Record<string, string>;
   defaultFee?: bigint;
+  /** Compatibility with saves written when fee entry offered a unit switch. */
   feeUnit?: 'mojo' | 'xch';
   hubUrl?: string;
   // Last hub the user connected to. Kept on disconnect so the hub picker can prefill it.

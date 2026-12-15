@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ToggleGroup, ToggleGroupItem } from 'chia-gaming-ui/components/toggle-group';
 import type { GameMountView } from '../../host';
 import { describeSpacePokerHand, formatSpacepokerHandLog } from './handPresentation';
-import { formatSpacepokerAmount } from './formatting';
+import { formatXch } from 'chia-gaming-ui/lib/currency';
 import { SpacePokerActionControls } from './SpacePokerActionControls';
 import { SpacePokerRules } from './SpacePokerRules';
 import { SpacePokerHandHistory, SpacePokerTable } from './SpacePokerTable';
@@ -16,7 +16,7 @@ import {
 import { SpHandler, type SpacepokerDisplayMode, useSpacepokerHand } from './useSpacepokerHand';
 import type { SpacepokerHand } from './serialize';
 
-const DISPLAY_MODES: SpacepokerDisplayMode[] = ['xch', 'mojos', 'units'];
+const DISPLAY_MODES: SpacepokerDisplayMode[] = ['xch', 'units'];
 
 export interface SpacePokerProps {
   view: GameMountView<SpacepokerHand>;
@@ -84,7 +84,7 @@ export default function SpacePoker({ view, onGameLog }: SpacePokerProps) {
         sp.coinTossIOpen,
         sp.betUnit,
         stackSize,
-        formatSpacepokerAmount,
+        formatXch,
       ),
     );
   }, [
@@ -154,7 +154,7 @@ export default function SpacePoker({ view, onGameLog }: SpacePokerProps) {
           aria-label="Amount display"
           value={sp.displayMode}
           onValueChange={(mode) => {
-            if (mode === 'xch' || mode === 'mojos' || mode === 'units') sp.setDisplayMode(mode);
+            if (mode === 'xch' || mode === 'units') sp.setDisplayMode(mode);
           }}
         >
           {DISPLAY_MODES.map((mode) => (

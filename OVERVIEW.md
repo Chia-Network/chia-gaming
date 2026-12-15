@@ -10,15 +10,14 @@ codebase — a system for playing two-player games over Chia state channels.
 For detailed coverage of specific areas, see [Further Reading](#further-reading)
 at the end of this document.
 
-**Early beta status:** The project works, but bugs are still likely. Its
-unreleased-format policy is stated in
-[Unreleased app-owned formats](#unreleased-app-owned-formats).
+**Early beta status:** The project works, but bugs are still likely. See
+[Early-release compatibility](#early-release-compatibility) for the release policy.
 
 ## Table of Contents
 
 - [Overview](#overview)
 - [Design Philosophy: Fail Fast](#design-philosophy-fail-fast)
-- [Unreleased app-owned formats](#unreleased-app-owned-formats)
+- [Early-release compatibility](#early-release-compatibility)
 - [Persistence transactionality](#persistence-transactionality)
 - [State Channels: The Core Idea](#state-channels-the-core-idea)
 - [Coin Hierarchy](#coin-hierarchy)
@@ -88,20 +87,15 @@ later.
 
 ---
 
-## Unreleased app-owned formats
+<a id="unreleased-app-owned-formats"></a>
 
-Before the initial beta, no player-app or hub persistence format is a released
-compatibility contract. App-owned browser envelopes, IndexedDB layouts, WASM
-cradles, and game-owned saved state therefore decode only their current format:
-incompatible changes advance the relevant version, with no migration,
-predecessor fallback, alias, or dual read for formats that never shipped.
-Explicit versions remain in place as centralized migration hooks for the first
-released predecessor.
+## Early-release compatibility
 
-This policy does not relax deployed external compatibility. Wallet and Cloud
-RPCs, Chia offer compression and bech32 handling, Coinset JSON, peer and
-on-chain protocols, and historical signed-unroll recognition remain
-compatibility-sensitive contracts.
+Early releases may break compatibility with earlier peer protocol and app-owned
+persistence formats. The peer protocol version stays fixed during development.
+An incompatible release bumps it immediately before publication. See
+[Early-release compatibility and versioning](AGENTS.md#early-release-compatibility-and-versioning)
+for the full policy.
 
 ---
 
@@ -717,10 +711,9 @@ The repository includes three production reference games:
 - **Krunk** — Wordle-style atomic pair; illegal input surfaces as `MoveRejected`.
 
 Reference games share protocol/package contracts and the `chia-gaming-ui`
-component package (shadcn/ui plus shared blocks such as `AmountInput`), not
-player-app code. Each owns its mojo formatting, settlement copy, and keyboard
-behavior. Space Poker is the only reference game that currently
-exposes the diagnostic cheat action.
+component package, including `AmountInput` and exact decimal XCH conversion.
+Each game owns its settlement copy and keyboard behavior. Space Poker is the
+only reference game that currently exposes the diagnostic cheat action.
 
 Each game lives in one top-level package under `games/<key>/`, registered only
 in [`games/registry.json`](games/registry.json) (`production` vs `test`). Package
@@ -1010,7 +1003,7 @@ queue owns only ordered one-shot wallet delivery.
 
 The browser aggregate is strict `DurableApplicationState` v5, its opaque
 Rust/WASM cradle is schema 24, and the app IndexedDB is schema 5. Under the
-[unreleased-format policy](#unreleased-app-owned-formats), any incompatible or
+[early-release compatibility policy](#early-release-compatibility), any incompatible or
 malformed field rejects the whole root. The unchanged evidence remains
 available for diagnosis until explicit hard reset.
 Rust snapshots convert checked `usize` state numbers to `u64`; the WASM

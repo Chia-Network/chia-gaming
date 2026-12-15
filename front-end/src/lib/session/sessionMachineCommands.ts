@@ -1,5 +1,5 @@
 import { applyHandProposalToComposeDraft } from './composeDraft';
-import { handProposalsEqual } from '../gameRegistry';
+import { handProposalsEqual, hasValidProposalParameters } from '../gameRegistry';
 import { isUncancelledProposal } from './proposalPolicy';
 import { selectProposalByLifecycle } from './selectors';
 import { proposalOrigin } from './sessionMachineProposals';
@@ -31,6 +31,9 @@ export function reduceSessionCommand(
       }
       const cached = selectProposalByLifecycle(state.model, 'peer-cached');
       if (cached) {
+        if (!hasValidProposalParameters(cached.handProposal)) {
+          return { state, effects: [{ type: 'controller-cancel-proposal', id: cached.id }] };
+        }
         if (
           handProposalsEqual(
             cached.handProposal,
@@ -64,13 +67,17 @@ export function reduceSessionCommand(
         };
       }
       const terms = betweenHand.lastHandProposal;
-      if (terms === null) {
+      if (terms === null || !hasValidProposalParameters(terms)) {
         return {
           state: {
             ...state,
             model: {
               ...state.model,
-              betweenHand: { ...betweenHand, mode: 'compose-proposal' },
+              betweenHand: {
+                ...betweenHand,
+                compose: applyHandProposalToComposeDraft(betweenHand.compose, terms),
+                mode: 'compose-proposal',
+              },
             },
           },
           effects: [],
@@ -176,7 +183,14 @@ export function reduceSessionCommand(
       if (!review || review.id !== event.id) return { state, effects: [] };
       return {
         state,
-        effects: [{ type: 'controller-accept-proposal', id: review.id }],
+        effects: [
+          {
+            type: hasValidProposalParameters(review.handProposal)
+              ? 'controller-accept-proposal'
+              : 'controller-cancel-proposal',
+            id: review.id,
+          },
+        ],
       };
     }
     case 'reject-review': {

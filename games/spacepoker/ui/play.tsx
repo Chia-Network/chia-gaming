@@ -1,7 +1,7 @@
 import { lazy, useCallback } from 'react';
 import { type GameMountRegistration, type GameMountView } from '../../host';
 import type { SpacepokerHand } from './serialize';
-import { formatSpacepokerAmount } from './formatting';
+import { formatXch } from 'chia-gaming-ui/lib/currency';
 
 const SpacePoker = lazy(() => import('./SpacePoker'));
 
@@ -18,9 +18,7 @@ export function SpacepokerLiveMount(props: SpacepokerLiveMountProps) {
   const handleGameLog = useCallback(
     (lines: string[]) => {
       if (view.frozen) return;
-      view.appendGameLog(
-        `Space Poker ${stackSize} (${formatSpacepokerAmount(unitSizeMojosValue)})`,
-      );
+      view.appendGameLog(`Space Poker ${stackSize} (${formatXch(unitSizeMojosValue)})`);
       lines.forEach(view.appendGameLog);
       view.appendGameLog('');
     },

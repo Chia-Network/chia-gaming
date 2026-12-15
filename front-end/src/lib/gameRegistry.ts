@@ -153,6 +153,12 @@ export function handProposalsEqual(
   );
 }
 
+export function hasValidProposalParameters(handProposal: HandProposal): boolean {
+  return (
+    packageFor(handProposal.gameType).decodeProposalParameters(handProposal.parameters) !== null
+  );
+}
+
 export function describeReceivedProposal(handProposal: HandProposal): string {
   return packageFor(handProposal.gameType).describeHandProposal(handProposal);
 }

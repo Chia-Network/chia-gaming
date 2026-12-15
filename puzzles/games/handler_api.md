@@ -66,8 +66,9 @@ Canonical CLVM parameters, produced only inside the Rust host by converting the
 game's structured Bencodex proposal parameters:
 
 - Calpoker: one positive requested per-player contribution.
-- Space Poker: `(stack_size minimum_raise)`. A zero stack size selects the
-  largest shared stack allowed by both reserves, rounded down to the raise.
+- Space Poker: `(stack_size minimum_raise)`. The stack size is capped at 1,000
+  units. A zero stack size requests that maximum. At acceptance the factory
+  caps the requested stack at what both players can afford in whole raise units.
 - Krunk: one positive requested per-player contribution divisible by 100. Its
   factory is curried with the dictionary public key and tree
   and returns the fixed two-game atomic hand.

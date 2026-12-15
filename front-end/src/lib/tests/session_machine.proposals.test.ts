@@ -244,6 +244,25 @@ describe('scalar advisory proposal lifecycle', () => {
     },
   );
 
+  it('opens the composer when old Space Poker terms exceed the stack cap', () => {
+    const state = createSessionMachineState(
+      createSessionModel({
+        game: { currentHandOrigin: 'local' },
+        betweenHand: {
+          mode: 'decision',
+          lastHandProposal: { ...TERMS, gameType: 'spacepoker', parameters: [1_001n, 10n] },
+        },
+      }),
+    );
+
+    const transition = reduceSessionMachine(state, { type: 'choose-same-terms' });
+    expect(transition.effects).toEqual([]);
+    expect(transition.state.model.betweenHand).toMatchObject({
+      mode: 'compose-proposal',
+      compose: { selectedGame: 'spacepoker' },
+    });
+  });
+
   it('blocks choose-same-terms from proposing beside an outgoing proposal', () => {
     const state = createSessionMachineState(
       createSessionModel({

@@ -11,19 +11,22 @@ export struct FactoryArgs {
 }
 
 // The stack of each player, in bet units, and the bet unit, which is the minimum raise. A stack of
-// zero selects the largest stack that both reserves allow. The readable parameters of the game are
-// the same, with the stack that was selected.
+// zero requests the maximum stack. Both players must be able to fund the selected stack.
+// The readable parameters contain the actual stack selected by the factory.
 export struct SpaceParameters {
     stack_size: Int,
     minimum_raise: Int,
 }
+
+const MAX_STACK_SIZE: Int = 1000;
 
 type SpaceFactoryResult = FactoryResult<Int, SpaceParameters, SpaceMyTurn, SpaceTheirTurn>;
 
 // Creates one game, where both players put in the same stake, and Alice (the proposer) goes first.
 fn main(...args: FactoryArgs) -> SpaceFactoryResult {
     let { proposer_reserve, accepter_reserve, parameters: { stack_size, minimum_raise } } = args;
-    assert stack_size >= 0;
+    assert stack_size >= 0 && stack_size <= MAX_STACK_SIZE;
+    assert stack_size == stack_size + 0;
     assert minimum_raise > 0;
     assert minimum_raise == minimum_raise + 0;
     // There's nothing else in the arguments.
@@ -32,32 +35,27 @@ fn main(...args: FactoryArgs) -> SpaceFactoryResult {
         [proposer_reserve, accepter_reserve, [stack_size, minimum_raise]],
     ) == 0;
 
-    let stake = if stack_size != 0 {
-        stack_size * minimum_raise
+    let requested_stack = inline if stack_size == 0 { MAX_STACK_SIZE } else { stack_size };
+    let smaller_reserve = inline if proposer_reserve < accepter_reserve {
+        proposer_reserve
     } else {
-        let smaller_reserve = inline if proposer_reserve < accepter_reserve {
-            proposer_reserve
-        } else {
-            accepter_reserve
-        };
-        smaller_reserve / minimum_raise * minimum_raise
+        accepter_reserve
+    };
+    let affordable_stack = smaller_reserve / minimum_raise;
+    let actual_stack = inline if affordable_stack < requested_stack {
+        affordable_stack
+    } else {
+        requested_stack
     };
 
-    if stake == 0 || stake > proposer_reserve || stake > accepter_reserve {
+    if actual_stack == 0 {
         return FactoryShort {
-            proposer_short: inline if stack_size != 0 {
-                stake > proposer_reserve
-            } else {
-                proposer_reserve < minimum_raise
-            },
-            accepter_short: inline if stack_size != 0 {
-                stake > accepter_reserve
-            } else {
-                accepter_reserve < minimum_raise
-            },
+            proposer_short: proposer_reserve < minimum_raise,
+            accepter_short: accepter_reserve < minimum_raise,
         };
     }
 
+    let stake = actual_stack * minimum_raise;
     FactorySuccess::<Int, SpaceParameters, SpaceMyTurn, SpaceTheirTurn> {
         records: [GameRecord::<Int, SpaceParameters, SpaceMyTurn, SpaceTheirTurn> {
             proposer_contribution: stake,
@@ -76,10 +74,7 @@ fn main(...args: FactoryArgs) -> SpaceFactoryResult {
                 as_validator(onchain::mid_round::main),
                 as_validator(onchain::end::main),
             ],
-            readable_parameters: SpaceParameters {
-                stack_size: stake / minimum_raise,
-                minimum_raise,
-            },
+            readable_parameters: SpaceParameters { stack_size: actual_stack, minimum_raise },
         }],
     }
 }

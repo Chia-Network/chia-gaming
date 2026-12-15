@@ -4,12 +4,12 @@ import { Edit, Cross, User, Crown, Swords } from 'lucide-react';
 import timeoutBounds from 'chia-gaming-protocol-constants';
 import { Button } from './button';
 import { aliasError } from './alias';
+import { formatXch, mojosToXch, parseXch } from 'chia-gaming-ui/lib/currency';
 import { embeddingParent, isReconnectRequest, postConnectionState } from './parentLink';
 
 const MIN_TIMEOUT_BLOCKS = timeoutBounds.sessionTimeoutBlocks.min;
 const MAX_TIMEOUT_BLOCKS = timeoutBounds.sessionTimeoutBlocks.max;
-const MOJOS_PER_XCH = 1_000_000_000_000n;
-const MOJO_DISPLAY_THRESHOLD = 1_000_000n;
+const DEFAULT_BUY_IN = mojosToXch(100n);
 
 function isTimeoutInRange(value: string | undefined): boolean {
   if (!value) return true;
@@ -22,22 +22,7 @@ function isAmountValid(value: string | undefined): boolean {
 }
 
 function formatAmount(mojoStr: string): string {
-  let mojos: bigint;
-  try {
-    mojos = BigInt(mojoStr);
-  } catch {
-    return `${mojoStr} mojos`;
-  }
-  if (mojos < MOJO_DISPLAY_THRESHOLD) {
-    return `${mojos.toLocaleString()} mojos`;
-  }
-  const whole = mojos / MOJOS_PER_XCH;
-  const frac = mojos % MOJOS_PER_XCH;
-  if (frac === 0n) {
-    return `${whole.toLocaleString()} XCH`;
-  }
-  const fracStr = frac.toString().padStart(12, '0').replace(/0+$/, '');
-  return `${whole.toLocaleString()}.${fracStr} XCH`;
+  return formatXch(BigInt(mojoStr));
 }
 
 const BUSY_REASON_LABELS: ReadonlyArray<[string, string]> = [
@@ -184,10 +169,10 @@ const HubScreen = ({ sessionId }: { sessionId: string }) => {
   const [challengeTarget, setChallengeTarget] = useState<{ id: string; alias: string } | null>(
     null,
   );
-  const [challengeAmount, setChallengeAmount] = useState('100');
+  const [challengeAmount, setChallengeAmount] = useState(DEFAULT_BUY_IN);
   const [asymmetricAmounts, setAsymmetricAmounts] = useState(false);
-  const [challengerAmount, setChallengerAmount] = useState('100');
-  const [targetAmount, setTargetAmount] = useState('100');
+  const [challengerAmount, setChallengerAmount] = useState(DEFAULT_BUY_IN);
+  const [targetAmount, setTargetAmount] = useState(DEFAULT_BUY_IN);
   const [challengeChannelTimeout, setChallengeChannelTimeout] = useState('15');
   const [challengeUnrollTimeout, setChallengeUnrollTimeout] = useState('15');
 
@@ -199,19 +184,21 @@ const HubScreen = ({ sessionId }: { sessionId: string }) => {
   }
 
   function submitChallenge() {
-    if (!challengeTarget || !timeoutsValid || challengeSent) return;
-    const myAmt = asymmetricAmounts ? challengerAmount : challengeAmount;
-    const theirAmt = asymmetricAmounts ? targetAmount : challengeAmount;
+    if (!challengeTarget || !timeoutsValid || challengeSent || !amountsValid) return;
     sendChallenge(
       challengeTarget.id,
-      myAmt,
-      theirAmt,
+      myAmount.toString(),
+      theirAmount.toString(),
       challengeChannelTimeout,
       challengeUnrollTimeout,
     );
     setChallengeTarget(null);
   }
 
+  const myAmount = parseXch(asymmetricAmounts ? challengerAmount : challengeAmount);
+  const theirAmount = parseXch(asymmetricAmounts ? targetAmount : challengeAmount);
+  const amountsValid =
+    myAmount !== null && myAmount > 0n && theirAmount !== null && theirAmount > 0n;
   const timeoutsValid =
     isTimeoutInRange(challengeChannelTimeout) && isTimeoutInRange(challengeUnrollTimeout);
 
@@ -376,20 +363,18 @@ const HubScreen = ({ sessionId }: { sessionId: string }) => {
             {asymmetricAmounts ? (
               <>
                 <label className="block text-sm text-canvas-text">
-                  Your buy-in (mojos)
+                  Your buy-in (XCH)
                   <input
-                    type="number"
-                    min="1"
+                    inputMode="decimal"
                     value={challengerAmount}
                     onChange={(e) => setChallengerAmount(e.target.value)}
                     className="mt-1 block w-full px-3 py-2 rounded bg-canvas-bg-subtle text-canvas-text border border-canvas-border outline-none"
                   />
                 </label>
                 <label className="block text-sm text-canvas-text">
-                  Their buy-in (mojos)
+                  Their buy-in (XCH)
                   <input
-                    type="number"
-                    min="1"
+                    inputMode="decimal"
                     value={targetAmount}
                     onChange={(e) => setTargetAmount(e.target.value)}
                     className="mt-1 block w-full px-3 py-2 rounded bg-canvas-bg-subtle text-canvas-text border border-canvas-border outline-none"
@@ -398,10 +383,9 @@ const HubScreen = ({ sessionId }: { sessionId: string }) => {
               </>
             ) : (
               <label className="block text-sm text-canvas-text">
-                Buy-in per player (mojos)
+                Buy-in per player (XCH)
                 <input
-                  type="number"
-                  min="1"
+                  inputMode="decimal"
                   value={challengeAmount}
                   onChange={(e) => setChallengeAmount(e.target.value)}
                   className="mt-1 block w-full px-3 py-2 rounded bg-canvas-bg-subtle text-canvas-text border border-canvas-border outline-none"
@@ -454,6 +438,9 @@ const HubScreen = ({ sessionId }: { sessionId: string }) => {
               />
             </label>
           </div>
+          {!amountsValid && (
+            <p className="text-sm text-red-500">Enter a positive XCH buy-in for each player.</p>
+          )}
           {!timeoutsValid && (
             <p className="text-sm text-red-500">
               Timeouts must be between {MIN_TIMEOUT_BLOCKS} and {MAX_TIMEOUT_BLOCKS} blocks.
@@ -465,7 +452,7 @@ const HubScreen = ({ sessionId }: { sessionId: string }) => {
               color="primary"
               size="sm"
               onClick={submitChallenge}
-              disabled={!timeoutsValid || challengeSent}
+              disabled={!amountsValid || !timeoutsValid || challengeSent}
             >
               Send Challenge
             </Button>

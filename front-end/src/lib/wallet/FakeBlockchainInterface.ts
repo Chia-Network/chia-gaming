@@ -641,8 +641,8 @@ export class FakeBlockchainInterface implements InternalBlockchainInterface {
       description: 'Connect to the simulated blockchain',
       fields: {
         balance: {
-          type: 'bigint',
-          label: `Starting balance (${getCurrencyLabels().mojos})`,
+          type: 'xch',
+          label: `Starting balance (${getCurrencyLabels().xch})`,
           default: 1_000_000_000n,
         },
       },

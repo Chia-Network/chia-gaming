@@ -1,3 +1,4 @@
+import { formatXch } from 'chia-gaming-ui/lib/currency';
 import { useEffect, useCallback, useRef, useState } from 'react';
 import { Program } from 'clvm-lib';
 import { requireLiveGameMount, type GameMountView } from '../../host';
@@ -119,7 +120,7 @@ function krunkTerminalNotice(
       const guesserTimedOut = state.role === 'bob' ? weTimedOut : !weTimedOut;
       return {
         text: `${guesserLabel} got ${
-          guesserTimedOut ? 'nothing' : krunkAmountLabel(perPlayerStake)
+          guesserTimedOut ? 'nothing' : formatXch(perPlayerStake)
         } due to timeout.`,
         kind: 'info',
       };
@@ -196,23 +197,13 @@ export function krunkBoardNotice(
   return krunkTerminalNotice(state, opponentLabel, perPlayerStake);
 }
 
-/** Win banner copy: mojo below 1e6, chia at/above (same crossover as formatAmount). */
+/** Win banner copy. */
 export function krunkWinMessage(moverShare: bigint): string {
   return krunkWinnerMessage('You', moverShare);
 }
 
-function krunkAmountLabel(mojos: bigint): string {
-  if (mojos < 1_000_000n) return `${mojos} mojo`;
-  const TRILLION = 1_000_000_000_000n;
-  const whole = mojos / TRILLION;
-  const frac = mojos % TRILLION;
-  if (frac === 0n) return `${whole} chia`;
-  const fracStr = frac.toString().padStart(12, '0').replace(/0+$/, '');
-  return `${whole}.${fracStr} chia`;
-}
-
 export function krunkWinnerMessage(winner: string, amount: bigint): string {
-  return `${winner} won ${krunkAmountLabel(amount)}!`;
+  return `${winner} won ${formatXch(amount)}!`;
 }
 
 const MAX_GUESSES = 5;

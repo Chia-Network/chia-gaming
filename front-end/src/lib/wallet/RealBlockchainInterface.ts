@@ -21,7 +21,7 @@ import {
   WC_INTER_REQUEST_MS,
 } from './WalletConnectRpc';
 
-import { getCurrencyLabels } from '../../constants/currency';
+import { formatAmount } from '../../util';
 import { ChiaMethod, getChainId } from '../../constants/wallet-connect';
 import { log } from '../../services/log';
 import {
@@ -246,15 +246,14 @@ async function describeOfferShortfall(needed: bigint): Promise<string | null> {
   const confirmed = balance?.confirmedWalletBalance;
   const spendable = balance?.spendableBalance;
   const maxSend = balance?.maxSendAmount;
-  const { mojos } = getCurrencyLabels();
   if (typeof confirmed === 'bigint' && confirmed < needed) {
-    return `Not enough funds in the wallet: ${needed} ${mojos} needed, ${confirmed} available.`;
+    return `Not enough funds in the wallet: ${formatAmount(needed)} needed, ${formatAmount(confirmed)} available.`;
   }
   if (typeof spendable === 'bigint' && spendable < needed) {
-    return `Wallet funds are held by a pending transaction or an open offer: ${needed} ${mojos} needed, ${spendable} spendable right now. Try again once the transaction confirms or the offer is cancelled.`;
+    return `Wallet funds are held by a pending transaction or an open offer: ${formatAmount(needed)} needed, ${formatAmount(spendable)} spendable right now. Try again once the transaction confirms or the offer is cancelled.`;
   }
   if (typeof maxSend === 'bigint' && maxSend < needed) {
-    return `Wallet funds are split across too many small coins to spend ${needed} ${mojos} at once. Combine coins in the wallet and try again.`;
+    return `Wallet funds are split across too many small coins to spend ${formatAmount(needed)} at once. Combine coins in the wallet and try again.`;
   }
   return null;
 }

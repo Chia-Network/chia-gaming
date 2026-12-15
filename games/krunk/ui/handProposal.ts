@@ -5,7 +5,7 @@ import {
   type KrunkHand,
   type KrunkHandState,
 } from './serialize';
-import { formatKrunkMojos } from './formatting';
+import { formatXch } from 'chia-gaming-ui/lib/currency';
 
 export { krunkOutcomeFromPlay, reduceKrunkFeatureState } from './serialize';
 
@@ -30,7 +30,7 @@ const registration: GamePackageRegistration<KrunkHandState, KrunkHand, KrunkFact
     if (stake === null) {
       throw new Error('Krunk proposal parameters are invalid');
     }
-    return `Stake ${formatKrunkMojos(stake)} each`;
+    return `Stake ${formatXch(stake)} each`;
   },
 };
 

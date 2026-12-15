@@ -1723,7 +1723,7 @@ describe('Krunk draft continuity', () => {
         'Peer',
         100n,
       ),
-    ).toBe('Peer won 100 mojo!');
+    ).toBe('Peer won 0.0000000001 XCH!');
     expect(
       krunkTerminalStatus(
         {
@@ -1750,7 +1750,7 @@ describe('Krunk draft continuity', () => {
       moverShare: 100n,
       error: null,
     };
-    expect(krunkTerminalStatus(bobWin, 'Peer', 100n)).toBe('You won 100 mojo!');
+    expect(krunkTerminalStatus(bobWin, 'Peer', 100n)).toBe('You won 0.0000000001 XCH!');
     expect(
       krunkTerminalStatus(
         {
@@ -1792,9 +1792,9 @@ describe('Krunk draft continuity', () => {
         role === 'alice'
           ? outcome === 'win'
             ? "Peer didn't win anything."
-            : 'Peer won 100 mojo!'
+            : 'Peer won 0.0000000001 XCH!'
           : outcome === 'win'
-            ? 'You won 100 mojo!'
+            ? 'You won 0.0000000001 XCH!'
             : "You didn't win anything.";
       expect(krunkBoardNotice(state, 'Peer', 100n)).toEqual({
         text: expected,
@@ -1805,7 +1805,7 @@ describe('Krunk draft continuity', () => {
 
   it.each([
     ['opponent_timed_out', 'Peer got nothing due to timeout.'],
-    ['timed_out_waiting_for_our_move', 'Peer got 100 mojo due to timeout.'],
+    ['timed_out_waiting_for_our_move', 'Peer got 0.0000000001 XCH due to timeout.'],
     ['lost', 'We lost.'],
   ] as const)('keeps %s copy ahead of reward display', (outcome, text) => {
     const won: KrunkGameState = {
@@ -1844,16 +1844,16 @@ describe('Krunk draft continuity', () => {
     };
 
     expect(krunkBoardNotice(bob, 'Peer', 100n)).toEqual({
-      text: 'You got 100 mojo due to timeout.',
+      text: 'You got 0.0000000001 XCH due to timeout.',
       kind: 'info',
     });
   });
 
-  it('formats bob win amounts as mojo below 1e6 and chia at or above', () => {
-    expect(krunkWinMessage(100n)).toBe('You won 100 mojo!');
-    expect(krunkWinMessage(999999n)).toBe('You won 999999 mojo!');
-    expect(krunkWinMessage(1000000n)).toBe('You won 0.000001 chia!');
-    expect(krunkWinMessage(1000000000000n)).toBe('You won 1 chia!');
+  it('formats bob win amounts as exact XCH', () => {
+    expect(krunkWinMessage(100n)).toBe('You won 0.0000000001 XCH!');
+    expect(krunkWinMessage(999999n)).toBe('You won 0.000000999999 XCH!');
+    expect(krunkWinMessage(1000000n)).toBe('You won 0.000001 XCH!');
+    expect(krunkWinMessage(1000000000000n)).toBe('You won 1 XCH!');
   });
 
   it.each(
@@ -1909,7 +1909,7 @@ describe('Krunk draft continuity', () => {
       error: null,
     };
     expect(krunkBoardNotice(lost, 'Bob', 1_000_000_000_000n)).toEqual({
-      text: 'Bob won 1 chia!',
+      text: 'Bob won 1 XCH!',
       kind: 'info',
     });
   });
@@ -1929,7 +1929,7 @@ describe('Krunk draft continuity', () => {
       error: null,
     };
     expect(krunkBoardNotice(late, 'Bob', 100n)).toEqual({
-      text: 'Bob won 100 mojo!',
+      text: 'Bob won 0.0000000001 XCH!',
       kind: 'info',
     });
   });
@@ -1953,7 +1953,7 @@ describe('Krunk draft continuity', () => {
       error: null,
     };
     expect(krunkBoardNotice(lost, 'Peer', 100n)).toEqual({
-      text: 'Peer won 20 mojo!',
+      text: 'Peer won 0.00000000002 XCH!',
       kind: 'info',
     });
   });
@@ -1978,7 +1978,7 @@ describe('Krunk draft continuity', () => {
       error: null,
     };
     expect(krunkBoardNotice(lost, 'Peer', 100n)).toEqual({
-      text: 'Peer won 5 mojo!',
+      text: 'Peer won 0.000000000005 XCH!',
       kind: 'info',
     });
   });
