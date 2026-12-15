@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import type { GameHandSource } from '../lib/gameHandSource';
 import {
   selectGameSessionView,
@@ -6,7 +6,11 @@ import {
   selectIProposedHand,
   type HandProposal,
 } from '../lib/session/model';
-import type { SessionFrontend } from '../lib/session/sessionFrontend';
+import {
+  ephemeralFramesOpen,
+  withoutEphemeralFrames,
+  type SessionFrontend,
+} from '../lib/session/sessionFrontend';
 import type { GameSessionParams } from '../types/ChiaGaming';
 import {
   projectTerminalSessionResult,
@@ -29,10 +33,17 @@ export function useGameSession(
   const terminalState = useTerminalSessionPresentation(terminalPresentation);
 
   const dispatch = frontend.dispatch;
+  // Once play leaves the channel the mounted port loses its ephemeral frames,
+  // and its new identity tells the game to clear and stop its live display.
+  const ephemeralOpen = ephemeralFramesOpen(presentation);
+  const port = useMemo(
+    () => (ephemeralOpen ? frontend.game : withoutEphemeralFrames(frontend.game)),
+    [ephemeralOpen, frontend.game],
+  );
   const liveHandSource: GameHandSource = {
     frozen: false,
     hand: presentation.hand,
-    port: frontend.game,
+    port,
   };
   const setComposeGameTimeout = useCallback(
     (timeout: bigint) => dispatch({ type: 'set-compose-timeout', timeout }),
