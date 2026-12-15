@@ -12,6 +12,8 @@ set -eo pipefail
 
 BUNDLE_DIR="$(cd "$(dirname "$0")" && pwd)"
 SIM_BIN="${1:?usage: $0 <simulator-binary> [--no-open]}"
+# Absolute: the simulator starts in another directory.
+SIM_BIN="$(cd "$(dirname "$SIM_BIN")" && pwd)/$(basename "$SIM_BIN")"
 OPEN_BROWSER=1
 if [ $# -gt 1 ]; then
     [ $# -eq 2 ] && [ "$2" = --no-open ] || { echo "usage: $0 <simulator-binary> [--no-open]" >&2; exit 1; }
@@ -31,6 +33,14 @@ if ! node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 24 ? 0
     echo "Node.js 24 or later is required (found: $(node --version 2>/dev/null || echo none))." >&2
     exit 1
 fi
+
+# The simulator reads the referee and unroll puzzles from clsp/ under its
+# working directory. It starts in the player app's directory, whose clsp/
+# holds the puzzles built with this bundle's WASM, so the two always agree.
+SIM_DIR="$BUNDLE_DIR/player$(node -p 'require(process.argv[1]).basePath' "$BUNDLE_DIR/player/build-meta.json")"
+for puzzle in clsp/referee/onchain/referee.clvm.bin clsp/unroll/unroll_puzzle_state_channel_unrolling.clvm.bin; do
+    [ -f "$SIM_DIR/$puzzle" ] || { echo "The bundle is missing $SIM_DIR/$puzzle." >&2; exit 1; }
+done
 
 # connects <host> <port>: whether anything accepts TCP connections there,
 # HTTP or not.
@@ -122,7 +132,9 @@ wait_ready() {
 }
 
 echo "=== Starting simulator on port $SIM_PORT ==="
-start simulator env CHIA_GAMING_SIM_LISTEN_ADDR="127.0.0.1:$SIM_PORT" "$SIM_BIN"
+# shellcheck disable=SC2016 # $1..$3 expand in the inner shell
+start simulator sh -c 'cd "$1" && exec env CHIA_GAMING_SIM_LISTEN_ADDR="$2" "$3"' _ \
+    "$SIM_DIR" "127.0.0.1:$SIM_PORT" "$SIM_BIN"
 
 echo "=== Starting player app on $PLAYER_URL ==="
 start player node "$BUNDLE_DIR/player/static-server.js" "$BUNDLE_DIR/player" "$GAME_PORT"

@@ -129,21 +129,37 @@ HEAD=$(strip_controls "$HEAD")
 [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || die "could not read the head commit of $REPO#$PR"
 
 # Matched by name rather than with --workflow, which only finds workflows
-# that are already on the default branch. Prefers the newest successful run,
-# so a later cancelled or failed run for the same commit (a manual cancel, a
-# reopened pull request) does not hide a working bundle; then the newest run
-# still going; then the newest run at all.
-find_run() {
+# that are already on the default branch. Candidates in order of preference:
+# successful runs, newest first, so a later cancelled or failed run for the
+# same commit (a manual cancel, a reopened pull request) does not hide a
+# working bundle; then runs still going; then the rest.
+list_runs() {
     gh run list --repo "$REPO" --commit "$SHA" --limit 100 \
         --json databaseId,status,conclusion,url,workflowName \
         --jq "map(select(.workflowName == \"$WORKFLOW_NAME\"))
               | (map(select(.conclusion == \"success\")) + map(select(.status != \"completed\")) + .)
-              | first | select(.)
-              | [(.databaseId | tostring), .status, .conclusion, .url] | join(\"\\u001f\")"
+              | .[] | [(.databaseId | tostring), .status, .conclusion, .url] | join(\"\\u001f\")"
 }
 
-RUN_FIELDS=$(find_run)
-[ -n "$RUN_FIELDS" ] || die "no \"$WORKFLOW_NAME\" run for $SHA yet. CI may not have started; check $PR_URL/checks"
+# has_bundle <run-id>: whether the run still holds both artifacts this
+# platform needs. They expire, and a newer run may be building meanwhile.
+has_bundle() {
+    [ "$(gh api "repos/$REPO/actions/runs/$1/artifacts" --jq \
+        "[.artifacts[] | select(.expired | not) | .name
+          | select(. == \"chia-gaming-try-web\" or . == \"chia-gaming-try-sim-$PLATFORM\")] | length")" = 2 ]
+}
+
+RUN_FIELDS=""
+while IFS= read -r candidate; do
+    [ -n "$candidate" ] || continue
+    IFS="$SEP" read -r RUN_ID RUN_STATUS RUN_CONCLUSION RUN_URL <<< "$candidate"
+    if [ "$RUN_CONCLUSION" = success ] && ! has_bundle "$RUN_ID"; then
+        continue
+    fi
+    RUN_FIELDS=$candidate
+    break
+done <<< "$(list_runs)"
+[ -n "$RUN_FIELDS" ] || die "no \"$WORKFLOW_NAME\" run with a bundle for $SHA. CI may not have started, or its bundles expired; check $PR_URL/checks"
 IFS="$SEP" read -r RUN_ID RUN_STATUS RUN_CONCLUSION RUN_URL <<< "$RUN_FIELDS"
 
 if [ "$RUN_STATUS" != completed ]; then
