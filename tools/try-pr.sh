@@ -111,6 +111,15 @@ PR_FIELDS=$(gh pr view "$PR" --repo "$REPO" \
     --json headRefOid,title,url,state,author,headRefName,headRepositoryOwner,isCrossRepository \
     --template '{{.headRefOid}}{{"\x1f"}}{{.state}}{{"\x1f"}}{{.author.login}}{{"\x1f"}}{{.headRepositoryOwner.login}}:{{.headRefName}}{{"\x1f"}}{{.isCrossRepository}}{{"\x1f"}}{{.url}}{{"\x1f"}}{{.title}}')
 IFS="$SEP" read -r SHA STATE AUTHOR HEAD FROM_FORK PR_URL TITLE <<< "$PR_FIELDS"
+# The title and branch come from the pull request's author and are shown
+# right before asking to run their code: drop control characters, so escape
+# sequences cannot hide the fork warning or rewrite the lines above it.
+# C1 controls (U+0080 to U+009F, two bytes in UTF-8) act as escapes too.
+strip_controls() {
+    printf '%s' "$1" | LC_ALL=C tr -d '\000-\037\177' | LC_ALL=C sed $'s/\xc2[\x80-\x9f]//g'
+}
+TITLE=$(strip_controls "$TITLE")
+HEAD=$(strip_controls "$HEAD")
 [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || die "could not read the head commit of $REPO#$PR"
 
 # Matched by name rather than with --workflow, which only finds workflows
