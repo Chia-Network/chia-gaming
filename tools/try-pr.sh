@@ -264,6 +264,8 @@ stop_run() {
     RUN_PID=${RUN_PID:-$!}
     if [ -n "$RUN_PID" ]; then
         kill -TERM "$RUN_PID" 2>/dev/null || true
+        # Resumes it if the terminal stopped it, so it can act on the TERM.
+        kill -CONT "$RUN_PID" 2>/dev/null || true
         while kill -0 "$RUN_PID" 2>/dev/null; do
             wait "$RUN_PID" || true
         done
@@ -273,6 +275,10 @@ stop_run() {
 trap 'stop_run 130' INT
 trap 'stop_run 143' TERM
 trap 'stop_run 129' HUP
+# A background group writing to a terminal set to `stty tostop` is stopped
+# by SIGTTOU. run.sh inherits it ignored and writes anyway; its services log
+# to files.
+trap '' TTOU
 set -m
 "$BUNDLE/web/run.sh" "$BUNDLE/sim/chia-gaming-sim" "${RUN_ARGS[@]}" &
 RUN_PID=$!
