@@ -37,7 +37,11 @@ fi
 # The simulator reads the referee and unroll puzzles from clsp/ under its
 # working directory. It starts in the player app's directory, whose clsp/
 # holds the puzzles built with this bundle's WASM, so the two always agree.
-SIM_DIR="$BUNDLE_DIR/player$(node -p 'require(process.argv[1]).basePath' "$BUNDLE_DIR/player/build-meta.json" 2>/dev/null)"
+base_path=$(node -p 'require(process.argv[1]).basePath' "$BUNDLE_DIR/player/build-meta.json" 2>&1) || {
+    printf 'Could not read the player app'"'"'s build-meta.json:\n%s\n' "$base_path" >&2
+    exit 1
+}
+SIM_DIR="$BUNDLE_DIR/player$base_path"
 for puzzle in clsp/referee/onchain/referee.clvm.bin clsp/unroll/unroll_puzzle_state_channel_unrolling.clvm.bin; do
     [ -f "$SIM_DIR/$puzzle" ] || { echo "The bundle is missing $SIM_DIR/$puzzle." >&2; exit 1; }
 done
