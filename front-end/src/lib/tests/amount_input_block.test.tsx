@@ -2,6 +2,7 @@ import React, { createRef, useState } from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { AmountInput, useAmountConfirmation } from 'chia-gaming-ui/blocks/amount-input';
+import { mojosToXch, parsePositiveXch } from 'chia-gaming-ui/lib/currency';
 import type { GameProposalFormHandle } from '@games/host';
 import { HandProposalForm } from '@games/spacepoker/ui/handProposalForm';
 import type { SpacepokerFactoryParameters } from '@games/spacepoker/ui/unitSize';
@@ -15,21 +16,22 @@ function Harness({
   maxMojos: bigint | null;
   warnAbove?: bigint;
 }) {
-  const [value, setValue] = useState(initial);
+  const [text, setText] = useState(() => mojosToXch(initial));
+  const value = parsePositiveXch(text);
   const confirmation = useAmountConfirmation(
     value,
-    warnAbove !== undefined && value > warnAbove ? 'That is a lot.' : null,
+    warnAbove !== undefined && value !== null && value > warnAbove ? 'That is a lot.' : null,
   );
   return (
     <>
       <AmountInput
         label="Stake"
-        valueMojos={value}
-        onChange={setValue}
+        value={text}
+        onChange={setText}
         maxMojos={maxMojos}
         warning={confirmation.warning}
       />
-      <output>{value.toString()}</output>
+      <output>{value?.toString() ?? 'invalid'}</output>
       <span data-blocked={confirmation.unconfirmed} />
     </>
   );
@@ -80,7 +82,8 @@ describe('shared AmountInput block', () => {
     expect(field.value()).toBe('250');
 
     field.type('abc');
-    expect(field.value()).toBe('250');
+    expect(field.input().props.value).toBe('abc');
+    expect(field.value()).toBe('invalid');
     expect(field.text()).toContain('Enter a positive amount.');
     expect(field.input().props['aria-invalid']).toBe(true);
   });
@@ -98,7 +101,7 @@ describe('shared AmountInput block', () => {
   it('rejects amounts finer than one mojo', () => {
     const field = renderField(10n);
     field.type('0.0000000000001');
-    expect(field.value()).toBe('10');
+    expect(field.value()).toBe('invalid');
     expect(field.input().props['aria-invalid']).toBe(true);
   });
 

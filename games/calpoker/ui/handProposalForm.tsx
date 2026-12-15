@@ -1,5 +1,6 @@
 import { forwardRef, useImperativeHandle, useState } from 'react';
 import { AmountInput } from 'chia-gaming-ui/blocks/amount-input';
+import { mojosToXch, parsePositiveXch } from 'chia-gaming-ui/lib/currency';
 import type { GameProposalFormHandle, HandProposalFormProps } from '../../host';
 
 type CalpokerParameters = bigint;
@@ -12,11 +13,11 @@ export const HandProposalForm = forwardRef<
   ref,
 ) {
   const initialAmount = initialValues?.parameters ?? defaultContribution;
-  const [amount, setAmount] = useState(initialAmount);
-  const [draftValid, setDraftValid] = useState(true);
+  const [text, setText] = useState(() => mojosToXch(initialAmount));
+  const amount = parsePositiveXch(text);
   useImperativeHandle(ref, () => ({
     getProposal: () =>
-      draftValid && amount > 0n && (maxPerHandMojos === null || amount <= maxPerHandMojos)
+      amount !== null && (maxPerHandMojos === null || amount <= maxPerHandMojos)
         ? {
             ok: true,
             parameters: amount,
@@ -26,9 +27,8 @@ export const HandProposalForm = forwardRef<
   return (
     <AmountInput
       label="Per-player stake"
-      valueMojos={amount}
-      onChange={setAmount}
-      onDraftChange={(value) => setDraftValid(value !== null)}
+      value={text}
+      onChange={setText}
       ticker={currencyTicker}
       maxMojos={maxPerHandMojos}
       disabled={disabled}

@@ -1,3 +1,4 @@
+import { DEFAULT_TRANSACTION_FEE_MOJOS } from '../../constants/fees';
 import { HIGH_FEE_MOJOS, highFeeReason } from '../highFee';
 
 const MOJOS_PER_XCH = 1_000_000_000_000n;
@@ -11,11 +12,20 @@ describe('high-fee thresholds', () => {
     expect(highFeeReason(500_000_000n)).toBeNull();
   });
 
-  it('flags fees above 10% of a known balance', () => {
-    expect(highFeeReason(100n, 1_000n)).toBeNull();
-    expect(highFeeReason(101n, 1_000n)).toBe('share-of-balance');
-    expect(highFeeReason(101n)).toBeNull();
-    // A zero fee is never high, even with an empty wallet.
+  it('requires a positive balance and a fee above the default for the share check', () => {
+    const fee = DEFAULT_TRANSACTION_FEE_MOJOS;
     expect(highFeeReason(0n, 0n)).toBeNull();
+    expect(highFeeReason(fee, 1n)).toBeNull();
+    expect(highFeeReason(fee - 1n, 1n)).toBeNull();
+    expect(highFeeReason(fee + 1n, 1n)).toBe('share-of-balance');
+    expect(highFeeReason(fee + 1n, 0n)).toBeNull();
+    expect(highFeeReason(HIGH_FEE_MOJOS + 1n, 0n)).toBe('above-limit');
+  });
+
+  it('flags fees strictly above 10% of a known balance', () => {
+    const fee = 1_000_000_000n;
+    expect(highFeeReason(fee, 10n * fee)).toBeNull();
+    expect(highFeeReason(fee, 10n * fee - 1n)).toBe('share-of-balance');
+    expect(highFeeReason(fee)).toBeNull();
   });
 });

@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
+import { mojosToXch, parseXch } from 'chia-gaming-ui/lib/currency';
 import { Button } from 'chia-gaming-ui/components/button';
 import { AmountInput, useAmountConfirmation } from 'chia-gaming-ui/blocks/amount-input';
 
@@ -10,62 +11,70 @@ import { getCurrencyLabels } from '../constants/currency';
 /**
  * The saved transaction fee. Edits apply on Set; an unusually high fee also
  * needs its confirmation ticked first.
+ *
+ * The caller owns the unsaved text (`draft`) so an edit survives this field
+ * unmounting, e.g. while wallet pairing replaces the QR code.
  */
 export function FeeSetting({
   fee,
   balance,
+  draft,
+  onDraftChange,
   onSet,
 }: {
   /** The saved fee, in mojos. */
   fee: bigint;
   /** Wallet balance in mojos, when known. */
   balance: bigint | undefined;
+  /** Unsaved decimal XCH text, or null to show the saved fee. */
+  draft: string | null;
+  onDraftChange: (draft: string | null) => void;
   onSet: (fee: bigint) => void;
 }) {
-  const [value, setValue] = useState(fee);
-  const [draft, setDraft] = useState<bigint | null>(fee);
-  // Remounting the field discards its text, valid or not.
-  const [fieldKey, setFieldKey] = useState(0);
-  useEffect(() => {
-    setValue(fee);
-    setDraft(fee);
-  }, [fee]);
+  // A failed balance poll clears the balance; that must not lift a warning.
+  const [lastBalance, setLastBalance] = useState(balance);
+  if (balance !== undefined && balance !== lastBalance) setLastBalance(balance);
 
-  const changed = draft !== null && draft !== fee;
-  const reason = changed ? highFeeReason(draft, balance) : null;
-  const confirmation = useAmountConfirmation(
-    draft,
+  const text = draft ?? mojosToXch(fee);
+  const amount = parseXch(text);
+  const reason = amount === null ? null : highFeeReason(amount, lastBalance);
+  const message =
     reason === 'above-limit'
       ? `This fee is more than ${formatAmount(HIGH_FEE_MOJOS)}. It is paid on every transaction.`
       : reason === 'share-of-balance'
         ? `This fee is more than ${HIGH_FEE_BALANCE_PERCENT}% of your wallet balance. It is paid on every transaction.`
-        : null,
-  );
-  const canSet = changed && !confirmation.unconfirmed;
+        : null;
+  const unchanged = amount === fee;
+  const confirmation = useAmountConfirmation(amount, unchanged ? null : message);
+  const canSet = amount !== null && !unchanged && !confirmation.unconfirmed;
+  const reset = () => onDraftChange(null);
   const set = () => {
-    if (canSet) onSet(draft);
-  };
-  const reset = () => {
-    setValue(fee);
-    setDraft(fee);
-    setFieldKey((key) => key + 1);
+    if (canSet) {
+      onSet(amount);
+      reset();
+    } else if (unchanged) {
+      reset();
+    }
   };
 
   return (
     <div className="flex w-full max-w-xs flex-col gap-2 text-left">
       <AmountInput
-        key={fieldKey}
         label="Transaction fee"
         ticker={getCurrencyLabels().xch}
-        valueMojos={value}
-        onChange={setValue}
-        onDraftChange={setDraft}
+        value={text}
+        onChange={onDraftChange}
+        // The saved fee is already in use, so it needs no confirmation, but
+        // it stays flagged, e.g. after the balance drops.
+        description={
+          unchanged && message ? <span className="text-warning-foreground">{message}</span> : null
+        }
         allowZero
         warning={confirmation.warning}
         onEnter={set}
         onEscape={reset}
       />
-      {draft !== fee && (
+      {!unchanged && (
         <div className="flex gap-2">
           <Button size="sm" onClick={set} disabled={!canSet}>
             Set fee

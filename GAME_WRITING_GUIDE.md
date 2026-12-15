@@ -640,7 +640,10 @@ must not send a proposal or call protocol APIs itself.
 Build the form from the shared UI package `chia-gaming-ui` (see
 [Import boundaries](#import-boundaries)): `AmountInput` for mojo amounts with
 XCH entry, "Use max" and an optional soft-limit confirmation
-(`useAmountConfirmation`), and shadcn `Field`/`Input` for other values. The
+(`useAmountConfirmation`), and shadcn `Field`/`Input` for other values.
+`AmountInput` is controlled by its decimal XCH text: keep that text in state
+and derive the amount with `parsePositiveXch` from `chia-gaming-ui/lib/currency`,
+so validation always matches what the field shows. The
 game still owns its fields, validation rules and copy, and its amount
 formatting. Amounts cross the package boundary as absolute mojo `bigint`
 values. A package can list `cardDeckIds` in its

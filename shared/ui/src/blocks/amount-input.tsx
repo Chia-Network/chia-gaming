@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 
 import { Checkbox } from 'chia-gaming-ui/components/checkbox';
 import { Field, FieldDescription, FieldError, FieldLabel } from 'chia-gaming-ui/components/field';
@@ -8,7 +8,7 @@ import {
   InputGroupInput,
 } from 'chia-gaming-ui/components/input-group';
 
-import { formatXch, mojosToXch, parseXch } from 'chia-gaming-ui/lib/currency';
+import { formatXch, mojosToXch, parsePositiveXch, parseXch } from 'chia-gaming-ui/lib/currency';
 
 /**
  * A soft limit the amount is over. The field stays valid, but the caller
@@ -65,6 +65,7 @@ function AmountWarningNotice({
       <p>{warning.message}</p>
       <label className="flex items-center gap-2 font-medium">
         <Checkbox
+          className="border-canvas-text"
           checked={warning.confirmed}
           disabled={disabled}
           onCheckedChange={(checked) => warning.onConfirmedChange(checked === true)}
@@ -77,13 +78,14 @@ function AmountWarningNotice({
 
 export interface AmountInputProps {
   label: string;
-  /** Absolute amount in mojos. */
-  valueMojos: bigint;
-  /** Receives only valid amounts: positive, or also zero with `allowZero`. */
-  onChange: (mojos: bigint) => void;
-  /** Every edit: the parsed amount, or null while the text is not a valid amount. */
-  onDraftChange?: (mojos: bigint | null) => void;
-  /** Accept 0 as a valid amount (e.g. a free transaction fee). */
+  /**
+   * Decimal XCH text, owned by the caller, including incomplete and invalid
+   * edits. Parse it with `parsePositiveXch`, or `parseXch` with `allowZero`,
+   * so the caller validates exactly the text the field shows.
+   */
+  value: string;
+  onChange: (value: string) => void;
+  /** Accept 0 (and empty text) as a valid amount, e.g. a free transaction fee. */
   allowZero?: boolean;
   /** Network-specific ticker, e.g. TXCH. */
   ticker?: string;
@@ -96,18 +98,17 @@ export interface AmountInputProps {
   /** Caller-owned soft limit; see `useAmountConfirmation`. */
   warning?: AmountWarning;
   disabled?: boolean;
+  /** Enter and Escape are ignored while an IME composition is open. */
   onEnter?: () => void;
   onBlur?: () => void;
-  /** Escape restores the text to `valueMojos`, then calls this. */
   onEscape?: () => void;
 }
 
-/** Decimal XCH entry backed by an exact mojo amount. */
+/** Decimal XCH entry for an exact mojo amount. */
 export function AmountInput({
   label,
-  valueMojos,
+  value,
   onChange,
-  onDraftChange,
   allowZero = false,
   ticker = 'XCH',
   maxMojos,
@@ -121,33 +122,10 @@ export function AmountInput({
   onEscape,
 }: AmountInputProps) {
   const id = useId();
-  const [raw, setRaw] = useState(() => mojosToXch(valueMojos));
-  const lastReported = useRef(valueMojos);
-
-  // The caller changed the value (e.g. "Use max"): refresh the text.
-  useEffect(() => {
-    if (valueMojos === lastReported.current) return;
-    lastReported.current = valueMojos;
-    setRaw(mojosToXch(valueMojos));
-  }, [valueMojos]);
-
-  const parsed = parseXch(raw);
-  const isValidAmount = (mojos: bigint | null): mojos is bigint =>
-    mojos !== null && (allowZero ? mojos >= 0n : mojos > 0n);
-  const valid = isValidAmount(parsed);
+  const parsed = allowZero ? parseXch(value) : parsePositiveXch(value);
+  const valid = parsed !== null;
   const exceeds = valid && maxMojos != null && parsed > maxMojos;
   const invalid = !valid || exceeds || !!error;
-
-  const showText = (nextRaw: string) => {
-    setRaw(nextRaw);
-    const mojos = parseXch(nextRaw);
-    const nextValid = isValidAmount(mojos);
-    onDraftChange?.(nextValid ? mojos : null);
-    if (nextValid) {
-      lastReported.current = mojos;
-      onChange(mojos);
-    }
-  };
 
   return (
     <Field data-invalid={invalid || undefined}>
@@ -157,18 +135,16 @@ export function AmountInput({
           id={id}
           inputMode="decimal"
           autoComplete="off"
-          value={raw}
+          value={value}
           disabled={disabled}
           aria-invalid={invalid || undefined}
-          onChange={(event) => showText(event.target.value)}
+          onChange={(event) => onChange(event.target.value)}
           onBlur={onBlur}
           onKeyDown={(event) => {
+            // Safari can end composition just before the confirming keydown.
+            if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
             if (event.key === 'Enter') onEnter?.();
-            if (event.key === 'Escape' && onEscape) {
-              setRaw(mojosToXch(valueMojos));
-              onDraftChange?.(valueMojos);
-              onEscape();
-            }
+            if (event.key === 'Escape') onEscape?.();
           }}
         />
         <InputGroupAddon align="inline-end" className="text-canvas-text">
@@ -187,7 +163,7 @@ export function AmountInput({
               type="button"
               className="font-medium underline"
               disabled={disabled}
-              onClick={() => showText(mojosToXch(maxMojos))}
+              onClick={() => onChange(mojosToXch(maxMojos))}
             >
               {`Use max (${formatXch(maxMojos, ticker)})`}
             </button>

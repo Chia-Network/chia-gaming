@@ -447,6 +447,9 @@ const Shell = ({ application }: { application: ApplicationFrontend }) => {
   const [qrDataUrl, setQrDataUrl] = useState('');
   const { state: copyState, copy } = useCopyToClipboard();
   const setFee = useCallback((fee: bigint) => dispatch({ type: 'fee', fee }), [dispatch]);
+  // Shell owns the unsaved fee text: pairing swaps the QR view for the
+  // connected view, and an unfinished edit must survive that.
+  const [feeDraft, setFeeDraft] = useState<string | null>(null);
   const chooseCardDeck = useCallback(
     (gameType: string, deck: string) => dispatch({ type: 'card-deck', gameType, deck }),
     [dispatch],
@@ -1047,7 +1050,13 @@ const Shell = ({ application }: { application: ApplicationFrontend }) => {
                   </p>
                 )}
                 {topUpOptions && <WalletTopUp options={topUpOptions} shortfall={0n} />}
-                <FeeSetting fee={defaultFee} balance={balance} onSet={setFee} />
+                <FeeSetting
+                  fee={defaultFee}
+                  balance={balance}
+                  draft={feeDraft}
+                  onDraftChange={setFeeDraft}
+                  onSet={setFee}
+                />
                 <Button onClick={() => dispatch({ type: 'wallet-disconnect' })}>Disconnect</Button>
               </div>
             ) : walletView.expiredQrWallet ? (
@@ -1111,7 +1120,13 @@ const Shell = ({ application }: { application: ApplicationFrontend }) => {
                     <CopyIcon state={copyState} className="w-4 h-4" />
                   </Button>
                 </div>
-                <FeeSetting fee={defaultFee} balance={balance} onSet={setFee} />
+                <FeeSetting
+                  fee={defaultFee}
+                  balance={balance}
+                  draft={feeDraft}
+                  onDraftChange={setFeeDraft}
+                  onSet={setFee}
+                />
                 <p className="text-sm text-canvas-text animate-pulse">
                   Waiting for approval in your wallet…
                 </p>
