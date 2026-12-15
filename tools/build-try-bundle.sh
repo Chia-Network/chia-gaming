@@ -44,7 +44,8 @@ build_web() {
 
     # The deploy directories may hold earlier builds, release archives
     # included. Leave them, and take only the archives written after this
-    # marker.
+    # marker. Those are removed once unpacked: tools/verify-deploy-archives.mjs
+    # would find them beside a later production build's archives.
     local stage
     stage=$(mktemp -d)
     touch "$stage/.started"
@@ -58,6 +59,7 @@ build_web() {
     mkdir "$stage/player" "$stage/hub"
     tar -xzf "$player_archive" -C "$stage/player"
     tar -xzf "$hub_archive" -C "$stage/hub"
+    rm -f "$player_archive" "${player_archive%.tgz}.zip" "$hub_archive" "${hub_archive%.tgz}.zip"
     cp "$SCRIPT_DIR/try-bundle-run.sh" "$stage/run.sh"
     chmod +x "$stage/run.sh"
     echo "$source_sha" > "$stage/SOURCE_SHA"
