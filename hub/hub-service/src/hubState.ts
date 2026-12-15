@@ -11,11 +11,21 @@ function listOfObject<T>(object: Record<string, T>): T[] {
   return Object.keys(object).map((k) => object[k]);
 }
 
+function decrementCount(counts: Map<string, number>, key: string) {
+  const remaining = (counts.get(key) ?? 1) - 1;
+  if (remaining <= 0) {
+    counts.delete(key);
+  } else {
+    counts.set(key, remaining);
+  }
+}
+
 export class Hub {
   players: Record<string, Player> = {};
   challenges: Map<string, Challenge> = new Map();
   private readonly challengeByPair = new Map<string, string>();
   private readonly challengeCountBySender = new Map<string, number>();
+  private readonly challengeCountByTarget = new Map<string, number>();
 
   addPlayer(player: Player) {
     this.players[player.id] = player;
@@ -71,6 +81,7 @@ export class Hub {
     this.challenges.set(challenge.id, challenge);
     this.challengeByPair.set(pairKey, challenge.id);
     this.challengeCountBySender.set(fromId, (this.challengeCountBySender.get(fromId) ?? 0) + 1);
+    this.challengeCountByTarget.set(targetId, (this.challengeCountByTarget.get(targetId) ?? 0) + 1);
     return challenge;
   }
 
@@ -87,17 +98,17 @@ export class Hub {
     return this.challengeCountBySender.get(playerId) ?? 0;
   }
 
+  countChallengesTo(playerId: string): number {
+    return this.challengeCountByTarget.get(playerId) ?? 0;
+  }
+
   removeChallenge(challengeId: string) {
     const challenge = this.challenges.get(challengeId);
     if (!challenge) return;
     this.challenges.delete(challengeId);
     this.challengeByPair.delete(this.challengePairKey(challenge.from_id, challenge.target_id));
-    const remaining = (this.challengeCountBySender.get(challenge.from_id) ?? 1) - 1;
-    if (remaining === 0) {
-      this.challengeCountBySender.delete(challenge.from_id);
-    } else {
-      this.challengeCountBySender.set(challenge.from_id, remaining);
-    }
+    decrementCount(this.challengeCountBySender, challenge.from_id);
+    decrementCount(this.challengeCountByTarget, challenge.target_id);
   }
 
   private challengePairKey(fromId: string, targetId: string): string {

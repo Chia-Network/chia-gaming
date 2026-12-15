@@ -9,7 +9,7 @@ jest.mock('../../../../hub/hub-frontend/src/useHubSocket', () => ({
   useHubSocket: jest.fn(() => ({
     players: [],
     hubUpdateReceived: false,
-    pendingChallenge: null,
+    pendingChallenges: [],
     challengeSent: false,
     isConnected: true,
     isReconnecting: false,
