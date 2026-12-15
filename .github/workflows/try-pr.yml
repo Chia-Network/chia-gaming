@@ -55,6 +55,9 @@ jobs:
 
   linux:
     name: Player app, hub, and Linux simulator
+    # The simulator built here needs glibc 2.34 or later. DEVELOPMENT.md and
+    # tools/try-pr-comment.sh state that minimum; keep them in step with this
+    # runner.
     runs-on: ubuntu-22.04
     steps:
       # The default merge of the PR into main, as other PR checks build. A head

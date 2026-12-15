@@ -59,8 +59,9 @@ Ctrl-C to stop.
 - It needs Node 24, and the GitHub CLI logged in to github.com, because GitHub
   only lets signed-in users download CI artifacts. If `gh` is missing or logged
   out, the script offers to install it with Homebrew and runs `gh auth login`.
-- The simulator is built for Apple Silicon macOS and x86-64 Linux. On
-  Windows, run the script in WSL.
+- The simulator is built for Apple Silicon macOS and for x86-64 Linux with
+  glibc 2.34 or later (Ubuntu 22.04, Debian 12, RHEL 9 or newer). On Windows,
+  run the script in WSL.
 - It uses the same ports as `run-local-demo.sh`, so stop that first.
   `GAME_PORT` and `HUB_PORT` move the player app and hub.
 - If the build is still running, the script offers to wait for it.
