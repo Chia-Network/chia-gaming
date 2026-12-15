@@ -123,6 +123,47 @@ function AmountBadge({ children }: { children: ReactNode }) {
   );
 }
 
+// Wraps between the number and its unit first, then after a thousands
+// separator, and only then anywhere.
+function WrappingAmount({ amount }: { amount: string }) {
+  return amount.split(' ').map((word, index) => (
+    <span key={index}>
+      {index > 0 && ' '}
+      <span className="inline-block">
+        {word.split(',').map((group, groupIndex) => (
+          <span key={groupIndex}>
+            {groupIndex > 0 && (
+              <>
+                ,<wbr />
+              </>
+            )}
+            {group}
+          </span>
+        ))}
+      </span>
+    </span>
+  ));
+}
+
+// A row of cards with its stack or pot amount. Narrow tables put the amount on
+// its own line above the cards. Wider ones give it the left column of a
+// three-column grid whose empty right column keeps the cards centered. Either
+// way the amount has its own space and wraps instead of drawing over the cards.
+function CardRow({ amount, children }: { amount: string; children: ReactNode }) {
+  return (
+    <div className="@container w-full">
+      <div className="grid justify-items-center gap-1 @md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] @md:items-center @md:gap-2">
+        <span className="min-w-0 max-w-full text-center leading-tight wrap-anywhere @md:justify-self-start @md:text-left">
+          <AmountBadge>
+            <WrappingAmount amount={amount} />
+          </AmountBadge>
+        </span>
+        {children}
+      </div>
+    </div>
+  );
+}
+
 function entrySymbol(entry: SpHandEntry, formatBet: (units: bigint) => string): string {
   if (entry.action === 'check') return entry.endsStreet ? '\u270B' : '\u2705';
   if (entry.action === 'call') return '\u270B';
@@ -229,10 +270,7 @@ export function SpacePokerTable({
         {opponentIndicator}
       </AmountBadge>
 
-      <div className="relative flex justify-center w-full">
-        <div className="absolute left-0 top-1/2 -translate-y-1/2">
-          <AmountBadge>{formatBet(opponentStack)}</AmountBadge>
-        </div>
+      <CardRow amount={formatBet(opponentStack)}>
         <HoleCardsGroup
           boosted={opponentHoleCards ? (opponentBoost ?? false) : false}
           banner={opponentBanner}
@@ -257,16 +295,13 @@ export function SpacePokerTable({
             </>
           )}
         </HoleCardsGroup>
-      </div>
+      </CardRow>
 
       <p className="text-xs text-canvas-text-contrast text-center min-h-4">
         {opponentHandDescription}
       </p>
 
-      <div className="relative flex justify-center w-full">
-        <div className="absolute left-0 top-1/2 -translate-y-1/2">
-          <AmountBadge>{formatBet(pot)}</AmountBadge>
-        </div>
+      <CardRow amount={formatBet(pot)}>
         <div className="flex gap-1.5 items-center">
           {Array.from({ length: 5 }).map((_, index) => {
             const card = communityCards[index];
@@ -288,16 +323,13 @@ export function SpacePokerTable({
             );
           })}
         </div>
-      </div>
+      </CardRow>
 
       <p className="text-xs text-canvas-text-contrast text-center min-h-4">
         {playerHandDescription}
       </p>
 
-      <div className="relative flex justify-center w-full">
-        <div className="absolute left-0 top-1/2 -translate-y-1/2">
-          <AmountBadge>{formatBet(playerStack)}</AmountBadge>
-        </div>
+      <CardRow amount={formatBet(playerStack)}>
         <HoleCardsGroup boosted={playerHoleCards ? playerBoost : false} banner={playerBanner}>
           {playerHoleCards ? (
             playerHoleCards.map((card, index) => (
@@ -319,7 +351,7 @@ export function SpacePokerTable({
             </>
           )}
         </HoleCardsGroup>
-      </div>
+      </CardRow>
 
       <AmountBadge>
         {playerName}
