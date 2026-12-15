@@ -26,18 +26,38 @@ usage() {
     exit 1
 }
 
+# new_archive <dir> <pattern> <marker>: the one file matching pattern in dir
+# that is newer than marker.
+new_archive() {
+    local found
+    found=$(find "$1" -maxdepth 1 -name "$2" -newer "$3")
+    [ -n "$found" ] && [ "$(printf '%s\n' "$found" | wc -l)" -eq 1 ] || {
+        echo "Expected one new $2 in $1, found: ${found:-none}" >&2
+        exit 1
+    }
+    printf '%s\n' "$found"
+}
+
 build_web() {
     local source_sha=$1
     [[ "$source_sha" =~ ^[0-9a-f]{40}$ ]] || usage
 
-    rm -rf "$ROOT_DIR/deploy_player_app" "$ROOT_DIR/deploy_hub"
-    "$SCRIPT_DIR/build-deploy.sh" --dev
-
+    # The deploy directories may hold earlier builds, release archives
+    # included. Leave them, and take only the archives written after this
+    # marker.
     local stage
     stage=$(mktemp -d)
+    touch "$stage/.started"
+    "$SCRIPT_DIR/build-deploy.sh" --dev
+
+    local player_archive hub_archive
+    player_archive=$(new_archive "$ROOT_DIR/deploy_player_app" 'chia-gaming-dev-*.tgz' "$stage/.started")
+    hub_archive=$(new_archive "$ROOT_DIR/deploy_hub" 'chia-gaming-hub-dev-*.tgz' "$stage/.started")
+    rm "$stage/.started"
+
     mkdir "$stage/player" "$stage/hub"
-    tar -xzf "$ROOT_DIR"/deploy_player_app/chia-gaming-dev-*.tgz -C "$stage/player"
-    tar -xzf "$ROOT_DIR"/deploy_hub/chia-gaming-hub-dev-*.tgz -C "$stage/hub"
+    tar -xzf "$player_archive" -C "$stage/player"
+    tar -xzf "$hub_archive" -C "$stage/hub"
     cp "$SCRIPT_DIR/try-bundle-run.sh" "$stage/run.sh"
     chmod +x "$stage/run.sh"
     echo "$source_sha" > "$stage/SOURCE_SHA"

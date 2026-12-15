@@ -162,11 +162,25 @@ fi
 
 # ── Download ─────────────────────────────────────────────────────────
 
-# A fresh temporary directory per run, deleted on exit. Bundles are small to
-# download, and a cache in the system temp directory could lose single files
-# to the OS's cleanup of old temporary files.
+# A fresh directory per run, deleted on exit. Bundles are small to download,
+# and a cache in the system temp directory could lose single files to the
+# OS's cleanup of old temporary files. Hardened systems mount /tmp noexec,
+# where neither run.sh nor the simulator could start; there the directory
+# goes under the user's cache directory instead.
+can_exec_in() {
+    local probe="$1/.exec-probe"
+    printf '#!/bin/sh\nexit 0\n' > "$probe" && chmod +x "$probe" && "$probe" 2>/dev/null
+}
 BUNDLE="$(mktemp -d "${TMPDIR:-/tmp}/chia-gaming-try.XXXXXX")"
 trap 'rm -rf "$BUNDLE"' EXIT
+if ! can_exec_in "$BUNDLE"; then
+    rm -rf "$BUNDLE"
+    CACHE_PARENT="${XDG_CACHE_HOME:-$HOME/.cache}/chia-gaming-try"
+    mkdir -p "$CACHE_PARENT"
+    BUNDLE="$(mktemp -d "$CACHE_PARENT/run.XXXXXX")"
+    can_exec_in "$BUNDLE" || die "cannot run programs from ${TMPDIR:-/tmp} or $CACHE_PARENT"
+fi
+rm -f "$BUNDLE/.exec-probe"
 
 echo "=== Downloading the bundle for $SHA ($PLATFORM) ==="
 gh run download "$RUN_ID" --repo "$REPO" \
