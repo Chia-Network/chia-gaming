@@ -115,7 +115,7 @@ echo "=== Starting player app on $PLAYER_URL ==="
 start player node "$BUNDLE_DIR/player/static-server.js" "$BUNDLE_DIR/player" "$GAME_PORT"
 
 echo "=== Starting hub on $HUB_URL ==="
-start hub env PORT="$HUB_PORT" node "$BUNDLE_DIR/hub/service.js" \
+start hub env PORT="$HUB_PORT" HUB_LISTEN_HOST=127.0.0.1 node "$BUNDLE_DIR/hub/service.js" \
     --self "$HUB_URL" \
     --dir "$BUNDLE_DIR/hub" \
     --redirect-html-to "$PLAYER_URL"

@@ -22,12 +22,15 @@ env:
   ARTIFACT_RETENTION_DAYS: 14
 
 # The comment jobs need a token that can write to the pull request, which
-# GitHub gives only to pull requests from this repository. Fork pull requests
-# get no comment; tools/try-pr.sh still runs their bundles.
+# GitHub gives only to pull requests from this repository, and not to
+# Dependabot's. Those pull requests get no comment; tools/try-pr.sh still runs
+# their bundles. The comment jobs never fail the run: tools/try-pr.sh accepts
+# only successful runs, and a comment error must not hide a working bundle.
 jobs:
   comment-building:
     name: Mark the PR comment as building
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+    continue-on-error: true
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -157,8 +160,10 @@ jobs:
   # the PR has moved on and leaves the comment to the newer run.
   comment:
     name: Post the PR comment
-    needs: [linux, macos]
-    if: ${{ always() && github.event.pull_request.head.repo.full_name == github.repository }}
+    # After comment-building too, so its "Building" never lands last.
+    needs: [comment-building, linux, macos]
+    if: ${{ always() && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' }}
+    continue-on-error: true
     runs-on: ubuntu-latest
     permissions:
       contents: read
