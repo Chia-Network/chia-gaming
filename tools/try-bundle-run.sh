@@ -37,7 +37,7 @@ fi
 # The simulator reads the referee and unroll puzzles from clsp/ under its
 # working directory. It starts in the player app's directory, whose clsp/
 # holds the puzzles built with this bundle's WASM, so the two always agree.
-SIM_DIR="$BUNDLE_DIR/player$(node -p 'require(process.argv[1]).basePath' "$BUNDLE_DIR/player/build-meta.json")"
+SIM_DIR="$BUNDLE_DIR/player$(node -p 'require(process.argv[1]).basePath' "$BUNDLE_DIR/player/build-meta.json" 2>/dev/null)"
 for puzzle in clsp/referee/onchain/referee.clvm.bin clsp/unroll/unroll_puzzle_state_channel_unrolling.clvm.bin; do
     [ -f "$SIM_DIR/$puzzle" ] || { echo "The bundle is missing $SIM_DIR/$puzzle." >&2; exit 1; }
 done
@@ -108,6 +108,14 @@ start() {
     PIDS+=($!)
 }
 
+# show_log <name>: the end of a service's log. The shell prints it: under
+# `stty tostop`, an external command writing to the terminal from
+# tools/try-pr.sh's background process group would be stopped, and run.sh
+# with it.
+show_log() {
+    printf '%s\n' "$(tail -n 30 "$LOG_DIR/$1.log")" >&2
+}
+
 # wait_ready <name> <curl args...>: wait until the service answers, failing
 # with its log if it exits or takes longer than 30 seconds.
 wait_ready() {
@@ -124,13 +132,13 @@ wait_ready() {
         fi
         if ! kill -0 "$pid" 2>/dev/null; then
             echo "The $name exited during startup. Last lines of its log:" >&2
-            tail -n 30 "$LOG_DIR/$name.log" >&2
+            show_log "$name"
             exit 1
         fi
         sleep 0.5
     done
     echo "The $name did not start within 30 seconds. Last lines of its log:" >&2
-    tail -n 30 "$LOG_DIR/$name.log" >&2
+    show_log "$name"
     exit 1
 }
 
@@ -178,7 +186,7 @@ echo "════════════════════════�
 # to exit, which would hold run.sh here and keep it from stopping.
 open_url() {
     if [ "$(uname -s)" = Darwin ]; then
-        open "$1" || echo "Could not open a browser; open $1 yourself." >&2
+        open "$1" >/dev/null 2>&1 || echo "Could not open a browser; open $1 yourself." >&2
     elif command -v xdg-open >/dev/null 2>&1; then
         nohup xdg-open "$1" >/dev/null 2>&1 &
     else
@@ -195,7 +203,7 @@ while true; do
     for i in "${!PIDS[@]}"; do
         if ! kill -0 "${PIDS[$i]}" 2>/dev/null; then
             echo "The ${NAMES[$i]} stopped unexpectedly. Last lines of its log:" >&2
-            tail -n 30 "$LOG_DIR/${NAMES[$i]}.log" >&2
+            show_log "${NAMES[$i]}"
             exit 1
         fi
     done
