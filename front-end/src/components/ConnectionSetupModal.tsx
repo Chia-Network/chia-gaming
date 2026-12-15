@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from 'chia-gaming-ui/components/button';
 import { Spinner } from 'chia-gaming-ui/components/spinner';
 import { Input } from 'chia-gaming-ui/components/input';
-import { mojosToXch, parseXch } from 'chia-gaming-ui/lib/currency';
+import { AmountInput } from 'chia-gaming-ui/blocks/amount-input';
+import { getCurrencyLabels } from '../constants/currency';
 import type { ConnectionField, ConnectionFieldValues } from '../types/ChiaGaming';
 
 interface ConnectionSetupModalProps {
@@ -33,15 +34,18 @@ export function ConnectionSetupModal({
   const offsetRef = useRef({ x: 0, y: 0 });
 
   const fieldEntries = useMemo(() => (fields ? Object.entries(fields) : []), [fields]);
-  const [inputs, setInputs] = useState<Record<string, string>>({});
+  const [inputs, setInputs] = useState<ConnectionFieldValues>({});
+  // XCH fields whose text is not currently a valid amount.
+  const [invalidAmounts, setInvalidAmounts] = useState<ReadonlySet<string>>(new Set());
 
   useEffect(() => {
     if (!open) return;
-    const initial: Record<string, string> = {};
+    const initial: ConnectionFieldValues = {};
     for (const [key, field] of Object.entries(fields ?? {})) {
-      initial[key] = field.type === 'xch' ? mojosToXch(field.default) : field.default;
+      initial[key] = field.default;
     }
     setInputs(initial);
+    setInvalidAmounts(new Set());
     offsetRef.current = { x: 0, y: 0 };
     if (panelRef.current) panelRef.current.style.transform = 'translate(-50%, -50%)';
     // Re-initialize whenever the modal opens or the field set changes.
@@ -106,24 +110,31 @@ export function ConnectionSetupModal({
     };
   }, []);
 
-  const amountsValid = fieldEntries.every(
-    ([key, field]) => field.type !== 'xch' || parseXch(inputs[key] ?? '') !== null,
+  const setInput = useCallback(
+    (key: string, value: string | bigint) => setInputs((prev) => ({ ...prev, [key]: value })),
+    [],
   );
+  const trackAmountDraft = useCallback(
+    (key: string, mojos: bigint | null) =>
+      setInvalidAmounts((prev) => {
+        if ((mojos === null) === prev.has(key)) return prev;
+        const next = new Set(prev);
+        if (mojos === null) next.add(key);
+        else next.delete(key);
+        return next;
+      }),
+    [],
+  );
+  const canConnect = !connecting && invalidAmounts.size === 0;
 
   const handleConnect = useCallback(() => {
+    if (!canConnect) return;
     const values: ConnectionFieldValues = {};
     for (const [key, field] of fieldEntries) {
-      const raw = inputs[key] ?? '';
-      if (field.type === 'xch') {
-        const amount = parseXch(raw);
-        if (amount === null) return;
-        values[key] = amount;
-      } else {
-        values[key] = raw;
-      }
+      values[key] = inputs[key] ?? field.default;
     }
     onConnect(values);
-  }, [fieldEntries, inputs, onConnect]);
+  }, [canConnect, fieldEntries, inputs, onConnect]);
 
   if (!open) return null;
 
@@ -154,21 +165,33 @@ export function ConnectionSetupModal({
 
       {fieldEntries.length > 0 ? (
         <div className="flex flex-col gap-3 w-full">
-          {fieldEntries.map(([key, field]) => (
-            <label key={key} className="flex flex-col gap-1 text-sm text-canvas-text">
-              <span>{field.label}</span>
-              <Input
-                inputMode={field.type === 'xch' ? 'decimal' : 'text'}
-                value={inputs[key] ?? ''}
-                onChange={(e) => setInputs((prev) => ({ ...prev, [key]: e.target.value }))}
+          {fieldEntries.map(([key, field]) =>
+            field.type === 'xch' ? (
+              <AmountInput
+                key={key}
+                label={field.label}
+                ticker={getCurrencyLabels().xch}
+                valueMojos={(inputs[key] as bigint | undefined) ?? field.default}
+                onChange={(mojos) => setInput(key, mojos)}
+                onDraftChange={(mojos) => trackAmountDraft(key, mojos)}
+                allowZero
                 disabled={connecting}
+                onEnter={handleConnect}
               />
-            </label>
-          ))}
+            ) : (
+              <label key={key} className="flex flex-col gap-1 text-sm text-canvas-text">
+                <span>{field.label}</span>
+                <Input
+                  value={(inputs[key] as string | undefined) ?? ''}
+                  onChange={(e) => setInput(key, e.target.value)}
+                  disabled={connecting}
+                />
+              </label>
+            ),
+          )}
         </div>
       ) : null}
 
-      {!amountsValid && <p className="text-sm text-alert-text">Enter a valid amount.</p>}
       {error ? <p className="text-sm text-alert-text break-words">{error}</p> : null}
 
       <div className="flex items-center justify-center gap-2">
@@ -177,7 +200,7 @@ export function ConnectionSetupModal({
             Cancel
           </Button>
         ) : null}
-        <Button onClick={handleConnect} disabled={connecting || !amountsValid}>
+        <Button onClick={handleConnect} disabled={!canConnect}>
           {connecting ? (
             <>
               <Spinner />

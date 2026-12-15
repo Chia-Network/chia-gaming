@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
+import { Checkbox } from 'chia-gaming-ui/components/checkbox';
 import { Field, FieldDescription, FieldError, FieldLabel } from 'chia-gaming-ui/components/field';
 import {
   InputGroup,
@@ -8,6 +9,71 @@ import {
 } from 'chia-gaming-ui/components/input-group';
 
 import { formatXch, mojosToXch, parseXch } from 'chia-gaming-ui/lib/currency';
+
+/**
+ * A soft limit the amount is over. The field stays valid, but the caller
+ * should not submit until the player ticks the confirmation.
+ */
+export interface AmountWarning {
+  message: ReactNode;
+  confirmed: boolean;
+  onConfirmedChange: (confirmed: boolean) => void;
+}
+
+/**
+ * Confirmation state for a soft limit. Confirming applies to one exact
+ * amount while it stays warned: changing the amount, or leaving the warning
+ * (e.g. on Cancel), forgets it, so returning to the amount asks again.
+ *
+ * `message` is the caller's warning for `mojos`, or null when it is within
+ * its limits. `unconfirmed` is true while submitting should stay blocked.
+ */
+export function useAmountConfirmation(
+  mojos: bigint | null,
+  message: ReactNode | null,
+): { warning: AmountWarning | undefined; unconfirmed: boolean } {
+  const [confirmedFor, setConfirmedFor] = useState<bigint | null>(null);
+  const warned = message !== null && mojos !== null;
+  // Adjusting state during render: React re-renders before committing.
+  if (confirmedFor !== null && (!warned || confirmedFor !== mojos)) setConfirmedFor(null);
+  if (!warned) return { warning: undefined, unconfirmed: false };
+  const confirmed = confirmedFor === mojos;
+  return {
+    warning: {
+      message,
+      confirmed,
+      onConfirmedChange: (next) => setConfirmedFor(next ? mojos : null),
+    },
+    unconfirmed: !confirmed,
+  };
+}
+
+/** A soft-limit warning with its confirmation checkbox. */
+function AmountWarningNotice({
+  warning,
+  disabled,
+}: {
+  warning: AmountWarning;
+  disabled?: boolean;
+}) {
+  return (
+    <div
+      role="alert"
+      data-slot="amount-warning"
+      className="flex flex-col gap-2 rounded-md border border-warning bg-warning/10 p-2 text-sm text-warning-foreground"
+    >
+      <p>{warning.message}</p>
+      <label className="flex items-center gap-2 font-medium">
+        <Checkbox
+          checked={warning.confirmed}
+          disabled={disabled}
+          onCheckedChange={(checked) => warning.onConfirmedChange(checked === true)}
+        />
+        Use this amount
+      </label>
+    </div>
+  );
+}
 
 export interface AmountInputProps {
   label: string;
@@ -27,6 +93,8 @@ export interface AmountInputProps {
   description?: ReactNode;
   /** Caller-owned rule violation, e.g. a required multiple. */
   error?: ReactNode;
+  /** Caller-owned soft limit; see `useAmountConfirmation`. */
+  warning?: AmountWarning;
   disabled?: boolean;
   onEnter?: () => void;
   onBlur?: () => void;
@@ -46,6 +114,7 @@ export function AmountInput({
   exceedsLabel = 'Exceeds available reserve.',
   description,
   error,
+  warning,
   disabled,
   onEnter,
   onBlur,
@@ -126,6 +195,9 @@ export function AmountInput({
         </FieldError>
       ) : null}
       {error ? <FieldError>{error}</FieldError> : null}
+      {valid && !exceeds && warning ? (
+        <AmountWarningNotice warning={warning} disabled={disabled} />
+      ) : null}
     </Field>
   );
 }

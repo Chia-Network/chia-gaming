@@ -3,12 +3,15 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 const mockJoinHub = jest.fn();
 const mockSetAlias = jest.fn();
+const mockSendChallenge = jest.fn();
 let mockSavedAlias: string | null = null;
+let mockPlayers: { id: string; alias: string; status: 'waiting' }[] = [];
+let mockPublicId: string | null = null;
 
 jest.mock('../../../../hub/hub-frontend/src/useHubSocket', () => ({
   useHubSocket: jest.fn(() => ({
-    players: [],
-    hubUpdateReceived: false,
+    players: mockPlayers,
+    hubUpdateReceived: mockPlayers.length > 0,
     pendingChallenges: [],
     challengeSent: false,
     isConnected: true,
@@ -19,12 +22,12 @@ jest.mock('../../../../hub/hub-frontend/src/useHubSocket', () => ({
     aliasLoaded: true,
     joinHub: mockJoinHub,
     setAlias: mockSetAlias,
-    sendChallenge: jest.fn(),
+    sendChallenge: mockSendChallenge,
     acceptChallenge: jest.fn(),
     declineChallenge: jest.fn(),
     cancelChallenge: jest.fn(),
     setHubAlias: jest.fn(),
-    publicId: null,
+    publicId: mockPublicId,
   })),
 }));
 
@@ -69,5 +72,71 @@ describe('hub automatic join', () => {
       renderer!.update(React.createElement(HubScreen, { sessionId: 'ab'.repeat(16) }));
     });
     expect(mockJoinHub).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends a large buy-in without asking for confirmation', () => {
+    mockSavedAlias = 'Alice';
+    mockPublicId = 'me';
+    mockPlayers = [
+      { id: 'me', alias: 'Alice', status: 'waiting' },
+      { id: 'bob', alias: 'Bob', status: 'waiting' },
+    ];
+    mockSendChallenge.mockClear();
+    try {
+      let renderer: ReactTestRenderer | undefined;
+      act(() => {
+        renderer = create(React.createElement(HubScreen, { sessionId: 'ab'.repeat(16) }));
+      });
+      const button = (label: string) =>
+        renderer!.root.findAll(
+          (node) => node.props.children === label && typeof node.props.onClick === 'function',
+        )[0]!;
+      act(() => button('Challenge').props.onClick());
+
+      const buyIn = renderer!.root.find(
+        (node) => node.type === 'input' && node.props.inputMode === 'decimal',
+      );
+      expect(buyIn.props.value).toBe('0.0000000001');
+      act(() => buyIn.props.onChange({ target: { value: '100' } }));
+
+      expect(renderer!.root.findAllByProps({ 'data-slot': 'amount-warning' })).toHaveLength(0);
+      const send = button('Send Challenge');
+      expect(send.props.disabled).toBe(false);
+      act(() => send.props.onClick());
+      const hundredXch = (100n * 1_000_000_000_000n).toString();
+      expect(mockSendChallenge).toHaveBeenCalledWith('bob', hundredXch, hundredXch, '15', '15');
+    } finally {
+      mockPlayers = [];
+      mockPublicId = null;
+    }
+  });
+
+  it('blocks Send Challenge while a buy-in is not a valid amount', () => {
+    mockSavedAlias = 'Alice';
+    mockPublicId = 'me';
+    mockPlayers = [
+      { id: 'me', alias: 'Alice', status: 'waiting' },
+      { id: 'bob', alias: 'Bob', status: 'waiting' },
+    ];
+    try {
+      let renderer: ReactTestRenderer | undefined;
+      act(() => {
+        renderer = create(React.createElement(HubScreen, { sessionId: 'ab'.repeat(16) }));
+      });
+      const button = (label: string) =>
+        renderer!.root.findAll(
+          (node) => node.props.children === label && typeof node.props.onClick === 'function',
+        )[0]!;
+      act(() => button('Challenge').props.onClick());
+      const buyIn = () =>
+        renderer!.root.find((node) => node.type === 'input' && node.props.inputMode === 'decimal');
+      act(() => buyIn().props.onChange({ target: { value: '0' } }));
+      expect(button('Send Challenge').props.disabled).toBe(true);
+      act(() => buyIn().props.onChange({ target: { value: '0.5' } }));
+      expect(button('Send Challenge').props.disabled).toBe(false);
+    } finally {
+      mockPlayers = [];
+      mockPublicId = null;
+    }
   });
 });

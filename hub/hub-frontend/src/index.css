@@ -1,4 +1,8 @@
 @import 'tailwindcss';
+@source '../../../shared/ui/src';
+
+/* The hub has one fixed palette: never apply the shared components' dark styles. */
+@custom-variant dark (&:is(.dark *));
 
 /* The hub owns a fixed blue/teal palette distinct from the embedding player. */
 :root {
@@ -205,6 +209,22 @@
   --color-info-text: var(--info-text);
   --color-info-text-contrast: var(--info-text-contrast);
   --color-info-on-info: var(--info-on-info);
+
+  /* shadcn semantic tokens for chia-gaming-ui, mapped onto the palette above */
+  --color-foreground: var(--canvas-text-contrast);
+  --color-muted-foreground: var(--canvas-solid);
+  --color-input: var(--canvas-border);
+  --color-ring: var(--canvas-text);
+  --color-primary: var(--primary-solid);
+  --color-primary-foreground: var(--primary-on-primary);
+  --color-destructive: var(--alert-solid);
+  --color-warning: var(--warning-border);
+  --color-warning-foreground: var(--warning-text);
+  --color-border: var(--canvas-line);
+  --color-muted: var(--canvas-bg-hover);
+  --color-accent: var(--canvas-bg-active);
+  --color-accent-foreground: var(--canvas-text-contrast);
+  --color-background: var(--canvas-base);
 }
 /* tailwind import removed (using directives above) */
 

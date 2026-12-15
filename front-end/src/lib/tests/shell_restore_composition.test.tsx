@@ -1174,28 +1174,47 @@ describe('Shell production restore composition', () => {
     await waitForText(renderer!, 'Connected');
     // Total fees are preferences, not a fixed network admission threshold.
     // In particular, a nonzero amount below the default is still valid input.
-    let currentFee = '0.0005';
+    const feeInput = () =>
+      renderer!.root.find((node) => node.type === 'input' && node.props.inputMode === 'decimal');
+    const setFeeButton = () =>
+      renderer!.root.find((node) => node.type === 'button' && node.props.children === 'Set fee');
+    const typeFee = (value: string) => act(() => feeInput().props.onChange({ target: { value } }));
+    expect(feeInput().props.value).toBe('0.0005');
     for (const [fee, feeText] of [
       [1n, '0.000000000001'],
       [100_000_000n, '0.0001'],
       [0n, '0'],
     ] as const) {
-      const editFee = renderer!.root.find(
-        (node) => node.type === 'button' && node.children[0] === currentFee,
-      );
-      act(() => editFee.props.onClick());
-      const input = renderer!.root.find(
-        (node) => node.type === 'input' && node.props['aria-label'] === 'Transaction fee (XCH)',
-      );
-      act(() => input.props.onChange({ target: { value: '-1' } }));
-      expect(renderer!.root.findByProps({ children: 'Set' }).props.disabled).toBe(true);
-      act(() => input.props.onChange({ target: { value: feeText } }));
-      const setFee = renderer!.root.findByProps({ children: 'Set' });
-      expect(setFee.props.disabled).toBe(false);
-      await act(async () => setFee.props.onClick());
+      typeFee('-1');
+      expect(setFeeButton().props.disabled).toBe(true);
+      typeFee(feeText);
+      expect(setFeeButton().props.disabled).toBe(false);
+      await act(async () => setFeeButton().props.onClick());
       expect(storageRepository.query('defaultFee')).toBe(fee);
-      currentFee = feeText;
     }
+    // A fee above 0.01 XCH needs explicit confirmation before it is saved.
+    // Cancelling forgets the confirmation.
+    const tickConfirmation = () =>
+      act(() =>
+        renderer!.root
+          .find((node) => node.props['data-slot'] === 'checkbox')
+          .props.onCheckedChange(true),
+      );
+    typeFee('0.02');
+    tickConfirmation();
+    expect(setFeeButton().props.disabled).toBe(false);
+    act(() =>
+      renderer!.root
+        .find((node) => node.type === 'button' && node.props.children === 'Cancel')
+        .props.onClick(),
+    );
+    typeFee('0.02');
+    expect(renderer!.root.findAllByProps({ 'data-slot': 'amount-warning' })).toHaveLength(1);
+    expect(setFeeButton().props.disabled).toBe(true);
+    tickConfirmation();
+    expect(setFeeButton().props.disabled).toBe(false);
+    await act(async () => setFeeButton().props.onClick());
+    expect(storageRepository.query('defaultFee')).toBe(20_000_000_000n);
     expect(renderer!.root.findAllByProps({ children: 'Reconnect' })).toHaveLength(0);
     act(() => connectionChanged(true, false));
     expect(walletTab()).toBeDefined();

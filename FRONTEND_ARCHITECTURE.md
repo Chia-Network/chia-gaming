@@ -1772,7 +1772,10 @@ defined in `ChiaGaming.ts`. Shell receives setup/status data and sends intents:
   `DEFAULT_TRANSACTION_FEE_MOJOS` (500M mojos) is only an initial preference,
   chosen to clear 5 mojos per cost for every transaction measured in the
   simulator suite;
-  fee editors accept any nonnegative amount without promising admission. Error
+  fee editors accept any nonnegative amount without promising admission. A
+  fee above 0.01 XCH or 10% of the wallet balance needs an explicit
+  confirmation before it is saved; the thresholds live in
+  `front-end/src/lib/highFee.ts`. Buy-ins have no soft limit. Error
   messages distinguish the rate floor from the competitive threshold and do not
   recommend zero as a bypass. For ordinary WalletConnect submissions,
   `createFeeSpend` makes a persisted signed offer whose wallet spend asserts the

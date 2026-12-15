@@ -361,6 +361,7 @@ export interface BlockchainInboundAddressResult {
 }
 
 export type ConnectionField =
+  /** A mojo amount, entered in XCH with the shared amount field. */
   | { type: 'xch'; label: string; default: bigint }
   | { type: 'string'; label: string; default: string };
 
