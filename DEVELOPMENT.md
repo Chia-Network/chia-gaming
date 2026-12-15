@@ -61,8 +61,8 @@ Ctrl-C to stop.
   `GAME_PORT` and `HUB_PORT` move the player app and hub.
 - If the build is still running, the script offers to wait for it.
   Bundles expire after 14 days; rerun the workflow to rebuild one.
-- Downloads are kept under `~/.cache/chia-gaming-try/`. `--clean` deletes
-  them.
+- Each run downloads the bundle (about 15 MB) into a new temporary directory
+  and deletes it on exit.
 - The bundle is the pull request's own code, running on your machine with your
   permissions. The script names the author and warns about forks; read the
   changes first when you don't know the author.

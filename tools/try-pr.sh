@@ -8,7 +8,6 @@
 # Options:
 #   --yes        skip the confirmation prompt
 #   --no-open    do not open browser windows
-#   --clean      delete every downloaded bundle and exit
 #
 # Needs bash, curl, tar, Node.js 24+, and the GitHub CLI (gh), logged in: CI
 # artifacts can only be downloaded by a signed-in GitHub user. The script
@@ -21,7 +20,6 @@ set -eo pipefail
 REPO="${TRY_PR_REPO:-Chia-Network/chia-gaming}"
 # The name: in .github/workflows/try-pr.yml.
 WORKFLOW_NAME="Try PR bundle"
-CACHE_ROOT="${XDG_CACHE_HOME:-$HOME/.cache}/chia-gaming-try"
 # Field separator for gh templates. Not whitespace, so `read` keeps empty
 # fields (a running job has no conclusion yet).
 SEP=$'\x1f'
@@ -52,11 +50,6 @@ for arg in "$@"; do
     case "$arg" in
         --yes) ASSUME_YES=1 ;;
         --no-open) RUN_ARGS+=(--no-open) ;;
-        --clean)
-            rm -rf "$CACHE_ROOT"
-            echo "Deleted $CACHE_ROOT"
-            exit 0
-            ;;
         -*) die "unknown option $arg" ;;
         *)
             [ -z "$PR" ] || die "give one pull request"
@@ -64,7 +57,7 @@ for arg in "$@"; do
             ;;
     esac
 done
-[ -n "$PR" ] || die "usage: try-pr.sh <pull-request-number-or-url> [--yes] [--no-open] | --clean"
+[ -n "$PR" ] || die "usage: try-pr.sh <pull-request-number-or-url> [--yes] [--no-open]"
 # Accept https://github.com/<owner>/<repo>/pull/<n>[/...] as well as <n>.
 if [[ "$PR" =~ ^https://github\.com/([^/]+/[^/]+)/pull/([0-9]+) ]]; then
     REPO="${BASH_REMATCH[1]}"
@@ -160,29 +153,35 @@ fi
 
 # ── Download ─────────────────────────────────────────────────────────
 
-BUNDLE="$CACHE_ROOT/$SHA-$PLATFORM"
-if [ -f "$BUNDLE/.complete" ]; then
-    echo "=== Using the bundle downloaded earlier: $BUNDLE ==="
-else
-    echo "=== Downloading the bundle for $SHA ($PLATFORM) ==="
-    mkdir -p "$CACHE_ROOT"
-    rm -rf "$BUNDLE"
-    PARTIAL="$(mktemp -d "$CACHE_ROOT/.partial.XXXXXX")"
-    trap 'rm -rf "$PARTIAL"' EXIT
-    gh run download "$RUN_ID" --repo "$REPO" \
-        --name chia-gaming-try-web \
-        --name "chia-gaming-try-sim-$PLATFORM" \
-        --dir "$PARTIAL/download"
-    mkdir "$PARTIAL/web" "$PARTIAL/sim"
-    tar -xzf "$PARTIAL/download/chia-gaming-try-web/chia-gaming-try-web.tgz" -C "$PARTIAL/web"
-    tar -xzf "$PARTIAL/download/chia-gaming-try-sim-$PLATFORM/chia-gaming-try-sim-$PLATFORM.tgz" -C "$PARTIAL/sim"
-    rm -rf "$PARTIAL/download"
-    [ "$(cat "$PARTIAL/web/SOURCE_SHA")" = "$SHA" ] || die "the downloaded bundle was not built from $SHA"
-    touch "$PARTIAL/.complete"
-    mv "$PARTIAL" "$BUNDLE"
-    trap - EXIT
-fi
+# A fresh temporary directory per run, deleted on exit. Bundles are small to
+# download, and a cache in the system temp directory could lose single files
+# to the OS's cleanup of old temporary files.
+BUNDLE="$(mktemp -d "${TMPDIR:-/tmp}/chia-gaming-try.XXXXXX")"
+trap 'rm -rf "$BUNDLE"' EXIT
+
+echo "=== Downloading the bundle for $SHA ($PLATFORM) ==="
+gh run download "$RUN_ID" --repo "$REPO" \
+    --name chia-gaming-try-web \
+    --name "chia-gaming-try-sim-$PLATFORM" \
+    --dir "$BUNDLE/download"
+mkdir "$BUNDLE/web" "$BUNDLE/sim"
+tar -xzf "$BUNDLE/download/chia-gaming-try-web/chia-gaming-try-web.tgz" -C "$BUNDLE/web"
+tar -xzf "$BUNDLE/download/chia-gaming-try-sim-$PLATFORM/chia-gaming-try-sim-$PLATFORM.tgz" -C "$BUNDLE/sim"
+[ "$(cat "$BUNDLE/web/SOURCE_SHA")" = "$SHA" ] || die "the downloaded bundle was not built from $SHA"
 
 # ── Run ──────────────────────────────────────────────────────────────
 
-exec "$BUNDLE/web/run.sh" "$BUNDLE/sim/chia-gaming-sim" "${RUN_ARGS[@]}"
+# Not exec: this shell stays to delete the bundle when run.sh exits. run.sh
+# runs in the background so a signal to this shell reaches the trap at once
+# and is passed on, rather than waiting for run.sh to exit on its own.
+"$BUNDLE/web/run.sh" "$BUNDLE/sim/chia-gaming-sim" "${RUN_ARGS[@]}" &
+RUN_PID=$!
+stop_run() {
+    kill -TERM "$RUN_PID" 2>/dev/null || true
+    wait "$RUN_PID" || true
+    exit "$1"
+}
+trap 'stop_run 130' INT
+trap 'stop_run 143' TERM
+trap 'stop_run 129' HUP
+wait "$RUN_PID"
