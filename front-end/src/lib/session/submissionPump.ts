@@ -63,6 +63,7 @@ export interface SubmissionPumpPorts {
   reportLocalFailure(submission: TransactionSubmission, error: unknown): void;
   reportError(error: unknown): void;
   requestFreshSync(): void;
+  onFeeWalletWait?(coinId: string | null): void;
 }
 
 /** The fee-not-applied warning, when this attempt's configured fee was dropped. */
@@ -330,9 +331,10 @@ export class SubmissionPump {
           if (!/^[0-9a-f]{64}$/.test(request.concurrentSpendCoinId)) {
             throw new Error('Fee target coin id must be lowercase 64-hex');
           }
-          const feeSource = await this.feeAttachments.reserve(owner, submission.id, request, () =>
-            this.isInactive(submission),
-          );
+          this.ports.onFeeWalletWait?.(request.concurrentSpendCoinId);
+          const feeSource = await this.feeAttachments
+            .reserve(owner, submission.id, request, () => this.isInactive(submission))
+            .finally(() => this.ports.onFeeWalletWait?.(null));
           if (feeSource.kind === 'created-reserved') {
             if (feeSource.warning) this.ports.reportWarning(feeSource.warning);
             feeOfferCreated = true;

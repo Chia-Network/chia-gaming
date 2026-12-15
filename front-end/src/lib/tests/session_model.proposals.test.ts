@@ -32,6 +32,35 @@ function liveEnvelope(fields: Partial<DurableApplicationState>): DurableApplicat
 
 describe('session model proposal and normalization contracts', () => {
   it.each([
+    ['peer-review', 'Respond to the peer’s proposal', true],
+    ['local-outgoing', 'Waiting for the peer to respond to your proposal', undefined],
+    ['peer-accept-queued', 'Waiting for the peer to start the hand', undefined],
+  ] as const)('explains the wait for an off-chain %s proposal', (lifecycle, label, needsAction) => {
+    const model = createSessionModel({
+      channel: { status: { ...INITIAL_CHANNEL_STATUS_MODEL, state: 'Active' } },
+      betweenHand: {
+        pendingProposals: [
+          {
+            id: '1',
+            lifecycle,
+            handProposal: {
+              gameType: 'calpoker',
+              senderIsPlayerA: true,
+              gameTimeout: 15n,
+              parameters: 10n,
+            },
+          },
+        ],
+      },
+    });
+
+    const view = selectGameDashboardView(model);
+    expect(view.modeLabel).toBe('Off-chain · fast play');
+    expect(view.wait?.label).toBe(label);
+    expect(view.wait?.needsAction).toBe(needsAction);
+  });
+
+  it.each([
     [
       'Calpoker singleton',
       {
@@ -302,8 +331,20 @@ describe('session model proposal and normalization contracts', () => {
 
     expect(restored.game.currentHandIds).toEqual(['11', '13']);
     expect(selectGameDashboardView(restored).lifecycleRows).toEqual([
-      { id: '11', label: 'Hand 1', statusLabel: 'Your turn', detail: null },
-      { id: '13', label: 'Hand 2', statusLabel: 'Their turn', detail: null },
+      {
+        id: '11',
+        label: 'Hand 1',
+        statusLabel: 'Your turn',
+        detail: null,
+        wait: { label: 'Your move', needsAction: true },
+      },
+      {
+        id: '13',
+        label: 'Hand 2',
+        statusLabel: 'Their turn',
+        detail: null,
+        wait: { label: 'Waiting for the peer to move' },
+      },
     ]);
   });
 

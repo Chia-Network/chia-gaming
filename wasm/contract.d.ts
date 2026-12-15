@@ -379,6 +379,7 @@ export interface CoinOfInterestEntry {
   id: string;
   game_id?: string;
   game_coin_kind?: 'current' | 'reward';
+  timeout_blocks_remaining?: number;
 }
 
 export interface FinalizedSubmission {
