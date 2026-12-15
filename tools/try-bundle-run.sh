@@ -67,11 +67,14 @@ NAMES=()
 PIDS=()
 CLEANED_UP=0
 
+# Stops the services before printing anything, and ignores output errors: the
+# terminal may be gone (a closed window) or the pipe broken (Ctrl-C through
+# `| tee`), and a failed echo must not end the script before the services.
 cleanup() {
     [ "$CLEANED_UP" -eq 0 ] || return
     CLEANED_UP=1
-    echo ""
-    echo "=== Stopping services ==="
+    set +e
+    trap '' PIPE
     for pid in "${PIDS[@]}"; do
         kill -TERM "$pid" 2>/dev/null || true
     done
@@ -90,7 +93,7 @@ cleanup() {
         kill -KILL "$pid" 2>/dev/null || true
         wait "$pid" 2>/dev/null || true
     done
-    echo "Stopped. Logs are in $LOG_DIR"
+    { echo ""; echo "=== Stopped services. Logs are in $LOG_DIR ==="; } 2>/dev/null
 }
 trap cleanup EXIT
 trap 'exit 130' INT
