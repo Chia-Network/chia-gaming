@@ -151,7 +151,7 @@ export interface QueuedNotificationModel {
 }
 
 /** Retryable operation; dismissing its notification gives the operation up. */
-export type NotificationRetry = 'channel-funding';
+export type NotificationRetry = 'channel-funding' | 'fee-attachment';
 
 export type PendingProposalLifecycle =
   | 'local-outgoing'

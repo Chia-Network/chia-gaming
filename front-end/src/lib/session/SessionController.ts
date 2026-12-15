@@ -78,7 +78,8 @@ import {
   type SessionTransportSave,
 } from './saveEnvelope';
 import { storageRepository } from './storageRepository';
-import { SubmissionPump } from './submissionPump';
+import { FeeRetryTracker } from './feeRetryTracker';
+import { SubmissionPump, type FeeOutcome } from './submissionPump';
 import { type SessionModel, type RegisteredGameType } from './types';
 import { cancelRetiredWalletReservations } from './walletReservationRetirement';
 import { type GameIntent, type GameActionRejection } from '@games/host';
@@ -263,6 +264,7 @@ export class SessionController implements PollingGameSession, ReliableCommitCoor
     subscribe: (listener: (body: Uint8Array) => void) => () => void;
   } | null;
   private transactionPublishNerfed = false;
+  private readonly feeRetries = new FeeRetryTracker();
   private lastPeerMessageTime: number = Date.now();
   private keepaliveTimer: ReturnType<typeof setInterval> | null = null;
   readonly reliableTransport: ReliablePeerTransport;
@@ -495,6 +497,7 @@ export class SessionController implements PollingGameSession, ReliableCommitCoor
           error: rewritePastDeadlineRejection(rewriteFeeRateRejection(message)),
         });
       },
+      reportFeeOutcome: (outcome) => this.receiveFeeOutcome(outcome),
       reportLocalFailure: (submission, error) =>
         this.recordLocalSubmissionFailure(submission, error),
       reportError: (error) => this.reportRuntimeError(error),
@@ -777,6 +780,16 @@ export class SessionController implements PollingGameSession, ReliableCommitCoor
         if (this.pendingFunding === pending) this.pendingFunding = null;
         this.requestCommit();
       }
+    });
+  }
+
+  private receiveFeeOutcome(outcome: FeeOutcome): void {
+    if (!outcome.applied) log(`[wasm] submitTransaction: ${outcome.message}`);
+    if (!this.feeRetries.record(outcome) || outcome.applied) return;
+    this.receiveEvent({
+      type: 'error',
+      error: rewritePastDeadlineRejection(rewriteFeeRateRejection(outcome.message)),
+      retry: 'fee-attachment',
     });
   }
 
@@ -2350,7 +2363,12 @@ export class SessionController implements PollingGameSession, ReliableCommitCoor
         this.dispatchHostProjection();
         break;
       case 'error':
-        this.dispatch({ type: 'enqueue-error', kind: 'infra-error', message: event.error });
+        this.dispatch({
+          type: 'enqueue-error',
+          kind: 'infra-error',
+          message: event.error,
+          ...(event.retry ? { retry: event.retry } : {}),
+        });
         break;
       case 'game-action-error':
         this.dispatch({ type: 'enqueue-error', kind: 'action-failed', message: event.error });
@@ -2939,6 +2957,12 @@ export class SessionController implements PollingGameSession, ReliableCommitCoor
       }
       case 'controller-retry-funding':
         this.retryFunding();
+        return;
+      case 'controller-retry-fee':
+        // Ask the wallet again for every active transaction still missing its
+        // fee. A success replaces the fee-less broadcast in the mempool.
+        this.feeRetries.retryAll();
+        this.requestFeeUpgrades();
         return;
       case 'controller-abandon-funding':
         this.abandonFunding();
