@@ -1,9 +1,11 @@
 #!/bin/bash
 # Build the archives that tools/try-pr.sh downloads and runs.
 #
-#   tools/build-try-bundle.sh web
+#   tools/build-try-bundle.sh web [--source-sha=<sha>]
 #       deploy_try/chia-gaming-try-web.tgz: the development player app, the
-#       hub, and run.sh. It is the same on every platform.
+#       hub, and run.sh. It is the same on every platform. The bundle records
+#       --source-sha (default: HEAD) as the commit it was built for; CI passes
+#       the PR's head commit while building its merge with main.
 #
 #   tools/build-try-bundle.sh simulator --platform=<os>-<arch>
 #       deploy_try/chia-gaming-try-sim-<os>-<arch>.tgz: the simulator binary
@@ -20,11 +22,14 @@ ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 OUT_DIR="$ROOT_DIR/deploy_try"
 
 usage() {
-    echo "Usage: $0 web | simulator --platform=<os>-<arch>" >&2
+    echo "Usage: $0 web [--source-sha=<sha>] | simulator --platform=<os>-<arch>" >&2
     exit 1
 }
 
 build_web() {
+    local source_sha=$1
+    [[ "$source_sha" =~ ^[0-9a-f]{40}$ ]] || usage
+
     rm -rf "$ROOT_DIR/deploy_player_app" "$ROOT_DIR/deploy_hub"
     "$SCRIPT_DIR/build-deploy.sh" --dev
 
@@ -35,7 +40,7 @@ build_web() {
     tar -xzf "$ROOT_DIR"/deploy_hub/chia-gaming-hub-dev-*.tgz -C "$stage/hub"
     cp "$SCRIPT_DIR/try-bundle-run.sh" "$stage/run.sh"
     chmod +x "$stage/run.sh"
-    git -C "$ROOT_DIR" rev-parse HEAD > "$stage/SOURCE_SHA"
+    echo "$source_sha" > "$stage/SOURCE_SHA"
 
     mkdir -p "$OUT_DIR"
     tar -czf "$OUT_DIR/chia-gaming-try-web.tgz" -C "$stage" .
@@ -64,8 +69,13 @@ build_simulator() {
 
 case "${1:-}" in
     web)
-        [ $# -eq 1 ] || usage
-        build_web
+        if [ $# -eq 1 ]; then
+            build_web "$(git -C "$ROOT_DIR" rev-parse HEAD)"
+        elif [ $# -eq 2 ] && [[ "$2" == --source-sha=* ]]; then
+            build_web "${2#--source-sha=}"
+        else
+            usage
+        fi
         ;;
     simulator)
         [ $# -eq 2 ] && [[ "$2" == --platform=* ]] || usage

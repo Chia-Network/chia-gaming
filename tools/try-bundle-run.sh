@@ -126,7 +126,7 @@ wait_ready hub "$HUB_URL/"
 
 echo ""
 echo "════════════════════════════════════════════════════════"
-echo "  Built from: $(cat "$BUNDLE_DIR/SOURCE_SHA")"
+echo "  Commit:     $(cat "$BUNDLE_DIR/SOURCE_SHA")"
 echo ""
 echo "  Player 1:   $PLAYER_URL"
 echo "  Player 2:   $PLAYER_2_URL"
@@ -143,14 +143,20 @@ echo "  Logs:       $LOG_DIR"
 echo "  Press Ctrl-C to stop."
 echo "════════════════════════════════════════════════════════"
 
-if [ "$OPEN_BROWSER" -eq 1 ]; then
+# The services are already up and the URLs printed, so a browser that fails
+# to open is reported, not fatal.
+open_url() {
     if command -v open >/dev/null 2>&1; then
-        open "$PLAYER_URL"
-        open "$PLAYER_2_URL"
+        open "$1"
     elif command -v xdg-open >/dev/null 2>&1; then
-        xdg-open "$PLAYER_URL" >/dev/null 2>&1 || true
-        xdg-open "$PLAYER_2_URL" >/dev/null 2>&1 || true
-    fi
+        xdg-open "$1" >/dev/null 2>&1
+    else
+        false
+    fi || echo "Could not open a browser; open $1 yourself." >&2
+}
+if [ "$OPEN_BROWSER" -eq 1 ]; then
+    open_url "$PLAYER_URL"
+    open_url "$PLAYER_2_URL"
 fi
 
 # Stop everything as soon as any service exits.

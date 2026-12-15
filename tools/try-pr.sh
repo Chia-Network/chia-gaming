@@ -176,9 +176,14 @@ tar -xzf "$BUNDLE/download/chia-gaming-try-sim-$PLATFORM/chia-gaming-try-sim-$PL
 # and is passed on, rather than waiting for run.sh to exit on its own.
 "$BUNDLE/web/run.sh" "$BUNDLE/sim/chia-gaming-sim" "${RUN_ARGS[@]}" &
 RUN_PID=$!
+# Ignores further signals while run.sh stops its services: a second Ctrl-C
+# would otherwise end this wait early and delete the bundle under them.
 stop_run() {
+    trap '' INT TERM HUP
     kill -TERM "$RUN_PID" 2>/dev/null || true
-    wait "$RUN_PID" || true
+    while kill -0 "$RUN_PID" 2>/dev/null; do
+        wait "$RUN_PID" || true
+    done
     exit "$1"
 }
 trap 'stop_run 130' INT

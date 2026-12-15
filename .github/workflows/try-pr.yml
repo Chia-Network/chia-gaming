@@ -19,18 +19,46 @@ permissions:
 
 env:
   RUST_VERSION: 1.97.1
+  ARTIFACT_RETENTION_DAYS: 14
 
+# The comment jobs need a token that can write to the pull request, which
+# GitHub gives only to pull requests from this repository. Fork pull requests
+# get no comment; tools/try-pr.sh still runs their bundles.
 jobs:
+  comment-building:
+    name: Mark the PR comment as building
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Check out the comment script
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /tools/try-pr-comment.sh
+
+      - name: Mark the comment as building
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RETENTION_DAYS: ${{ env.ARTIFACT_RETENTION_DAYS }}
+        run: tools/try-pr-comment.sh building
+
   linux:
     name: Player app, hub, and Linux simulator
     runs-on: ubuntu-22.04
     steps:
-      # The PR's head commit, not the default merge with main: tools/try-pr.sh
-      # finds and checks bundles by head SHA.
+      # The default merge of the PR into main, as other PR checks build. A head
+      # branched before this workflow existed lacks the scripts it runs.
       - name: Checkout code
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
 
       - name: Install Rust
@@ -65,8 +93,12 @@ jobs:
           corepack enable
           corepack prepare pnpm@10.33.0 --activate
 
+      # Recorded in the bundle: tools/try-pr.sh finds and checks bundles by the
+      # PR's head commit, not by the merge commit built here.
       - name: Build player app and hub
-        run: tools/build-try-bundle.sh web
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: tools/build-try-bundle.sh web "--source-sha=$PR_HEAD_SHA"
 
       - name: Build simulator
         run: tools/build-try-bundle.sh simulator --platform=linux-x64
@@ -77,7 +109,7 @@ jobs:
           name: chia-gaming-try-web
           path: deploy_try/chia-gaming-try-web.tgz
           if-no-files-found: error
-          retention-days: 14
+          retention-days: ${{ env.ARTIFACT_RETENTION_DAYS }}
           compression-level: 0
 
       - name: Upload Linux simulator
@@ -86,7 +118,7 @@ jobs:
           name: chia-gaming-try-sim-linux-x64
           path: deploy_try/chia-gaming-try-sim-linux-x64.tgz
           if-no-files-found: error
-          retention-days: 14
+          retention-days: ${{ env.ARTIFACT_RETENTION_DAYS }}
           compression-level: 0
 
   macos:
@@ -96,12 +128,11 @@ jobs:
     # Apple Silicon by default, so the binary runs on older systems too.
     runs-on: macos-15
     steps:
-      # The PR's head commit, not the default merge with main: tools/try-pr.sh
-      # finds and checks bundles by head SHA.
+      # The default merge of the PR into main, as other PR checks build. A head
+      # branched before this workflow existed lacks the scripts it runs.
       - name: Checkout code
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
 
       - name: Install Rust
@@ -118,5 +149,33 @@ jobs:
           name: chia-gaming-try-sim-darwin-arm64
           path: deploy_try/chia-gaming-try-sim-darwin-arm64.tgz
           if-no-files-found: error
-          retention-days: 14
+          retention-days: ${{ env.ARTIFACT_RETENTION_DAYS }}
           compression-level: 0
+
+  # Skipped when a newer push cancels this run; that run updates the comment.
+  comment:
+    name: Post the PR comment
+    needs: [linux, macos]
+    if: ${{ !cancelled() && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Check out the comment script
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /tools/try-pr-comment.sh
+
+      - name: Update the comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RETENTION_DAYS: ${{ env.ARTIFACT_RETENTION_DAYS }}
+          STATE: ${{ needs.linux.result == 'success' && needs.macos.result == 'success' && 'ready' || 'failed' }}
+        run: tools/try-pr-comment.sh "$STATE"

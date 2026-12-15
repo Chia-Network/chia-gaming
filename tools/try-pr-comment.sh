@@ -1,0 +1,83 @@
+#!/bin/bash
+# Keep a pull request's "try it" comment in step with its bundle build. Run by
+# .github/workflows/try-pr.yml.
+#
+# Usage: tools/try-pr-comment.sh <building|ready|failed>
+#
+#   ready     creates the comment, or updates it, with the command to run the
+#             bundle.
+#   building  marks an existing comment as rebuilding. It creates none.
+#   failed    marks an existing comment as failed. It creates none.
+#
+# Environment: GH_REPO (owner/repo), PR_NUMBER, HEAD_SHA (the commit the
+# bundle was built for), RUN_URL, RETENTION_DAYS, and GH_TOKEN for gh.
+# DRY_RUN=1 prints the comment instead of posting it.
+set -euo pipefail
+
+STATE="${1:?usage: $0 <building|ready|failed>}"
+: "${GH_REPO:?}" "${PR_NUMBER:?}" "${HEAD_SHA:?}" "${RUN_URL:?}" "${RETENTION_DAYS:?}"
+[[ "$PR_NUMBER" =~ ^[0-9]+$ ]] || { echo "PR_NUMBER must be a number" >&2; exit 1; }
+[[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "HEAD_SHA must be a full commit SHA" >&2; exit 1; }
+
+MARKER='<!-- try-pr-bundle -->'
+SHORT_SHA="${HEAD_SHA:0:7}"
+
+# A newer push supersedes this run: its own run owns the comment now.
+if [ "$STATE" != building ] && [ -z "${DRY_RUN:-}" ]; then
+    current=$(gh pr view "$PR_NUMBER" --json headRefOid --jq .headRefOid)
+    if [ "$current" != "$HEAD_SHA" ]; then
+        echo "The pull request has moved on to $current; leaving the comment to its run."
+        exit 0
+    fi
+fi
+
+case "$STATE" in
+    ready)
+        # GNU date on the runner; BSD date for a dry run on macOS.
+        expires=$(date -u -d "+$RETENTION_DAYS days" +%Y-%m-%d 2>/dev/null ||
+            date -u -v "+${RETENTION_DAYS}d" +%Y-%m-%d)
+        status="**Ready** for $SHORT_SHA ([build]($RUN_URL)). Available until $expires."
+        ;;
+    building)
+        status="**Building** a bundle for $SHORT_SHA ([build]($RUN_URL)). The command offers to wait for it."
+        ;;
+    failed)
+        status="**Failed** to build a bundle for $SHORT_SHA ([build]($RUN_URL))."
+        ;;
+    *)
+        echo "usage: $0 <building|ready|failed>" >&2
+        exit 1
+        ;;
+esac
+
+body="$MARKER
+### Try this pull request locally
+
+$status
+
+\`\`\`bash
+bash <(curl -fsSL https://raw.githubusercontent.com/$GH_REPO/main/tools/try-pr.sh) $PR_NUMBER
+\`\`\`
+
+This downloads the bundle CI built for the pull request's latest commit, merged with \`main\`. It runs the simulator, hub and development player app on your machine and opens a browser window per player. It needs Node.js 24 and the GitHub CLI (\`gh\`), and offers to install and log in to \`gh\` if needed. Bundles are built for Apple Silicon macOS and x86-64 Linux; on Windows, use WSL.
+
+It runs this pull request's code with your permissions. Read the changes first if you don't know the author."
+
+if [ -n "${DRY_RUN:-}" ]; then
+    printf '%s\n' "$body"
+    exit 0
+fi
+
+comment_id=$(gh api --paginate "repos/$GH_REPO/issues/$PR_NUMBER/comments" \
+    --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$MARKER\"))) | .id" |
+    sed -n 1p)
+
+if [ -n "$comment_id" ]; then
+    gh api --method PATCH "repos/$GH_REPO/issues/comments/$comment_id" -f body="$body" > /dev/null
+    echo "Updated comment $comment_id ($STATE)."
+elif [ "$STATE" = ready ]; then
+    gh api --method POST "repos/$GH_REPO/issues/$PR_NUMBER/comments" -f body="$body" > /dev/null
+    echo "Posted the comment ($STATE)."
+else
+    echo "No comment to mark as $STATE yet."
+fi

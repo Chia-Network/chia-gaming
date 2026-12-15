@@ -35,7 +35,11 @@ configured, with at least 1000 mojos in your wallet.
 ## Try a pull request without building it
 
 CI builds a runnable bundle for every pull request into `main`
-(`.github/workflows/try-pr.yml`). To download and run one, with no checkout
+(`.github/workflows/try-pr.yml`), from the pull request merged with `main`.
+When it is ready, CI posts a comment on the pull request with the command to
+run it, and updates that comment on later pushes. Pull requests from forks get
+no comment, because their CI token cannot write to the pull request, but the
+command works for them too. To download and run a bundle, with no checkout
 needed:
 
 ```bash
