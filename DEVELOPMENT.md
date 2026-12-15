@@ -49,12 +49,12 @@ bash <(curl -fsSL https://raw.githubusercontent.com/Chia-Network/chia-gaming/mai
 From a checkout, `tools/try-pr.sh <pr-number>` does the same. It accepts a pull request
 number or URL.
 
-The script finds the bundle built from the pull request's head commit and asks
-before running it. It then starts the simulator, the hub and the development
-player app, and opens one browser window per player. The two windows use
-`localhost` and `127.0.0.1`, so each player gets its own browser storage. In
-each one, choose "Continue with Simulator" and connect to the local hub. Press
-Ctrl-C to stop.
+The script finds the bundle built from the pull request's head commit and shows
+the pull request's title, author and commit. It then starts the simulator, the
+hub and the development player app, and opens one browser window per player. The
+two windows use `localhost` and `127.0.0.1`, so each player gets its own browser
+storage. In each one, choose "Continue with Simulator" and connect to the local
+hub. Press Ctrl-C to stop.
 
 - It needs Node 24, and the GitHub CLI logged in to github.com, because GitHub
   only lets signed-in users download CI artifacts. If `gh` is missing or logged

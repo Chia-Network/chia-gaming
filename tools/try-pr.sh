@@ -6,7 +6,8 @@
 #   tools/try-pr.sh 686
 #
 # Options:
-#   --yes        skip the confirmation prompt
+#   --yes        answer yes to setup questions (installing or logging in
+#                to gh, waiting for a build)
 #   --no-open    do not open browser windows
 #
 # Needs bash, curl, tar, Node.js 24+, and the GitHub CLI (gh), logged in: CI
@@ -190,7 +191,7 @@ case "$RUN_CONCLUSION" in
     *) die "the bundle build for $SHA ended with '$RUN_CONCLUSION': $RUN_URL" ;;
 esac
 
-# ── Confirm ──────────────────────────────────────────────────────────
+# ── Pull request summary ─────────────────────────────────────────────
 
 echo ""
 echo "  $TITLE"
@@ -201,17 +202,14 @@ echo "  Commit: $SHA"
 if [ "$(echo "$REPO" | tr '[:upper:]' '[:lower:]')" != "$(echo "$DEFAULT_REPO" | tr '[:upper:]' '[:lower:]')" ]; then
     echo ""
     echo "  This pull request is in $REPO, not $DEFAULT_REPO. Its bundle is built"
-    echo "  and published by that repository. Only run it if you trust that repository."
+    echo "  and published by that repository."
 fi
 if [ "$FROM_FORK" = true ]; then
     echo ""
-    echo "  This pull request comes from a fork. Read its changes before running it."
+    echo "  This pull request comes from a fork."
 fi
 echo ""
 echo "  This runs the pull request's code on your machine, with your user's permissions."
-if [ "$ASSUME_YES" -eq 0 ]; then
-    ask "Download and run it?" || exit 1
-fi
 
 # ── Download ─────────────────────────────────────────────────────────
 
