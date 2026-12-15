@@ -38,35 +38,47 @@ new_archive() {
     printf '%s\n' "$found"
 }
 
+# The web build's work directory: the .started marker beside the bundle
+# being staged. Global, for the EXIT trap.
+WORK=""
+
+# EXIT trap of a web build, also after a failure or interruption: removes the
+# work directory and the dev archives the build wrote, which are newer than
+# its marker. Left in place, they would sit beside a later production build's
+# archives, and tools/verify-deploy-archives.mjs matches both by prefix.
+clean_up_web() {
+    [ -n "$WORK" ] || return 0
+    find "$ROOT_DIR/deploy_player_app" "$ROOT_DIR/deploy_hub" -maxdepth 1 \
+        \( -name 'chia-gaming-dev-*' -o -name 'chia-gaming-hub-dev-*' \) \
+        -newer "$WORK/.started" -delete 2>/dev/null || true
+    rm -rf "$WORK"
+}
+
 build_web() {
     local source_sha=$1
     [[ "$source_sha" =~ ^[0-9a-f]{40}$ ]] || usage
 
-    # The deploy directories may hold earlier builds, release archives
-    # included. Leave them, and take only the archives written after this
-    # marker. Those are removed once unpacked: tools/verify-deploy-archives.mjs
-    # would find them beside a later production build's archives.
-    local stage
-    stage=$(mktemp -d)
-    touch "$stage/.started"
+    WORK=$(mktemp -d)
+    touch "$WORK/.started"
+    trap clean_up_web EXIT
     "$SCRIPT_DIR/build-deploy.sh" --dev
 
+    # The deploy directories may hold earlier builds, release archives
+    # included. Take only this build's archives.
     local player_archive hub_archive
-    player_archive=$(new_archive "$ROOT_DIR/deploy_player_app" 'chia-gaming-dev-*.tgz' "$stage/.started")
-    hub_archive=$(new_archive "$ROOT_DIR/deploy_hub" 'chia-gaming-hub-dev-*.tgz' "$stage/.started")
-    rm "$stage/.started"
+    player_archive=$(new_archive "$ROOT_DIR/deploy_player_app" 'chia-gaming-dev-*.tgz' "$WORK/.started")
+    hub_archive=$(new_archive "$ROOT_DIR/deploy_hub" 'chia-gaming-hub-dev-*.tgz' "$WORK/.started")
 
-    mkdir "$stage/player" "$stage/hub"
+    local stage="$WORK/bundle"
+    mkdir -p "$stage/player" "$stage/hub"
     tar -xzf "$player_archive" -C "$stage/player"
     tar -xzf "$hub_archive" -C "$stage/hub"
-    rm -f "$player_archive" "${player_archive%.tgz}.zip" "$hub_archive" "${hub_archive%.tgz}.zip"
     cp "$SCRIPT_DIR/try-bundle-run.sh" "$stage/run.sh"
     chmod +x "$stage/run.sh"
     echo "$source_sha" > "$stage/SOURCE_SHA"
 
     mkdir -p "$OUT_DIR"
     tar -czf "$OUT_DIR/chia-gaming-try-web.tgz" -C "$stage" .
-    rm -rf "$stage"
     echo "=== Built $OUT_DIR/chia-gaming-try-web.tgz ==="
 }
 

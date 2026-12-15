@@ -49,8 +49,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          RETENTION_DAYS: ${{ env.ARTIFACT_RETENTION_DAYS }}
+          RUN_ID: ${{ github.run_id }}
         run: tools/try-pr-comment.sh building
 
   linux:
@@ -106,7 +105,12 @@ jobs:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: tools/build-try-bundle.sh web "--source-sha=$PR_HEAD_SHA"
 
+      # The previous step built the Rue puzzles in this job. Marked as
+      # restored, build-rue.sh's state check skips a second full compile and
+      # still rebuilds if the outputs no longer match their inputs.
       - name: Build simulator
+        env:
+          RUE_OUTPUTS_RESTORED: 'true'
         run: tools/build-try-bundle.sh simulator --platform=linux-x64
 
       - name: Upload player app and hub
@@ -185,8 +189,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          RETENTION_DAYS: ${{ env.ARTIFACT_RETENTION_DAYS }}
+          RUN_ID: ${{ github.run_id }}
           STATE: >-
             ${{
               needs.linux.result == 'success' && needs.macos.result == 'success' && 'ready'

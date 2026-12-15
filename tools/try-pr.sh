@@ -68,7 +68,12 @@ fi
 
 # ── Platform ─────────────────────────────────────────────────────────
 
-case "$(uname -s)-$(uname -m)" in
+# A Rosetta shell on Apple Silicon reports x86_64; the hardware decides.
+MACHINE=$(uname -m)
+if [ "$(uname -s)" = Darwin ] && [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = 1 ]; then
+    MACHINE=arm64
+fi
+case "$(uname -s)-$MACHINE" in
     Darwin-arm64) PLATFORM=darwin-arm64 ;;
     Linux-x86_64) PLATFORM=linux-x64 ;;
     *) die "CI builds the simulator for Apple Silicon macOS and x86-64 Linux only, not $(uname -s) $(uname -m). On Windows, run this in WSL." ;;
@@ -110,7 +115,7 @@ fi
 echo "=== Looking up $REPO#$PR ==="
 PR_FIELDS=$(gh pr view "$PR" --repo "$REPO" \
     --json headRefOid,title,url,state,author,headRefName,headRepositoryOwner,isCrossRepository \
-    --template '{{.headRefOid}}{{"\x1f"}}{{.state}}{{"\x1f"}}{{.author.login}}{{"\x1f"}}{{.headRepositoryOwner.login}}:{{.headRefName}}{{"\x1f"}}{{.isCrossRepository}}{{"\x1f"}}{{.url}}{{"\x1f"}}{{.title}}')
+    --template '{{.headRefOid}}{{"\x1f"}}{{.state}}{{"\x1f"}}{{.author.login}}{{"\x1f"}}{{with .headRepositoryOwner}}{{.login}}{{else}}(deleted){{end}}:{{.headRefName}}{{"\x1f"}}{{.isCrossRepository}}{{"\x1f"}}{{.url}}{{"\x1f"}}{{.title}}')
 IFS="$SEP" read -r SHA STATE AUTHOR HEAD FROM_FORK PR_URL TITLE <<< "$PR_FIELDS"
 # The title and branch come from the pull request's author and are shown
 # right before asking to run their code: drop control characters, so escape
@@ -124,11 +129,16 @@ HEAD=$(strip_controls "$HEAD")
 [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || die "could not read the head commit of $REPO#$PR"
 
 # Matched by name rather than with --workflow, which only finds workflows
-# that are already on the default branch.
+# that are already on the default branch. Prefers the newest successful run,
+# so a later cancelled or failed run for the same commit (a manual cancel, a
+# reopened pull request) does not hide a working bundle; then the newest run
+# still going; then the newest run at all.
 find_run() {
     gh run list --repo "$REPO" --commit "$SHA" --limit 100 \
         --json databaseId,status,conclusion,url,workflowName \
-        --jq "map(select(.workflowName == \"$WORKFLOW_NAME\")) | first | select(.)
+        --jq "map(select(.workflowName == \"$WORKFLOW_NAME\"))
+              | (map(select(.conclusion == \"success\")) + map(select(.status != \"completed\")) + .)
+              | first | select(.)
               | [(.databaseId | tostring), .status, .conclusion, .url] | join(\"\\u001f\")"
 }
 
@@ -139,10 +149,14 @@ IFS="$SEP" read -r RUN_ID RUN_STATUS RUN_CONCLUSION RUN_URL <<< "$RUN_FIELDS"
 if [ "$RUN_STATUS" != completed ]; then
     echo "The bundle for $SHA is still building ($RUN_URL)."
     [ "$ASSUME_YES" -eq 1 ] || ask "Wait for it?" || exit 1
-    gh run watch "$RUN_ID" --repo "$REPO" --exit-status || die "the build failed: $RUN_URL"
-    RUN_CONCLUSION=success
+    gh run watch "$RUN_ID" --repo "$REPO" > /dev/null
+    RUN_CONCLUSION=$(gh run view "$RUN_ID" --repo "$REPO" --json conclusion --jq .conclusion)
 fi
-[ "$RUN_CONCLUSION" = success ] || die "the bundle build for $SHA ended with '$RUN_CONCLUSION': $RUN_URL"
+case "$RUN_CONCLUSION" in
+    success) ;;
+    cancelled) die "the bundle build for $SHA was cancelled ($RUN_URL). If the pull request has new commits, run this again for the latest one." ;;
+    *) die "the bundle build for $SHA ended with '$RUN_CONCLUSION': $RUN_URL" ;;
+esac
 
 # ── Confirm ──────────────────────────────────────────────────────────
 
@@ -203,9 +217,14 @@ tar -xzf "$BUNDLE/download/chia-gaming-try-sim-$PLATFORM/chia-gaming-try-sim-$PL
 
 # Not exec: this shell stays to delete the bundle when run.sh exits. run.sh
 # runs in the background so a signal to this shell reaches the trap at once
-# and is passed on, rather than waiting for run.sh to exit on its own.
+# and is passed on, rather than waiting for run.sh to exit on its own. Job
+# control puts it in its own process group: Ctrl-C then reaches only this
+# shell, which stops run.sh in order, instead of also killing its services
+# under it.
+set -m
 "$BUNDLE/web/run.sh" "$BUNDLE/sim/chia-gaming-sim" "${RUN_ARGS[@]}" &
 RUN_PID=$!
+set +m
 # Ignores further signals while run.sh stops its services: a second Ctrl-C
 # would otherwise end this wait early and delete the bundle under them.
 stop_run() {

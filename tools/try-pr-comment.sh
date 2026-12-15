@@ -15,12 +15,14 @@
 # status.
 #
 # Environment: GH_REPO (owner/repo), PR_NUMBER, HEAD_SHA (the commit the
-# bundle was built for), RUN_URL, RETENTION_DAYS, and GH_TOKEN for gh.
+# bundle was built for), RUN_ID (this workflow run), and GH_TOKEN for gh.
 # DRY_RUN=1 prints the comment instead of posting it.
 set -euo pipefail
 
 STATE="${1:?usage: $0 <building|ready|failed|cancelled>}"
-: "${GH_REPO:?}" "${PR_NUMBER:?}" "${HEAD_SHA:?}" "${RUN_URL:?}" "${RETENTION_DAYS:?}"
+: "${GH_REPO:?}" "${PR_NUMBER:?}" "${HEAD_SHA:?}" "${RUN_ID:?}"
+[[ "$RUN_ID" =~ ^[0-9]+$ ]] || { echo "RUN_ID must be a number" >&2; exit 1; }
+RUN_URL="https://github.com/$GH_REPO/actions/runs/$RUN_ID"
 [[ "$PR_NUMBER" =~ ^[0-9]+$ ]] || { echo "PR_NUMBER must be a number" >&2; exit 1; }
 [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "HEAD_SHA must be a full commit SHA" >&2; exit 1; }
 
@@ -38,10 +40,12 @@ fi
 
 case "$STATE" in
     ready)
-        # GNU date on the runner; BSD date for a dry run on macOS.
-        expires=$(date -u -d "+$RETENTION_DAYS days" +%Y-%m-%d 2>/dev/null ||
-            date -u -v "+${RETENTION_DAYS}d" +%Y-%m-%d)
-        status="**Ready** for $SHORT_SHA ([build]($RUN_URL)). Available until $expires."
+        # From the artifacts themselves: after a re-run of failed jobs, the
+        # passing job's artifacts keep their first, earlier expiry.
+        expires=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/artifacts" \
+            --jq '[.artifacts[].expires_at] | min')
+        [ -n "$expires" ] && [ "$expires" != null ] || { echo "Run $RUN_ID has no artifacts" >&2; exit 1; }
+        status="**Ready** for $SHORT_SHA ([build]($RUN_URL)). Available until ${expires%%T*}."
         ;;
     building)
         status="**Building** a bundle for $SHORT_SHA ([build]($RUN_URL)). The command offers to wait for it."

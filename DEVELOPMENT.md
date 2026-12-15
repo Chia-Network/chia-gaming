@@ -65,9 +65,11 @@ Ctrl-C to stop.
 - It uses the same ports as `run-local-demo.sh`, so stop that first.
   `GAME_PORT` and `HUB_PORT` move the player app and hub.
 - If the build is still running, the script offers to wait for it.
-  Bundles expire after 14 days; rerun the workflow to rebuild one.
+  Bundles expire after 14 days. To rebuild one, re-run the workflow, or push
+  a commit once GitHub no longer offers a re-run (after 30 days).
 - Each run downloads the bundle (about 15 MB) into a new temporary directory
-  and deletes it on exit.
+  and deletes it on exit. The service logs stay in a separate temporary
+  directory, which the script names, for reading after a crash.
 - The bundle is the pull request's own code, running on your machine with your
   permissions. The script names the author and warns about forks; read the
   changes first when you don't know the author.

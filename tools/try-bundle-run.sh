@@ -32,16 +32,17 @@ if ! node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 24 ? 0
     exit 1
 fi
 
-# Local probes bypass any HTTP proxy, which would otherwise answer for them.
-probe() {
-    curl -s -o /dev/null --max-time 2 --noproxy '*' "$@"
+# connects <host> <port>: whether anything accepts TCP connections there,
+# HTTP or not.
+connects() {
+    (exec 3<>"/dev/tcp/$1/$2") 2>/dev/null
 }
 
 # The player app and hub also on ::1, where a browser may resolve localhost
 # first and another server would shadow ours on 127.0.0.1. The app reaches
 # the simulator only at 127.0.0.1.
 port_in_use() {
-    probe "http://127.0.0.1:$1/" || { [ "$1" != "$SIM_PORT" ] && probe "http://[::1]:$1/"; }
+    connects 127.0.0.1 "$1" || { [ "$1" != "$SIM_PORT" ] && connects ::1 "$1"; }
 }
 for port in "$GAME_PORT" "$HUB_PORT" "$SIM_PORT"; do
     if port_in_use "$port"; then
@@ -104,7 +105,8 @@ wait_ready() {
         [ "${NAMES[$i]}" = "$name" ] && pid=${PIDS[$i]}
     done
     for _ in $(seq 1 60); do
-        if probe "$@"; then
+        # --noproxy: an HTTP proxy would otherwise answer for the service.
+        if curl -s -o /dev/null --max-time 2 --noproxy '*' "$@"; then
             return
         fi
         if ! kill -0 "$pid" 2>/dev/null; then
