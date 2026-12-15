@@ -35,13 +35,14 @@ has_tty() {
     { : < /dev/tty; } 2>/dev/null
 }
 
-# ask <question>: yes/no prompt on the terminal.
+# ask <question>: yes/no prompt on the terminal. Enter means yes; anything
+# starting with n or N means no.
 ask() {
     local reply
     has_tty || die "$1 (no terminal to ask on; rerun with --yes)"
-    printf '%s [y/N] ' "$1" > /dev/tty
+    printf '%s [Y/n] ' "$1" > /dev/tty
     read -r reply < /dev/tty
-    [[ "$reply" =~ ^[Yy] ]]
+    ! [[ "$reply" =~ ^[Nn] ]]
 }
 
 PR=""
