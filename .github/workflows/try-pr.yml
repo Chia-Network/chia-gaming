@@ -25,9 +25,12 @@ jobs:
     name: Player app, hub, and Linux simulator
     runs-on: ubuntu-22.04
     steps:
+      # The PR's head commit, not the default merge with main: tools/try-pr.sh
+      # finds and checks bundles by head SHA.
       - name: Checkout code
         uses: actions/checkout@v7
         with:
+          ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
 
       - name: Install Rust
@@ -93,9 +96,12 @@ jobs:
     # Apple Silicon by default, so the binary runs on older systems too.
     runs-on: macos-15
     steps:
+      # The PR's head commit, not the default merge with main: tools/try-pr.sh
+      # finds and checks bundles by head SHA.
       - name: Checkout code
         uses: actions/checkout@v7
         with:
+          ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
 
       - name: Install Rust
