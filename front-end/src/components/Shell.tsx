@@ -1053,6 +1053,7 @@ const Shell = ({ application }: { application: ApplicationFrontend }) => {
                 <FeeSetting
                   fee={defaultFee}
                   balance={balance}
+                  balancePollFailed={balanceError !== null}
                   draft={feeDraft}
                   onDraftChange={setFeeDraft}
                   onSet={setFee}
@@ -1123,6 +1124,7 @@ const Shell = ({ application }: { application: ApplicationFrontend }) => {
                 <FeeSetting
                   fee={defaultFee}
                   balance={balance}
+                  balancePollFailed={balanceError !== null}
                   draft={feeDraft}
                   onDraftChange={setFeeDraft}
                   onSet={setFee}

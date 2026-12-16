@@ -1774,9 +1774,12 @@ defined in `ChiaGaming.ts`. Shell receives setup/status data and sends intents:
   simulator suite;
   fee editors accept any nonnegative amount without promising admission. A
   new fee above 0.01 XCH needs an explicit confirmation before it is saved, as
-  does a fee above both the default and 10% of a nonzero wallet balance. The
-  balance check uses the last balance read, so a failed poll does not lift it,
-  and a saved fee that has become high stays flagged without asking again. The
+  does a fee above both the default and 10% of a nonzero wallet balance. While
+  the balance is unknown (before the first poll, or after switching wallets or
+  vaults), any fee above the default asks instead. A failed poll keeps the
+  last balance read, so it does not lift a pending confirmation; a wallet or
+  vault switch forgets it. A saved fee that has become high stays flagged
+  without asking again. The
   thresholds live in `front-end/src/lib/highFee.ts`. Shell owns the unsaved
   fee text so an edit survives wallet pairing. Buy-ins have no soft limit. Error
   messages distinguish the rate floor from the competitive threshold and do not

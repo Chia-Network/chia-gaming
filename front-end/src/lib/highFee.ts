@@ -13,15 +13,19 @@ export const HIGH_FEE_MOJOS = 10_000_000_000n;
  * confirmation. This check skips fees up to the app's default, which is a
  * recommendation rather than a choice to question, and empty wallets, where
  * every fee would count as high before the player has funded the wallet.
+ * While the balance is unknown (before the first poll, or after switching
+ * wallets or vaults), any fee above the default asks instead, since it might
+ * be a large share of a balance we have not seen.
  */
 export const HIGH_FEE_BALANCE_PERCENT = 10n;
 
 /** Why a fee needs confirmation, or null if it does not. */
-export type HighFeeReason = 'above-limit' | 'share-of-balance' | null;
+export type HighFeeReason = 'above-limit' | 'share-of-balance' | 'balance-unknown' | null;
 
 /** `balance` is the wallet balance in mojos, when known. */
 export function highFeeReason(fee: bigint, balance?: bigint): HighFeeReason {
   if (fee > HIGH_FEE_MOJOS) return 'above-limit';
+  if (fee > DEFAULT_TRANSACTION_FEE_MOJOS && balance === undefined) return 'balance-unknown';
   if (
     fee > DEFAULT_TRANSACTION_FEE_MOJOS &&
     balance !== undefined &&
