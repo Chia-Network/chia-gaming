@@ -1,0 +1,201 @@
+# Builds the bundle that tools/try-pr.sh downloads, so anyone can run a pull
+# request locally (simulator, hub, and development player app) with
+#   bash <(curl -fsSL https://raw.githubusercontent.com/Chia-Network/chia-gaming/main/tools/try-pr.sh) <number>
+# tools/try-pr.sh finds runs by this workflow's name and its artifacts by
+# their names; keep them in step.
+name: Try PR bundle
+
+on:
+  pull_request:
+    branches:
+      - main
+
+concurrency:
+  group: try-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  RUST_VERSION: 1.97.1
+  ARTIFACT_RETENTION_DAYS: 14
+
+# The comment jobs need a token that can write to the pull request, which
+# GitHub gives only to pull requests from this repository, and not to
+# Dependabot's. Those pull requests get no comment; tools/try-pr.sh still runs
+# their bundles. The comment jobs never fail the run: tools/try-pr.sh accepts
+# only successful runs, and a comment error must not hide a working bundle.
+jobs:
+  comment-building:
+    name: Mark the PR comment as building
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Check out the comment script
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /tools/try-pr-comment.sh
+
+      - name: Mark the comment as building
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_ID: ${{ github.run_id }}
+        run: tools/try-pr-comment.sh building
+
+  linux:
+    name: Player app, hub, and Linux simulator
+    # The simulator built here needs glibc 2.34 or later. DEVELOPMENT.md and
+    # tools/try-pr-comment.sh state that minimum; keep them in step with this
+    # runner.
+    runs-on: ubuntu-22.04
+    steps:
+      # The default merge of the PR into main, as other PR checks build. A head
+      # branched before this workflow existed lacks the scripts it runs.
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+          targets: wasm32-unknown-unknown
+
+      # Main's Linux Electron build seeds this cache with the same release
+      # WASM build on the same runner image.
+      - name: Restore Rust build cache
+        uses: ./.github/actions/rust-cache-restore
+        with:
+          name: electron-linux
+          targets: |
+            target
+            wasm/target
+
+      - name: Restore Rue puzzle outputs
+        uses: ./.github/actions/rue-outputs-restore
+
+      - name: Install wasm-pack
+        run: tools/install-ci-tool.sh wasm-pack
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Setup pnpm
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.33.0 --activate
+
+      # Recorded in the bundle: tools/try-pr.sh finds and checks bundles by the
+      # PR's head commit, not by the merge commit built here.
+      - name: Build player app and hub
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: tools/build-try-bundle.sh web "--source-sha=$PR_HEAD_SHA"
+
+      # The previous step built the Rue puzzles in this job. Marked as
+      # restored, build-rue.sh's state check skips a second full compile and
+      # still rebuilds if the outputs no longer match their inputs.
+      - name: Build simulator
+        env:
+          RUE_OUTPUTS_RESTORED: 'true'
+        run: tools/build-try-bundle.sh simulator --platform=linux-x64
+
+      - name: Upload player app and hub
+        uses: actions/upload-artifact@v7
+        with:
+          name: chia-gaming-try-web
+          path: deploy_try/chia-gaming-try-web.tgz
+          if-no-files-found: error
+          retention-days: ${{ env.ARTIFACT_RETENTION_DAYS }}
+          compression-level: 0
+
+      - name: Upload Linux simulator
+        uses: actions/upload-artifact@v7
+        with:
+          name: chia-gaming-try-sim-linux-x64
+          path: deploy_try/chia-gaming-try-sim-linux-x64.tgz
+          if-no-files-found: error
+          retention-days: ${{ env.ARTIFACT_RETENTION_DAYS }}
+          compression-level: 0
+
+  macos:
+    name: macOS simulator
+    # GitHub-hosted rather than the self-hosted Mac, so pull request code
+    # never runs on a machine that outlives the job. Rust targets macOS 11 on
+    # Apple Silicon by default, so the binary runs on older systems too.
+    runs-on: macos-15
+    steps:
+      # The default merge of the PR into main, as other PR checks build. A head
+      # branched before this workflow existed lacks the scripts it runs.
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+
+      - name: Build simulator
+        run: tools/build-try-bundle.sh simulator --platform=darwin-arm64
+
+      - name: Upload macOS simulator
+        uses: actions/upload-artifact@v7
+        with:
+          name: chia-gaming-try-sim-darwin-arm64
+          path: deploy_try/chia-gaming-try-sim-darwin-arm64.tgz
+          if-no-files-found: error
+          retention-days: ${{ env.ARTIFACT_RETENTION_DAYS }}
+          compression-level: 0
+
+  # Runs even when the run is cancelled, so a cancelled build is reported. A
+  # newer push also cancels this run; tools/try-pr-comment.sh then sees that
+  # the PR has moved on and leaves the comment to the newer run.
+  comment:
+    name: Post the PR comment
+    # After comment-building too, so its "Building" never lands last.
+    needs: [comment-building, linux, macos]
+    if: ${{ always() && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' }}
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # tools/try-pr-comment.sh reads the run's artifact expiry.
+      actions: read
+      pull-requests: write
+    steps:
+      - name: Check out the comment script
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /tools/try-pr-comment.sh
+
+      - name: Update the comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_ID: ${{ github.run_id }}
+          STATE: >-
+            ${{
+              needs.linux.result == 'success' && needs.macos.result == 'success' && 'ready'
+              || (needs.linux.result == 'cancelled' || needs.macos.result == 'cancelled') && 'cancelled'
+              || 'failed'
+            }}
+        run: tools/try-pr-comment.sh "$STATE"
