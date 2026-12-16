@@ -6,13 +6,19 @@ import type { SessionPhase } from '../types/ChiaGaming';
  * reasons only explain why the player is busy so the lobby can describe it.
  */
 export type BusyReason =
-  'in-session' | 'restoring' | 'starting' | 'wallet-disconnected' | 'blockchain-not-ready';
+  | 'in-session'
+  | 'restoring'
+  | 'starting'
+  | 'wallet-reconnecting'
+  | 'wallet-disconnected'
+  | 'blockchain-not-ready';
 
 /** Canonical display and serialization order for busy reasons. */
 export const BUSY_REASON_ORDER: readonly BusyReason[] = [
   'in-session',
   'restoring',
   'starting',
+  'wallet-reconnecting',
   'wallet-disconnected',
   'blockchain-not-ready',
 ];
@@ -46,6 +52,8 @@ export interface HubPresenceInputs {
   sessionPhase: SessionPhase;
   /** Defaults to true (a connected wallet). */
   walletConnected?: boolean;
+  /** The disconnected wallet is reconnecting by itself. Ignored while connected. */
+  walletRecovering?: boolean;
   /** Defaults to true (the backend is ready for play). */
   blockchainReady?: boolean;
   /** A non-terminal live / pre-handshake cradle is present. */
@@ -64,7 +72,12 @@ export interface HubPresenceInputs {
  *
  * The restore obligation follows the presence of a non-terminal cradle rather
  * than a transient `restoring` flag, so a reconnect `identify` cannot clear
- * busy that session registration just set.
+ * busy that session registration just set. A running session keeps its cradle
+ * saved too, so `restoring` is reported only while no session is running.
+ *
+ * The backend can only be ready for play with a connected wallet, so
+ * `blockchain-not-ready` is reported only alongside a connected wallet; while
+ * the wallet is down, the wallet reason already explains it.
  */
 export function computeHubPresence(inputs: HubPresenceInputs): HubPresence {
   const walletConnected = inputs.walletConnected ?? true;
@@ -72,15 +85,17 @@ export function computeHubPresence(inputs: HubPresenceInputs): HubPresence {
   const reasons: BusyReason[] = [];
   if (inputs.sessionPhase !== 'none' && inputs.sessionPhase !== 'resolved') {
     reasons.push('in-session');
-  }
-  if (!!inputs.hasCradle && !inputs.terminalSave) {
+  } else if (!!inputs.hasCradle && !inputs.terminalSave) {
     reasons.push('restoring');
   }
   if (!!inputs.pending || !!inputs.persistInFlight) {
     reasons.push('starting');
   }
-  if (!walletConnected) reasons.push('wallet-disconnected');
-  if (!blockchainReady) reasons.push('blockchain-not-ready');
+  if (!walletConnected) {
+    reasons.push(inputs.walletRecovering ? 'wallet-reconnecting' : 'wallet-disconnected');
+  } else if (!blockchainReady) {
+    reasons.push('blockchain-not-ready');
+  }
   if (reasons.length === 0) return { busy: false };
   return { busy: true, reasons: normalizeBusyReasons(reasons) };
 }
