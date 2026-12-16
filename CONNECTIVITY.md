@@ -397,8 +397,8 @@ Logical bencodex dictionary: `{ type: "set_busy", busy: true, busy_reasons:
 ["in-session"] }`. Identity comes from the `session_id` supplied earlier by
 `identify` on the same connection. `busy` is the availability bit;
 `busy_reasons` is an optional, display-only list of every cause that applies
-(`in-session`, `restoring`, `starting`, `wallet-disconnected`,
-`blockchain-not-ready`). It is sent only with `busy: true`; a missing list means
+(`in-session`, `restoring`, `starting`, `wallet-reconnecting`,
+`wallet-disconnected`, `blockchain-not-ready`). It is sent only with `busy: true`; a missing list means
 generic busy, which is how an older client appears.
 
 Sent when the user accepts a session start, when restore reconnection reports

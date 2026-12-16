@@ -29,6 +29,7 @@ const BUSY_REASON_LABELS: ReadonlyArray<[string, string]> = [
   ['in-session', 'In a session'],
   ['restoring', 'Restoring a session'],
   ['starting', 'Starting a session'],
+  ['wallet-reconnecting', 'Wallet reconnecting'],
   ['wallet-disconnected', 'Wallet disconnected'],
   ['blockchain-not-ready', 'Blockchain not ready'],
 ];
