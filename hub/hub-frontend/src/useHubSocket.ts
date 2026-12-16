@@ -53,7 +53,12 @@ function toWsUrl(input: string): string {
 export function useHubSocket(hubUrl: string, sessionId: string) {
   const [players, setPlayers] = useState<Player[]>([]);
   const [hubUpdateReceived, setHubUpdateReceived] = useState(false);
-  const [pendingChallenge, setPendingChallenge] = useState<ChallengeReceived | null>(null);
+  const [pendingChallenges, setPendingChallengesState] = useState<ChallengeReceived[]>([]);
+  const pendingChallengesRef = useRef<ChallengeReceived[]>([]);
+  const setPendingChallenges = useCallback((next: ChallengeReceived[]) => {
+    pendingChallengesRef.current = next;
+    setPendingChallengesState(next);
+  }, []);
   const [challengeSent, setChallengeSent] = useState(false);
   const challengeSentRef = useRef(false);
   const outgoingChallengeIdRef = useRef<string | null>(null);
@@ -168,7 +173,7 @@ export function useHubSocket(hubUrl: string, sessionId: string) {
           case 'joined':
             setPublicId(msg.id);
             setSavedAlias(msg.alias);
-            setPendingChallenge(null);
+            setPendingChallenges([]);
             break;
           case 'hub_update':
             if (!Array.isArray(msg.players)) {
@@ -178,9 +183,19 @@ export function useHubSocket(hubUrl: string, sessionId: string) {
             setPlayers(msg.players);
             setHubUpdateReceived(true);
             break;
-          case 'challenge_received':
-            setPendingChallenge(msg);
+          case 'challenge_received': {
+            const current = pendingChallengesRef.current;
+            const existing = current.findIndex((c) => c.challenge_id === msg.challenge_id);
+            if (existing !== -1) {
+              const next = current.slice();
+              next[existing] = msg;
+              setPendingChallenges(next);
+            } else {
+              // The hub enforces the incoming-challenge limit.
+              setPendingChallenges([...current, msg]);
+            }
             break;
+          }
           case 'challenge_outgoing':
             outgoingChallengeIdRef.current = msg.challenge_id;
             challengeSentRef.current = msg.challenge_id !== null;
@@ -195,9 +210,14 @@ export function useHubSocket(hubUrl: string, sessionId: string) {
               challengeSentRef.current = false;
               setChallengeSent(false);
             }
-            setPendingChallenge((prev) =>
-              prev && msg.challenge_id && prev.challenge_id === msg.challenge_id ? null : prev,
-            );
+            if (
+              msg.challenge_id &&
+              pendingChallengesRef.current.some((c) => c.challenge_id === msg.challenge_id)
+            ) {
+              setPendingChallenges(
+                pendingChallengesRef.current.filter((c) => c.challenge_id !== msg.challenge_id),
+              );
+            }
             break;
           case 'alias_result':
             setSavedAlias(msg.alias);
@@ -311,7 +331,7 @@ export function useHubSocket(hubUrl: string, sessionId: string) {
       pendingWsRef.current = null;
       pendingOutboundRef.current = [];
     };
-  }, [hubUrl, sessionId, send]);
+  }, [hubUrl, sessionId, send, setPendingChallenges]);
 
   const joinHub = useCallback(
     (alias: string) => {
@@ -412,7 +432,7 @@ export function useHubSocket(hubUrl: string, sessionId: string) {
     players,
     publicId,
     hubUpdateReceived,
-    pendingChallenge,
+    pendingChallenges,
     challengeSent,
     isConnected,
     isReconnecting,

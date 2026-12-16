@@ -419,7 +419,10 @@ Deployments may override these bounds with `HUB_RETAINED_SESSION_TTL_MS` and
 
 Pending lobby challenges are also bounded retained state. A player cannot
 challenge itself, repeat an unresolved challenge to the same target, or hold
-more than one outgoing challenge by default. The hub retains at most 4,000
+more than one outgoing challenge by default. A player can entertain up to 10
+incoming challenges from different players at once; while that many are pending,
+a newer challenge to that player is dismissed and its sender receives an
+`error` and a `challenge_resolved` with a null `challenge_id`. The hub retains at most 4,000
 challenges globally; with the default 1,000-player limit, the global cap cannot
 be filled by pending challenges. Challenges do not expire on a timer. They are
 removed on acceptance, decline, cancellation, or when either player leaves or
@@ -428,8 +431,8 @@ becomes busy. For an automatic removal, the hub sends `challenge_resolved` with
 `challenge_outgoing` message with its challenge ID on creation and on hub
 reconnection (or `null` when none is pending), so the UI can disable further
 challenge requests until that ID is resolved. Deployments may
-override the challenge limits with `HUB_MAX_PENDING_CHALLENGES_PER_PLAYER` and
-`HUB_MAX_CHALLENGES`.
+override the challenge limits with `HUB_MAX_PENDING_CHALLENGES_PER_PLAYER`,
+`HUB_MAX_INCOMING_CHALLENGES_PER_PLAYER` and `HUB_MAX_CHALLENGES`.
 
 Lobby roster changes within 250 ms are combined into one current `hub_update`.
 Each hub socket has at most one roster update in flight; if it falls behind, the

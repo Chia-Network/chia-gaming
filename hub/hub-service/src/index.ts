@@ -143,6 +143,11 @@ const MAX_PENDING_CHALLENGES_PER_PLAYER = readPositiveIntegerEnv(
   'HUB_MAX_PENDING_CHALLENGES_PER_PLAYER',
   1,
 );
+// A player can entertain this many incoming challenges at once; newer ones are dismissed.
+const MAX_INCOMING_CHALLENGES_PER_PLAYER = readPositiveIntegerEnv(
+  'HUB_MAX_INCOMING_CHALLENGES_PER_PLAYER',
+  10,
+);
 const MAX_CHALLENGES = readPositiveIntegerEnv('HUB_MAX_CHALLENGES', 4000);
 const MAX_RETAINED_SESSIONS = readPositiveIntegerEnv('HUB_MAX_RETAINED_SESSIONS', 10_000);
 const RETAINED_SESSION_TTL_MS = readPositiveIntegerEnv(
@@ -1309,6 +1314,18 @@ function onChallenge(ws: WebSocket, msg: Extract<HubInboundMessage, { type: 'cha
       limit: MAX_PENDING_CHALLENGES_PER_PLAYER,
     });
     sendWs(ws, 'error', { error: 'Too many pending challenges.' });
+    sendWs(ws, 'challenge_resolved', { challenge_id: null, accepted: false });
+    return;
+  }
+  if (hub.countChallengesTo(target_id) >= MAX_INCOMING_CHALLENGES_PER_PLAYER) {
+    logHub('challenge_drop_target_limit', {
+      sender_id: senderId,
+      target_id,
+      limit: MAX_INCOMING_CHALLENGES_PER_PLAYER,
+    });
+    sendWs(ws, 'error', {
+      error: 'That player has too many pending challenges. Retry later.',
+    });
     sendWs(ws, 'challenge_resolved', { challenge_id: null, accepted: false });
     return;
   }

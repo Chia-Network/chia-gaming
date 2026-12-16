@@ -56,7 +56,7 @@ const HubScreen = ({ sessionId }: { sessionId: string }) => {
   const {
     players,
     hubUpdateReceived,
-    pendingChallenge,
+    pendingChallenges,
     challengeSent,
     isConnected,
     initialConnectionFailed,
@@ -145,26 +145,31 @@ const HubScreen = ({ sessionId }: { sessionId: string }) => {
     setEditingAlias(false);
   }
 
+  const autoDeclinedRef = useRef(new Set<string>());
   useEffect(() => {
-    if (!pendingChallenge) return;
-    const { channel_timeout, unroll_timeout, challenger_amount, target_amount } = pendingChallenge;
-    if (!isTimeoutInRange(channel_timeout) || !isTimeoutInRange(unroll_timeout)) {
-      console.warn(
-        `[hub] auto-declining challenge ${pendingChallenge.challenge_id}: ` +
-          `timeouts out of range (channel=${channel_timeout}, unroll=${unroll_timeout}, ` +
-          `allowed=${MIN_TIMEOUT_BLOCKS}–${MAX_TIMEOUT_BLOCKS})`,
-      );
-      declineChallenge(pendingChallenge.challenge_id);
-      return;
+    for (const pending of pendingChallenges) {
+      if (autoDeclinedRef.current.has(pending.challenge_id)) continue;
+      const { channel_timeout, unroll_timeout, challenger_amount, target_amount } = pending;
+      if (!isTimeoutInRange(channel_timeout) || !isTimeoutInRange(unroll_timeout)) {
+        console.warn(
+          `[hub] auto-declining challenge ${pending.challenge_id}: ` +
+            `timeouts out of range (channel=${channel_timeout}, unroll=${unroll_timeout}, ` +
+            `allowed=${MIN_TIMEOUT_BLOCKS}–${MAX_TIMEOUT_BLOCKS})`,
+        );
+        autoDeclinedRef.current.add(pending.challenge_id);
+        declineChallenge(pending.challenge_id);
+        continue;
+      }
+      if (!isAmountValid(challenger_amount) || !isAmountValid(target_amount)) {
+        console.warn(
+          `[hub] auto-declining challenge ${pending.challenge_id}: ` +
+            `invalid amounts (challenger=${challenger_amount}, target=${target_amount})`,
+        );
+        autoDeclinedRef.current.add(pending.challenge_id);
+        declineChallenge(pending.challenge_id);
+      }
     }
-    if (!isAmountValid(challenger_amount) || !isAmountValid(target_amount)) {
-      console.warn(
-        `[hub] auto-declining challenge ${pendingChallenge.challenge_id}: ` +
-          `invalid amounts (challenger=${challenger_amount}, target=${target_amount})`,
-      );
-      declineChallenge(pendingChallenge.challenge_id);
-    }
-  }, [pendingChallenge, declineChallenge]);
+  }, [pendingChallenges, declineChallenge]);
 
   const [challengeTarget, setChallengeTarget] = useState<{ id: string; alias: string } | null>(
     null,
@@ -342,17 +347,22 @@ const HubScreen = ({ sessionId }: { sessionId: string }) => {
 
       <div className="border-b border-canvas-line mb-4" />
 
-      {pendingChallenge &&
-        isTimeoutInRange(pendingChallenge.channel_timeout) &&
-        isTimeoutInRange(pendingChallenge.unroll_timeout) &&
-        isAmountValid(pendingChallenge.challenger_amount) &&
-        isAmountValid(pendingChallenge.target_amount) && (
+      {pendingChallenges
+        .filter(
+          (pending) =>
+            isTimeoutInRange(pending.channel_timeout) &&
+            isTimeoutInRange(pending.unroll_timeout) &&
+            isAmountValid(pending.challenger_amount) &&
+            isAmountValid(pending.target_amount),
+        )
+        .map((pending) => (
           <IncomingChallengeDialog
-            challenge={pendingChallenge}
-            onAccept={() => acceptChallenge(pendingChallenge.challenge_id)}
-            onDecline={() => declineChallenge(pendingChallenge.challenge_id)}
+            key={pending.challenge_id}
+            challenge={pending}
+            onAccept={() => acceptChallenge(pending.challenge_id)}
+            onDecline={() => declineChallenge(pending.challenge_id)}
           />
-        )}
+        ))}
 
       {challengeTarget && (
         <div className="mb-4 p-4 rounded-lg bg-canvas-bg border border-canvas-border space-y-3">

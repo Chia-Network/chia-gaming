@@ -1012,6 +1012,62 @@ test('pending challenges remain available until explicitly accepted', async () =
   }
 });
 
+test('a player entertains up to 10 incoming challenges and later ones are dismissed', async () => {
+  const hub = await startHub({ HUB_MAX_CONNECTIONS_PER_IP: '64' });
+  const sockets = [];
+  try {
+    const target = await joinHub(hub.origin, 'incoming-cap-target', 'Target');
+    sockets.push(target.ws, await identifyGame(hub.origin, 'incoming-cap-target'));
+    const challengers = [];
+    for (let i = 0; i < 12; i++) {
+      const c = await joinHub(hub.origin, `incoming-cap-c${i}`, `C${i}`);
+      sockets.push(c.ws);
+      challengers.push(c);
+    }
+    const challenge = (ws) =>
+      sendJson(ws, {
+        type: 'challenge',
+        target_id: target.id,
+        challenger_amount: '100',
+        target_amount: '100',
+      });
+
+    const received = [];
+    for (let i = 0; i < 10; i++) {
+      const outgoing = nextJson(challengers[i].ws, (msg) => msg.type === 'challenge_outgoing');
+      const incoming = nextJson(target.ws, (msg) => msg.type === 'challenge_received');
+      challenge(challengers[i].ws);
+      assert.ok((await outgoing).challenge_id);
+      received.push(await incoming);
+    }
+
+    // The 11th challenge is dismissed while the first ten stay pending.
+    const errorPromise = nextJson(challengers[10].ws, (msg) => msg.type === 'error');
+    const resolvedPromise = nextJson(
+      challengers[10].ws,
+      (msg) => msg.type === 'challenge_resolved',
+    );
+    challenge(challengers[10].ws);
+    assert.match((await errorPromise).error, /too many pending challenges/);
+    assert.equal((await resolvedPromise).challenge_id, null);
+
+    // Declining one frees a slot for a new challenger.
+    const firstResolved = nextJson(
+      challengers[0].ws,
+      (msg) => msg.type === 'challenge_resolved' && msg.challenge_id === received[0].challenge_id,
+    );
+    sendJson(target.ws, { type: 'challenge_decline', challenge_id: received[0].challenge_id });
+    assert.equal((await firstResolved).accepted, false);
+
+    const incoming = nextJson(target.ws, (msg) => msg.type === 'challenge_received');
+    challenge(challengers[11].ws);
+    assert.equal((await incoming).from_id, challengers[11].id);
+  } finally {
+    for (const ws of sockets) await closeWs(ws);
+    await hub.stop();
+  }
+});
+
 test('leaving the hub atomically cancels challenges and notifies counterparts', async () => {
   const hub = await startHub();
   try {
