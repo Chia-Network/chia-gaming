@@ -4,7 +4,8 @@ import { Edit, Cross, User, Crown, Swords } from 'lucide-react';
 import timeoutBounds from 'chia-gaming-protocol-constants';
 import { Button } from './button';
 import { aliasError } from './alias';
-import { formatXch, mojosToXch, parseXch } from 'chia-gaming-ui/lib/currency';
+import { AmountInput } from 'chia-gaming-ui/blocks/amount-input';
+import { formatXch, mojosToXch, parsePositiveXch } from 'chia-gaming-ui/lib/currency';
 import { embeddingParent, isReconnectRequest, postConnectionState } from './parentLink';
 
 const MIN_TIMEOUT_BLOCKS = timeoutBounds.sessionTimeoutBlocks.min;
@@ -175,21 +176,26 @@ const HubScreen = ({ sessionId }: { sessionId: string }) => {
     null,
   );
   const [challengeAmount, setChallengeAmount] = useState(DEFAULT_BUY_IN);
-  const [asymmetricAmounts, setAsymmetricAmounts] = useState(false);
-  const [challengerAmount, setChallengerAmount] = useState(DEFAULT_BUY_IN);
-  const [targetAmount, setTargetAmount] = useState(DEFAULT_BUY_IN);
+  const [differentAmounts, setDifferentAmounts] = useState<{ mine: string; theirs: string } | null>(
+    null,
+  );
   const [challengeChannelTimeout, setChallengeChannelTimeout] = useState('15');
   const [challengeUnrollTimeout, setChallengeUnrollTimeout] = useState('15');
 
   function openChallengeDialog(targetId: string, targetAlias: string) {
     setChallengeTarget({ id: targetId, alias: targetAlias });
-    setAsymmetricAmounts(false);
-    setChallengerAmount(challengeAmount);
-    setTargetAmount(challengeAmount);
+    setDifferentAmounts(null);
   }
 
   function submitChallenge() {
-    if (!challengeTarget || !timeoutsValid || challengeSent || !amountsValid) return;
+    if (
+      !challengeTarget ||
+      !timeoutsValid ||
+      challengeSent ||
+      myAmount === null ||
+      theirAmount === null
+    )
+      return;
     sendChallenge(
       challengeTarget.id,
       myAmount.toString(),
@@ -200,10 +206,8 @@ const HubScreen = ({ sessionId }: { sessionId: string }) => {
     setChallengeTarget(null);
   }
 
-  const myAmount = parseXch(asymmetricAmounts ? challengerAmount : challengeAmount);
-  const theirAmount = parseXch(asymmetricAmounts ? targetAmount : challengeAmount);
-  const amountsValid =
-    myAmount !== null && myAmount > 0n && theirAmount !== null && theirAmount > 0n;
+  const myAmount = parsePositiveXch(differentAmounts ? differentAmounts.mine : challengeAmount);
+  const theirAmount = differentAmounts ? parsePositiveXch(differentAmounts.theirs) : myAmount;
   const timeoutsValid =
     isTimeoutInRange(challengeChannelTimeout) && isTimeoutInRange(challengeUnrollTimeout);
 
@@ -369,49 +373,38 @@ const HubScreen = ({ sessionId }: { sessionId: string }) => {
           <p className="text-canvas-text-contrast font-medium">
             Challenge <strong>{challengeTarget.alias}</strong>
           </p>
-          <div className="space-y-2">
-            {asymmetricAmounts ? (
+          <div className="space-y-2 text-canvas-text">
+            {differentAmounts ? (
               <>
-                <label className="block text-sm text-canvas-text">
-                  Your buy-in (XCH)
-                  <input
-                    inputMode="decimal"
-                    value={challengerAmount}
-                    onChange={(e) => setChallengerAmount(e.target.value)}
-                    className="mt-1 block w-full px-3 py-2 rounded bg-canvas-bg-subtle text-canvas-text border border-canvas-border outline-none"
-                  />
-                </label>
-                <label className="block text-sm text-canvas-text">
-                  Their buy-in (XCH)
-                  <input
-                    inputMode="decimal"
-                    value={targetAmount}
-                    onChange={(e) => setTargetAmount(e.target.value)}
-                    className="mt-1 block w-full px-3 py-2 rounded bg-canvas-bg-subtle text-canvas-text border border-canvas-border outline-none"
-                  />
-                </label>
+                <AmountInput
+                  label="Your buy-in"
+                  value={differentAmounts.mine}
+                  onChange={(mine) => setDifferentAmounts({ ...differentAmounts, mine })}
+                  onEnter={submitChallenge}
+                />
+                <AmountInput
+                  label="Their buy-in"
+                  value={differentAmounts.theirs}
+                  onChange={(theirs) => setDifferentAmounts({ ...differentAmounts, theirs })}
+                  onEnter={submitChallenge}
+                />
               </>
             ) : (
-              <label className="block text-sm text-canvas-text">
-                Buy-in per player (XCH)
-                <input
-                  inputMode="decimal"
-                  value={challengeAmount}
-                  onChange={(e) => setChallengeAmount(e.target.value)}
-                  className="mt-1 block w-full px-3 py-2 rounded bg-canvas-bg-subtle text-canvas-text border border-canvas-border outline-none"
-                />
-              </label>
+              <AmountInput
+                label="Buy-in per player"
+                value={challengeAmount}
+                onChange={setChallengeAmount}
+                onEnter={submitChallenge}
+              />
             )}
             <label className="flex items-center gap-2 text-sm text-canvas-text cursor-pointer">
               <input
                 type="checkbox"
-                checked={asymmetricAmounts}
+                checked={differentAmounts !== null}
                 onChange={(e) => {
-                  setAsymmetricAmounts(e.target.checked);
-                  if (e.target.checked) {
-                    setChallengerAmount(challengeAmount);
-                    setTargetAmount(challengeAmount);
-                  }
+                  setDifferentAmounts(
+                    e.target.checked ? { mine: challengeAmount, theirs: challengeAmount } : null,
+                  );
                 }}
                 className="rounded border-canvas-border"
               />
@@ -448,9 +441,6 @@ const HubScreen = ({ sessionId }: { sessionId: string }) => {
               />
             </label>
           </div>
-          {!amountsValid && (
-            <p className="text-sm text-red-500">Enter a positive XCH buy-in for each player.</p>
-          )}
           {!timeoutsValid && (
             <p className="text-sm text-red-500">
               Timeouts must be between {MIN_TIMEOUT_BLOCKS} and {MAX_TIMEOUT_BLOCKS} blocks.
@@ -462,7 +452,9 @@ const HubScreen = ({ sessionId }: { sessionId: string }) => {
               color="primary"
               size="sm"
               onClick={submitChallenge}
-              disabled={!amountsValid || !timeoutsValid || challengeSent}
+              disabled={
+                myAmount === null || theirAmount === null || !timeoutsValid || challengeSent
+              }
             >
               Send Challenge
             </Button>

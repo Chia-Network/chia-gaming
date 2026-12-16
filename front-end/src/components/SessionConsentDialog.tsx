@@ -1,0 +1,101 @@
+import type { ReactNode } from 'react';
+
+import { Button } from 'chia-gaming-ui/components/button';
+
+import {
+  DEFAULT_CHANNEL_TIMEOUT_BLOCKS,
+  DEFAULT_UNROLL_TIMEOUT_BLOCKS,
+} from '../lib/session/model';
+import { parseOptionalBigInt } from '../lib/session/peerSessionParams';
+import { formatAmount } from '../util';
+
+function SessionBuyIn({
+  myAmount,
+  theirAmount,
+  channelTimeout,
+  unrollTimeout,
+}: {
+  myAmount: string;
+  theirAmount: string;
+  channelTimeout?: string;
+  unrollTimeout?: string;
+}) {
+  const effectiveChannelTimeout =
+    parseOptionalBigInt(channelTimeout) ?? DEFAULT_CHANNEL_TIMEOUT_BLOCKS;
+  const effectiveUnrollTimeout =
+    parseOptionalBigInt(unrollTimeout) ?? DEFAULT_UNROLL_TIMEOUT_BLOCKS;
+  return (
+    <>
+      {myAmount === theirAmount ? (
+        <>
+          <br />
+          Buy-in: <strong>{formatAmount(BigInt(myAmount))}</strong>
+        </>
+      ) : (
+        <>
+          <br />
+          Your buy-in: <strong>{formatAmount(BigInt(myAmount))}</strong>
+          <br />
+          Their buy-in: <strong>{formatAmount(BigInt(theirAmount))}</strong>
+        </>
+      )}
+      <br />
+      Channel timeout: <strong>{effectiveChannelTimeout.toString()}</strong> blocks
+      <br />
+      Unroll timeout: <strong>{effectiveUnrollTimeout.toString()}</strong> blocks
+    </>
+  );
+}
+
+/** "New Session" consent for a hub challenge or a peer's session proposal. */
+export function SessionConsentDialog({
+  invitation,
+  myAmount,
+  theirAmount,
+  channelTimeout,
+  unrollTimeout,
+  status,
+  acceptDisabled,
+  checkingFunds,
+  onAccept,
+  onDecline,
+}: {
+  /** Who is asking, e.g. "Bob would like to play." */
+  invitation: ReactNode;
+  myAmount: string;
+  theirAmount: string;
+  channelTimeout?: string;
+  unrollTimeout?: string;
+  /** Balance and top-up notices. */
+  status: ReactNode;
+  acceptDisabled: boolean;
+  checkingFunds: boolean;
+  onAccept: () => void;
+  onDecline: () => void;
+}) {
+  return (
+    <div className="absolute inset-0 flex items-center justify-center bg-canvas-bg/80 backdrop-blur-sm z-50">
+      <div className="bg-canvas-bg border border-canvas-border rounded-lg p-6 shadow-lg max-w-sm text-center">
+        <h2 className="text-lg font-semibold text-canvas-text mb-2">New Session</h2>
+        <p className="text-sm text-canvas-text mb-4">
+          {invitation}
+          <SessionBuyIn
+            myAmount={myAmount}
+            theirAmount={theirAmount}
+            channelTimeout={channelTimeout}
+            unrollTimeout={unrollTimeout}
+          />
+        </p>
+        {status}
+        <div className="flex gap-3 justify-center">
+          <Button onClick={onAccept} disabled={acceptDisabled}>
+            {checkingFunds ? 'Checking funds…' : 'Accept'}
+          </Button>
+          <Button onClick={onDecline} variant="outline">
+            Decline
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}

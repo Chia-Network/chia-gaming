@@ -3,8 +3,6 @@
     "target": "ESNext",
     "lib": ["dom", "dom.iterable", "esnext"],
     "strict": true,
-    "rootDir": "./src",
-    "outDir": "./dist/js",
     "allowJs": true,
     "skipLibCheck": true,
     "esModuleInterop": true,
@@ -16,10 +14,10 @@
     "resolveJsonModule": true,
     "isolatedModules": true,
     "jsx": "react-jsx",
-    "declaration": true,
-    "declarationMap": true,
-    "sourceMap": true,
-    "noEmitOnError": true
+    "noEmit": true,
+    "paths": {
+      "chia-gaming-ui/*": ["../../shared/ui/src/*"]
+    }
   },
   "include": ["src/**/*.ts", "src/**/*.tsx"],
   "exclude": ["node_modules", "dist", "build", "coverage", "src/lib"]

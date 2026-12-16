@@ -261,7 +261,6 @@ export function createApplication() {
     walletAlert: boolean;
     hubAlert: boolean;
     iframeUrl: string;
-    defaultFee: bigint;
     network: ChiaNetwork;
     hubOrigin: string | null;
     hubConnectionError: string | null;
@@ -287,7 +286,6 @@ export function createApplication() {
     walletAlert: storageRepository.query('walletAlert'),
     hubAlert: storageRepository.query('hubAlert'),
     iframeUrl: 'about:blank',
-    defaultFee: storageRepository.query('defaultFee'),
     network: storageRepository.query('network'),
     hubOrigin: null,
     hubConnectionError: null,
@@ -1016,7 +1014,9 @@ export function createApplication() {
     let shortfall: string | null = null;
     update('checkingFunds', true);
     try {
-      shortfall = await walletOwner.spendShortfall(parseSessionAmount(myAmount) + state.defaultFee);
+      shortfall = await walletOwner.spendShortfall(
+        parseSessionAmount(myAmount) + storageRepository.query('defaultFee'),
+      );
     } catch (error) {
       // The check is advisory: the handshake reports a funding failure itself.
       log(
@@ -1629,9 +1629,6 @@ export function createApplication() {
       }
       case 'attention':
         setWalletAlert(true);
-        break;
-      case 'fee-changed':
-        update('defaultFee', storageRepository.query('defaultFee'));
         break;
       case 'detaching': {
         sessionController?.setWallet(null);
@@ -2628,7 +2625,7 @@ export function createApplication() {
       sessions.state.pendingAdvisory?.my_amount ?? sessions.state.pendingProposal?.responder_amount;
     return buyIn === undefined
       ? 0n
-      : fundingShortfall(state.walletView.balance, buyIn, state.defaultFee);
+      : fundingShortfall(state.walletView.balance, buyIn, storageRepository.query('defaultFee'));
   }
   function snapshot() {
     const { peerConn: _peer, ...sessionState } = sessions.state;
@@ -2639,6 +2636,7 @@ export function createApplication() {
       topUpOptions: walletOwner.topUpOptions(),
       walletSwitchAllowed: walletSwitchAllowed(),
       ...sessionState,
+      defaultFee: storageRepository.query('defaultFee'),
       alias: storageRepository.query('alias'),
       theme: storageRepository.query('theme'),
       cardDecks: storageRepository.query('cardDecks'),
@@ -2745,7 +2743,7 @@ export function createApplication() {
         return handleNetworkChange(intent.network);
       case 'fee':
         storageRepository.updatePreference({ key: 'defaultFee', value: intent.fee });
-        update('defaultFee', intent.fee);
+        publish();
         return;
       case 'theme':
         storageRepository.updatePreference({ key: 'theme', value: intent.theme });
