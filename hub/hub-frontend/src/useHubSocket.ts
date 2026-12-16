@@ -39,9 +39,6 @@ type InboundMessage =
   | { type: 'keepalive' }
   | { type: 'error'; error?: string };
 
-/** Incoming challenges a player can entertain at once; newer ones are dismissed. */
-export const MAX_INCOMING_CHALLENGES = 10;
-
 function toWsUrl(input: string): string {
   const url = new URL(input);
   url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -185,12 +182,8 @@ export function useHubSocket(hubUrl: string, sessionId: string) {
               const next = current.slice();
               next[existing] = msg;
               setPendingChallenges(next);
-            } else if (current.length >= MAX_INCOMING_CHALLENGES) {
-              // Already entertaining the maximum; dismiss the newest arrival.
-              ws.send(
-                JSON.stringify({ type: 'challenge_decline', challenge_id: msg.challenge_id }),
-              );
             } else {
+              // The hub enforces the incoming-challenge limit.
               setPendingChallenges([...current, msg]);
             }
             break;
