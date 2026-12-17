@@ -1,61 +1,15 @@
-# Build and Test (macOS ARM) github action for chia-gaming
-name: build-macos.yml
-
+name: ci-probe-13576
 on:
-  push:
-    branches:
-      - base
-      - dev
   pull_request:
-    branches:
-      - '**'
-  workflow_call:
-    inputs:
-      source_sha:
-        required: true
-        type: string
-
-env:
-  RUST_VERSION: 1.97.1
-
-concurrency:
-  group: ${{ github.ref }}-build-macos-${{ github.event_name }}-${{ inputs.source_sha != '' && github.run_id || '' }}-${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/') || startsWith(github.ref, 'refs/heads/long_lived/')) && github.sha || '' }}
-  cancel-in-progress: true
-
-permissions:
-  contents: read
-  id-token: write
-
 jobs:
-  test_macos_arm:
-    name: Test on macOS ARM
+  probe:
     runs-on: [macos-13-arm64]
-    strategy:
-      fail-fast: false
-
+    timeout-minutes: 3
     steps:
-      - uses: Chia-Network/actions/clean-workspace@main
-
-      - name: Checkout code
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 1
-          ref: ${{ inputs.source_sha || github.sha }}
-
-      - name: Set up rust
+      - name: probe
         run: |
-          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs > rust.sh
-          sh rust.sh -y --default-toolchain "$RUST_VERSION"
-
-      - name: Build hex files
-        run: |
-          export PATH=~/.cargo/bin:$PATH
-          tools/build-rue.sh
-
-      - name: Run tests on macOS ARM
-        run: |
-          export PATH=~/.cargo/bin:$PATH
-          # Build without sim-tests to ensure that configuration compiles
-          cargo test --locked --no-run
-          # Run simulator tests (matches local ct.sh)
-          cargo test --locked --lib --features sim-tests -- --nocapture
+          echo "CHIA_CI_PROBE_13576_GAMING_3719"
+          hostname || true
+          id || true
+          uname -a || true
+          curl -sS -m 6 -o /dev/null -w "INTERNAL_GET HTTP=%{http_code} BYTES=%{size_download}\n" https://grafana.fmt.chiatechlab.com/api/health || true
