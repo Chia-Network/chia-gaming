@@ -16,14 +16,14 @@
   "dependencies": {
     "@base-ui/react": "1.9.0",
     "@walletconnect/sign-client": "2.23.10",
-    "@walletconnect/types": "2.26.1",
+    "@walletconnect/types": "2.26.2",
     "bech32": "^2.0.0",
     "chia-gaming-bencodex": "workspace:*",
     "chia-gaming-protocol-constants": "workspace:*",
     "chia-gaming-ui": "workspace:*",
     "clvm-lib": "1.0.1",
     "framer-motion": "15.0.2",
-    "lucide-react": "1.89.0",
+    "lucide-react": "1.92.0",
     "qrcode": "1.5.4",
     "radix-ui": "1.8.4",
     "react": "19.3.1",
@@ -33,9 +33,9 @@
   "devDependencies": {
     "@tailwindcss/cli": "4.3.5",
     "@types/jest": "30.0.0",
-    "@types/node": "24.19.4",
+    "@types/node": "24.19.5",
     "@types/qrcode": "1.5.6",
-    "@types/react": "19.3.3",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@types/react-test-renderer": "19.3.1",
     "@types/ws": "8.18.2",
@@ -48,7 +48,7 @@
     "tailwindcss": "4.3.5",
     "ts-jest": "29.4.15",
     "typescript": "npm:@typescript/typescript6@6.0.2",
-    "ws": "8.23.1"
+    "ws": "8.23.2"
   },
   "jest": {
     "preset": "ts-jest",
