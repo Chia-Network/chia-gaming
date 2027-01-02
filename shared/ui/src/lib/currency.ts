@@ -20,3 +20,9 @@ export function parseXch(raw: string): bigint | null {
   if (fraction.length > 12) return null;
   return BigInt((whole || '0') + fraction.padEnd(12, '0'));
 }
+
+/** Like `parseXch`, but zero and empty text, which parse as zero, are null. */
+export function parsePositiveXch(raw: string): bigint | null {
+  const mojos = parseXch(raw);
+  return mojos !== null && mojos > 0n ? mojos : null;
+}

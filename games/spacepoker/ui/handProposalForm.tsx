@@ -3,7 +3,7 @@ import { AmountInput } from 'chia-gaming-ui/blocks/amount-input';
 import { Button } from 'chia-gaming-ui/components/button';
 import { Field, FieldDescription, FieldError, FieldLabel } from 'chia-gaming-ui/components/field';
 import { Input } from 'chia-gaming-ui/components/input';
-import { formatXch } from 'chia-gaming-ui/lib/currency';
+import { formatXch, mojosToXch, parsePositiveXch } from 'chia-gaming-ui/lib/currency';
 import type { GameProposalFormHandle, HandProposalFormProps } from '../../host';
 import { MAX_STACK_SIZE, type SpacepokerFactoryParameters } from './unitSize';
 
@@ -22,10 +22,10 @@ export const HandProposalForm = forwardRef<
 ) {
   const initialParams = initialValues?.parameters;
   const defaultRaise = defaultContribution / DEFAULT_STACK_SIZE;
-  const [betUnitMojos, setBetUnitMojos] = useState(
-    initialParams?.betUnitMojos ?? (defaultRaise > 0n ? defaultRaise : 1n),
+  const [raise, setRaise] = useState(() =>
+    mojosToXch(initialParams?.betUnitMojos ?? (defaultRaise > 0n ? defaultRaise : 1n)),
   );
-  const [raiseValid, setRaiseValid] = useState(true);
+  const betUnitMojos = parsePositiveXch(raise);
   const [stackInput, setStackInput] = useState(
     (initialParams?.stackSize ?? DEFAULT_STACK_SIZE).toString(),
   );
@@ -34,16 +34,18 @@ export const HandProposalForm = forwardRef<
   const stackSizeId = useId();
   const stackSize = stackInput === '' ? null : BigInt(stackInput);
   const requestedStack = stackSize === 0n ? MAX_STACK_SIZE : stackSize;
-  const affordableStack = maxPerHandMojos === null ? null : maxPerHandMojos / betUnitMojos;
+  const affordableStack =
+    maxPerHandMojos === null || betUnitMojos === null ? null : maxPerHandMojos / betUnitMojos;
   const effectiveStack =
     requestedStack !== null && affordableStack !== null && affordableStack < requestedStack
       ? affordableStack
       : requestedStack;
   const maxRaiseMojos = maxPerHandMojos === null ? null : maxPerHandMojos / MIN_PLAYABLE_STACK_SIZE;
   const stackTooSmall = requestedStack !== null && requestedStack < MIN_PLAYABLE_STACK_SIZE;
-  const raiseTooLarge = maxRaiseMojos !== null && betUnitMojos > maxRaiseMojos;
+  const raiseTooLarge =
+    maxRaiseMojos !== null && betUnitMojos !== null && betUnitMojos > maxRaiseMojos;
   const isShallow =
-    raiseValid &&
+    betUnitMojos !== null &&
     effectiveStack !== null &&
     effectiveStack >= MIN_PLAYABLE_STACK_SIZE &&
     effectiveStack < SHALLOW_STACK_SIZE;
@@ -52,7 +54,7 @@ export const HandProposalForm = forwardRef<
     getProposal: () => {
       setSubmitted(true);
       if (stackSize === null) return { ok: false, error: 'Enter a stack size.' };
-      if (!raiseValid) return { ok: false, error: 'Enter a positive minimum raise.' };
+      if (betUnitMojos === null) return { ok: false, error: 'Enter a positive minimum raise.' };
       if (stackTooSmall) return { ok: false, error: STACK_TOO_SMALL };
       if (raiseTooLarge) return { ok: false, error: RESERVE_TOO_SMALL };
       return { ok: true, parameters: { stackSize, betUnitMojos } };
@@ -64,9 +66,8 @@ export const HandProposalForm = forwardRef<
       <AmountInput
         label="Minimum raise"
         ticker={currencyTicker}
-        valueMojos={betUnitMojos}
-        onChange={setBetUnitMojos}
-        onDraftChange={(value) => setRaiseValid(value !== null)}
+        value={raise}
+        onChange={setRaise}
         maxMojos={maxRaiseMojos}
         exceedsLabel={RESERVE_TOO_SMALL}
         disabled={disabled}
@@ -112,14 +113,16 @@ export const HandProposalForm = forwardRef<
         {stackTooSmall && <FieldError>{STACK_TOO_SMALL}</FieldError>}
         {submitted && stackSize === null && <FieldError>Enter a stack size.</FieldError>}
       </Field>
-      {raiseValid && effectiveStack !== null && effectiveStack >= MIN_PLAYABLE_STACK_SIZE && (
-        <p className="text-xs text-canvas-text">
-          {affordableStack === null ? 'Up to ' : ''}
-          {effectiveStack.toLocaleString()} units ·{' '}
-          {formatXch(effectiveStack * betUnitMojos, currencyTicker)} per player
-          {effectiveStack !== requestedStack && ' with current reserves'}
-        </p>
-      )}
+      {betUnitMojos !== null &&
+        effectiveStack !== null &&
+        effectiveStack >= MIN_PLAYABLE_STACK_SIZE && (
+          <p className="text-xs text-canvas-text">
+            {affordableStack === null ? 'Up to ' : ''}
+            {effectiveStack.toLocaleString()} units ·{' '}
+            {formatXch(effectiveStack * betUnitMojos, currencyTicker)} per player
+            {effectiveStack !== requestedStack && ' with current reserves'}
+          </p>
+        )}
       {isShallow && (
         <p
           role="status"

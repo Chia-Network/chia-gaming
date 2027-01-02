@@ -48,7 +48,7 @@ export type WalletEvent =
   | { type: 'connected' }
   | { type: 'connection'; connected: boolean; recovering: boolean }
   | { type: 'readiness'; ready: boolean }
-  | { type: 'attention' | 'fee-changed' | 'detaching' };
+  | { type: 'attention' | 'detaching' };
 
 function providerFor(type: BlockchainType) {
   if (__DEV_BUILD__ && type === 'simulator') {
@@ -344,7 +344,6 @@ export class WalletConnection {
         if (attempt === this.connectionAttempt) this.presentSetup(null);
       });
       if (attempt !== this.connectionAttempt) return false;
-      this.emit({ type: 'fee-changed' });
       this.update({ showSetup: false });
       this.complete(provider, type, interval);
       return true;

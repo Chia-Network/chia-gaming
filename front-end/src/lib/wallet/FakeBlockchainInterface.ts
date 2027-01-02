@@ -1,4 +1,3 @@
-import { getCurrencyLabels } from '../../constants/currency';
 import { CoinRecord } from '../../types/rpc/CoinRecord';
 import { encodeU64AsClvmHex, normalizeCoinStringHex, normalizeHexString } from '../../util';
 import { jsonParse, jsonStringify } from '../../util/jsonSafe';
@@ -642,7 +641,7 @@ export class FakeBlockchainInterface implements InternalBlockchainInterface {
       fields: {
         balance: {
           type: 'xch',
-          label: `Starting balance (${getCurrencyLabels().xch})`,
+          label: 'Starting balance',
           default: 1_000_000_000n,
         },
       },

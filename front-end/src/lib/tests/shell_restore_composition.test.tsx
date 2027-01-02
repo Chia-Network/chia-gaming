@@ -911,6 +911,102 @@ describe('Shell production restore composition', () => {
     await waitForText(renderer!, 'Link Wallet');
   });
 
+  const feeInput = () =>
+    renderer!.root.find((node) => node.type === 'input' && node.props.inputMode === 'decimal');
+  const setFeeButton = () =>
+    renderer!.root.find((node) => node.type === 'button' && node.props.children === 'Set fee');
+  const typeFee = (value: string) => act(() => feeInput().props.onChange({ target: { value } }));
+
+  const feeKey = (key: string) => act(() => feeInput().props.onKeyDown({ key, nativeEvent: {} }));
+
+  async function restoreWallet(defaultFee = 500_000_000n) {
+    jest.mocked(realBlockchainInfo.beginConnect).mockResolvedValue({
+      qrUri: '',
+      skipQr: true,
+      finalize: async () => {},
+    });
+    jest.mocked(realBlockchainInfo.isConnected).mockReturnValue(true);
+    jest.spyOn(realBlockchainInfo, 'getHeightInfo').mockReturnValue(new Promise(() => {}));
+    jest.spyOn(realBlockchainInfo, 'getBalance').mockReturnValue(new Promise(() => {}));
+    const interest = jest.spyOn(BlockchainPoller.prototype, 'startBalanceInterest');
+    await storageRepository.claimApplicationState();
+    const save = baseSave({ blockchainType: 'walletconnect', defaultFee });
+    await storageRepository.write(storageRepository.patchApplicationState(() => save));
+    markSavedSession();
+    releaseLeaseIfOwner();
+    storageRepository._resetForTests();
+    const application = createApplication();
+    act(() => {
+      renderer = create(<Shell application={application} />);
+      stop = application.start();
+    });
+    await waitForText(renderer!, 'Connected');
+    return { application, poll: interest.mock.calls.at(-1)![1] };
+  }
+
+  it('shows the restored fee and lets the player reset it directly to the default', async () => {
+    await restoreWallet(20_000_000_000n);
+    expect(storageRepository.query('defaultFee')).toBe(20_000_000_000n);
+    expect(feeInput().props.value).toBe('0.02');
+    typeFee('0.0005');
+    feeKey('Enter');
+    expect(storageRepository.query('defaultFee')).toBe(500_000_000n);
+    expect(feeInput().props.value).toBe('0.0005');
+    // The saved amount in other words needs no Set; Enter tidies the text.
+    typeFee('0.00050');
+    expect(renderer!.root.findAll((node) => node.props.children === 'Set fee')).toHaveLength(0);
+    feeKey('Enter');
+    expect(feeInput().props.value).toBe('0.0005');
+  });
+
+  it('does not ask an empty wallet to confirm a fee up to the default', async () => {
+    const { poll } = await restoreWallet();
+    act(() => poll.onBalance(0n));
+    typeFee('0.0004');
+    expect(renderer!.root.findAllByProps({ 'data-slot': 'amount-warning' })).toHaveLength(0);
+    feeKey('Enter');
+    expect(storageRepository.query('defaultFee')).toBe(400_000_000n);
+    typeFee('0.0005');
+    expect(setFeeButton().props.disabled).toBe(false);
+    typeFee('0.011');
+    expect(setFeeButton().props.disabled).toBe(true);
+    await waitForText(renderer!, 'more than 0.01');
+  });
+
+  it('redisplays a cleared fee as zero after Enter', async () => {
+    await restoreWallet();
+    typeFee('');
+    feeKey('Enter');
+    expect(storageRepository.query('defaultFee')).toBe(0n);
+    expect(feeInput().props.value).toBe('0');
+  });
+
+  it('keeps the share warning through a balance poll error and checks Enter', async () => {
+    const { poll } = await restoreWallet();
+    act(() => poll.onBalance(10_000_000_000n));
+    typeFee('0.001');
+    expect(setFeeButton().props.disabled).toBe(false);
+    typeFee('0.002');
+    expect(setFeeButton().props.disabled).toBe(true);
+    await waitForText(renderer!, '10%');
+    act(() => poll.onError!(new Error('offline')));
+    feeKey('Enter');
+    expect(storageRepository.query('defaultFee')).toBe(500_000_000n);
+    expect(setFeeButton().props.disabled).toBe(true);
+    act(() => renderer!.root.findByProps({ 'data-slot': 'checkbox' }).props.onCheckedChange(true));
+    feeKey('Escape');
+    expect(feeInput().props.value).toBe('0.0005');
+    typeFee('0.002');
+    expect(setFeeButton().props.disabled).toBe(true);
+    act(() => poll.onBalance(100_000_000_000n));
+    expect(setFeeButton().props.disabled).toBe(false);
+    feeKey('Enter');
+    expect(storageRepository.query('defaultFee')).toBe(2_000_000_000n);
+    act(() => poll.onBalance(10_000_000_000n));
+    await waitForText(renderer!, '10%');
+    expect(renderer!.root.findAllByProps({ 'data-slot': 'checkbox' })).toHaveLength(0);
+  });
+
   it('keeps wallet setup visibly pending after pairing until approvals finish', async () => {
     let paired!: () => void;
     let finish!: () => void;
@@ -944,6 +1040,7 @@ describe('Shell production restore composition', () => {
     await waitForText(renderer!, 'Connecting wallet…');
     expect(renderer!.root.findByProps({ 'aria-label': 'Wallet, connecting' })).toBeDefined();
     expect(renderer!.root.findAllByProps({ children: 'Link Wallet' })).toHaveLength(0);
+    typeFee('0.0003');
     act(() => {
       paired();
     });
@@ -957,6 +1054,8 @@ describe('Shell production restore composition', () => {
       await storageRepository.checkpointDomainMutations();
     });
     expect(renderer!.root.findByProps({ 'aria-label': 'Wallet, connected' })).toBeDefined();
+    expect(feeInput().props.value).toBe('0.0003');
+    expect(storageRepository.query('defaultFee')).toBe(500_000_000n);
   });
 
   it.each([
@@ -1174,28 +1273,42 @@ describe('Shell production restore composition', () => {
     await waitForText(renderer!, 'Connected');
     // Total fees are preferences, not a fixed network admission threshold.
     // In particular, a nonzero amount below the default is still valid input.
-    let currentFee = '0.0005';
+    expect(feeInput().props.value).toBe('0.0005');
     for (const [fee, feeText] of [
       [1n, '0.000000000001'],
       [100_000_000n, '0.0001'],
       [0n, '0'],
     ] as const) {
-      const editFee = renderer!.root.find(
-        (node) => node.type === 'button' && node.children[0] === currentFee,
-      );
-      act(() => editFee.props.onClick());
-      const input = renderer!.root.find(
-        (node) => node.type === 'input' && node.props['aria-label'] === 'Transaction fee (XCH)',
-      );
-      act(() => input.props.onChange({ target: { value: '-1' } }));
-      expect(renderer!.root.findByProps({ children: 'Set' }).props.disabled).toBe(true);
-      act(() => input.props.onChange({ target: { value: feeText } }));
-      const setFee = renderer!.root.findByProps({ children: 'Set' });
-      expect(setFee.props.disabled).toBe(false);
-      await act(async () => setFee.props.onClick());
+      typeFee('-1');
+      expect(setFeeButton().props.disabled).toBe(true);
+      typeFee(feeText);
+      expect(setFeeButton().props.disabled).toBe(false);
+      await act(async () => setFeeButton().props.onClick());
       expect(storageRepository.query('defaultFee')).toBe(fee);
-      currentFee = feeText;
     }
+    // A fee above 0.01 XCH needs explicit confirmation before it is saved.
+    // Cancelling forgets the confirmation.
+    const tickConfirmation = () =>
+      act(() =>
+        renderer!.root
+          .find((node) => node.props['data-slot'] === 'checkbox')
+          .props.onCheckedChange(true),
+      );
+    typeFee('0.02');
+    tickConfirmation();
+    expect(setFeeButton().props.disabled).toBe(false);
+    act(() =>
+      renderer!.root
+        .find((node) => node.type === 'button' && node.props.children === 'Cancel')
+        .props.onClick(),
+    );
+    typeFee('0.02');
+    expect(renderer!.root.findAllByProps({ 'data-slot': 'amount-warning' })).toHaveLength(1);
+    expect(setFeeButton().props.disabled).toBe(true);
+    tickConfirmation();
+    expect(setFeeButton().props.disabled).toBe(false);
+    await act(async () => setFeeButton().props.onClick());
+    expect(storageRepository.query('defaultFee')).toBe(20_000_000_000n);
     expect(renderer!.root.findAllByProps({ children: 'Reconnect' })).toHaveLength(0);
     act(() => connectionChanged(true, false));
     expect(walletTab()).toBeDefined();
