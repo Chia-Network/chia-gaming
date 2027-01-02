@@ -5,6 +5,10 @@
 #   chia-gaming-YYYYMMDD-HASH.tgz/.zip       — player app (static files)
 #   chia-gaming-hub-YYYYMMDD-HASH.tgz/.zip — hub frontend + service
 #
+# --dev packages the development player bundle instead (simulator wallet and
+# local hub shortcut included), tagged chia-gaming-dev-*. tools/build-try-bundle.sh
+# uses it; releases never do.
+#
 # The player-app bundle itself is produced by tools/build-player-bundle.sh,
 # shared with tools/build-electron.sh.
 #
@@ -25,10 +29,12 @@ trap on_exit EXIT
 
 PLATFORM=""
 RELEASE_VERSION=""
+DEV_BUILD=0
 BUNDLE_ARGS=()
 for arg in "$@"; do
     case "$arg" in
         --debug) set -x; BUNDLE_ARGS+=(--debug) ;;
+        --dev) DEV_BUILD=1; BUNDLE_ARGS+=(--dev) ;;
         --platform=*) PLATFORM="${arg#--platform=}" ;;
         --release-version=*) RELEASE_VERSION="${arg#--release-version=}" ;;
         *) echo "Unknown argument: $arg"; exit 1 ;;
@@ -37,6 +43,11 @@ done
 
 if [ -n "$RELEASE_VERSION" ] && ! [[ "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]]; then
     echo "Invalid release version: $RELEASE_VERSION"
+    exit 1
+fi
+
+if [ "$DEV_BUILD" -eq 1 ] && [ -n "$RELEASE_VERSION" ]; then
+    echo "--dev and --release-version are mutually exclusive: releases ship the production bundle"
     exit 1
 fi
 
@@ -67,6 +78,11 @@ HUB_SERVICE_DIR="$HUB_DIR/hub-service"
 DATE=$(date +%Y%m%d)
 HASH=$(git -C "$ROOT_DIR" rev-parse --short=6 HEAD)
 TAG="${RELEASE_VERSION:-${PLATFORM:+${PLATFORM}-}${DATE}-${HASH}}"
+PLAYER_BUNDLE_DIR="$FE_DIR/dist/app"
+if [ "$DEV_BUILD" -eq 1 ]; then
+    TAG="dev-$TAG"
+    PLAYER_BUNDLE_DIR="$FE_DIR/dist/app-dev"
+fi
 GAME_TARBALL="chia-gaming-${TAG}.tgz"
 GAME_ZIP="chia-gaming-${TAG}.zip"
 HUB_TARBALL="chia-gaming-hub-${TAG}.tgz"
@@ -109,7 +125,7 @@ NONCE_DIR="$GAME_STAGE/app/$BUILD_NONCE"
 mkdir -p "$NONCE_DIR"
 
 # Relocatable bundle: verbatim copy of the clean dir produced by `pnpm run bundle`.
-cp -r "$FE_DIR/dist/app/." "$NONCE_DIR/"
+cp -r "$PLAYER_BUNDLE_DIR/." "$NONCE_DIR/"
 
 # Framing files at the staging root (small, fixed, structural set).
 cp "$FE_DIR/public/index.html" "$GAME_STAGE/index.html"
