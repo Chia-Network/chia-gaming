@@ -635,9 +635,11 @@ export function createApplication() {
     const hasCradle =
       save?.session?.phase === 'live' ||
       (save?.session?.phase === 'pre-handshake' && !!save.session.pairing.peerId);
+    const walletConnected = connected ?? state.walletView.connected;
     return computeHubPresence({
       sessionPhase: phase ?? sessions.state.sessionPhase,
-      walletConnected: connected ?? state.walletView.connected,
+      walletConnected,
+      walletRecovering: !walletConnected && state.walletView.recovering,
       blockchainReady: state.blockchainReady,
       terminalSave: save?.session?.phase === 'terminal',
       // A peerless pre-handshake record no longer reserves the lobby.

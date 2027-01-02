@@ -205,7 +205,8 @@ uses it internally is out of scope.
 
 `busy` alone decides availability. `busy_reasons` is display-only: a list drawn
 from the closed set `in-session`, `restoring`, `starting`,
-`wallet-disconnected`, and `blockchain-not-ready`, in that order. Several may
+`wallet-reconnecting`, `wallet-disconnected`, and `blockchain-not-ready`, in
+that order. Several may
 apply at once. A receiver drops unknown tokens and duplicates and re-sorts to
 that order. A missing, non-list, or empty value means a generic busy report
 with no explanation; it never invalidates the message. Reasons are ignored when

@@ -197,12 +197,17 @@ player app independently through `alias_updated`.
 
 Presence is a `HubPresence` (`lib/hubPresence.ts`): `{ busy: false }` or
 `{ busy: true, reasons }`, where `reasons` is a non-empty canonical subset of
-`in-session`, `restoring`, `starting`, `wallet-disconnected`, and
-`blockchain-not-ready`. `computeHubPresence` is the single source for both the
-bit and the reasons; `shouldReportHubBusy` / `shouldReportHubBusyPresence`
-return its `busy`. The restore reason follows a non-terminal live or
-pre-handshake save, not the transient `restoring` flag, so a reconnect
-`identify` cannot clear busy that registration just set. Application has two
+`in-session`, `restoring`, `starting`, `wallet-reconnecting`,
+`wallet-disconnected`, and `blockchain-not-ready`. `computeHubPresence` is the
+single source for both the bit and the reasons; `shouldReportHubBusy` /
+`shouldReportHubBusyPresence` return its `busy`. The restore reason follows a
+non-terminal live or pre-handshake save, not the transient `restoring` flag, so
+a reconnect `identify` cannot clear busy that registration just set; it is
+reported only while no session is running, since a running session keeps that
+save too. At most one wallet reason applies: `wallet-reconnecting` while the
+wallet reports it is recovering, otherwise `wallet-disconnected`.
+`blockchain-not-ready` appears only with a connected wallet, because readiness
+requires one. Application has two
 readers over it: `hubPresenceNow` (save, Accept transition, and persist
 flight included) for `getPresence`, wallet reconnect, play readiness,
 registration, and the busy report when a session starts; and `presenceBusy`

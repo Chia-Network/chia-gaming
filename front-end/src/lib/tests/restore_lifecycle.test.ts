@@ -194,24 +194,59 @@ describe('restore lifecycle gates', () => {
     ).toEqual({ busy: false });
   });
 
-  it('reports every overlapping busy reason in canonical order', () => {
+  it('does not report restoring while the saved session is running', () => {
+    // A live session keeps its cradle saved; that is not a restore.
+    expect(computeHubPresence({ sessionPhase: 'off-chain', hasCradle: true })).toEqual({
+      busy: true,
+      reasons: ['in-session'],
+    });
+  });
+
+  it('reports one wallet reason and folds readiness into it', () => {
+    // Readiness needs a connected wallet, so a down wallet explains it alone.
     expect(
       computeHubPresence({
         sessionPhase: 'off-chain',
         walletConnected: false,
+        blockchainReady: false,
+      }),
+    ).toEqual({ busy: true, reasons: ['in-session', 'wallet-disconnected'] });
+    expect(
+      computeHubPresence({
+        sessionPhase: 'off-chain',
+        walletConnected: false,
+        walletRecovering: true,
+        blockchainReady: false,
+      }),
+    ).toEqual({ busy: true, reasons: ['in-session', 'wallet-reconnecting'] });
+    // Recovering means nothing while the wallet is connected.
+    expect(
+      computeHubPresence({ sessionPhase: 'none', walletConnected: true, walletRecovering: true }),
+    ).toEqual({ busy: false });
+  });
+
+  it('reports overlapping busy reasons in canonical order', () => {
+    expect(
+      computeHubPresence({
+        sessionPhase: 'none',
+        walletConnected: true,
         blockchainReady: false,
         hasCradle: true,
         persistInFlight: true,
       }),
     ).toEqual({
       busy: true,
-      reasons: [
-        'in-session',
-        'restoring',
-        'starting',
-        'wallet-disconnected',
-        'blockchain-not-ready',
-      ],
+      reasons: ['restoring', 'starting', 'blockchain-not-ready'],
+    });
+    expect(
+      computeHubPresence({
+        sessionPhase: 'off-chain',
+        walletConnected: false,
+        persistInFlight: true,
+      }),
+    ).toEqual({
+      busy: true,
+      reasons: ['in-session', 'starting', 'wallet-disconnected'],
     });
     expect(computeHubPresence({ sessionPhase: 'on-chain', walletConnected: false })).toEqual({
       busy: true,
